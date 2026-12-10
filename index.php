@@ -127,30 +127,6 @@ $seasonYear = $season['year'] ?? (int)date('Y');
   </section>
 <?php endif; ?>
 
-<ul class="entry-list">
-  <li>
-    <a href="calendar_year.php">
-      <strong>Calendrier</strong>
-      <p>Tous les Grands Prix, saison par saison, avec les horaires de chaque session du week-end.</p>
-      <?= icon('chevron-right') ?>
-    </a>
-  </li>
-  <li>
-    <a href="livetiming.php">
-      <strong>Live timing</strong>
-      <p>Compte à rebours de la session, état de piste, tours et météo, mis à jour pendant la session.</p>
-      <?= icon('chevron-right') ?>
-    </a>
-  </li>
-  <li>
-    <a href="credits.php">
-      <strong>Crédits et mentions</strong>
-      <p>Source des données, propriété intellectuelle et licence du site.</p>
-      <?= icon('chevron-right') ?>
-    </a>
-  </li>
-</ul>
-
 <section class="home-about" aria-labelledby="titre-apropos">
   <h2 id="titre-apropos">À propos</h2>
   <p>

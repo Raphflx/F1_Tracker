@@ -109,16 +109,14 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
           <?php endif; ?>
 
           <?php if ($flagPath): ?>
-            <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="" width="28" height="28" loading="lazy">
+            <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="<?= htmlspecialchars($country, ENT_QUOTES) ?>" width="28" height="28" loading="lazy">
           <?php else: ?>
-            <span class="flag flag--empty" aria-hidden="true"></span>
+            <span class="flag flag--empty"><span class="visually-hidden"><?= htmlspecialchars($country, ENT_QUOTES) ?></span></span>
           <?php endif; ?>
 
           <span class="calendar-name">
             <strong><?= htmlspecialchars($name, ENT_QUOTES) ?></strong>
-            <span><?= htmlspecialchars($country, ENT_QUOTES) ?></span>
           </span>
-          <span class="calendar-circuit"><?= htmlspecialchars($circuit, ENT_QUOTES) ?></span>
           <span class="calendar-dates"><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></span>
           <span class="calendar-state"><?= htmlspecialchars($stateLabels[$state] ?? '', ENT_QUOTES) ?></span>
         </a>

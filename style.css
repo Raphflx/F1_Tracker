@@ -65,6 +65,13 @@
   /* Voile derrière le zoom du plan */
   --overlay: rgba(24, 27, 31, 0.72);
 
+  /* Pneus : anneau coloré autour de la lettre (≥ 3:1 sur la surface) */
+  --tyre-soft: #d1291f;
+  --tyre-medium: #a87c00;
+  --tyre-hard: #6b7178;
+  --tyre-inter: #1f8a3c;
+  --tyre-wet: #1d6fd6;
+
   /* Rayons imbriqués */
   --r-control: 8px;
   --r-card: 14px;
@@ -113,6 +120,11 @@
 
     --map-bg: #dfe2e5;
     --tick-done: #959ca4;
+    --tyre-soft: #ff5a4f;
+    --tyre-medium: #f2c21b;
+    --tyre-hard: #f1f2f3;
+    --tyre-inter: #3dbb5f;
+    --tyre-wet: #4d9bff;
     --overlay: rgba(0, 0, 0, 0.78);
   }
 }
@@ -145,6 +157,11 @@
 
   --map-bg: #dfe2e5;
   --tick-done: #959ca4;
+  --tyre-soft: #ff5a4f;
+  --tyre-medium: #f2c21b;
+  --tyre-hard: #f1f2f3;
+  --tyre-inter: #3dbb5f;
+  --tyre-wet: #4d9bff;
   --overlay: rgba(0, 0, 0, 0.78);
 }
 
@@ -605,53 +622,9 @@ h3 {
   justify-items: start;
 }
 
-/* Liste des rubriques */
-.entry-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.entry-list li {
-  border-bottom: 1px solid var(--line);
-}
-
-.entry-list a {
-  display: grid;
-  grid-template-columns: minmax(0, 320px) minmax(0, 1fr) 16px;
-  align-items: baseline;
-  gap: 32px;
-  padding: 24px 12px;
-  margin: 0 -12px;
-  border-radius: var(--r-control);
-  text-decoration: none;
-  transition: background-color var(--fast) var(--ease);
-}
-
-.entry-list a:hover {
-  background: var(--sunken);
-}
-
-.entry-list strong {
-  font-stretch: 112%;
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.entry-list p {
-  max-width: 36em;
-  color: var(--ink-2);
-}
-
-.entry-list .icon {
-  align-self: center;
-  color: var(--ink-3);
-}
-
 .home-about {
   max-width: 40em;
-  margin-top: 56px;
+  margin-top: 16px;
   color: var(--ink-2);
 }
 
@@ -753,7 +726,7 @@ h3 {
 .calendar-row {
   position: relative;
   display: grid;
-  grid-template-columns: 48px 28px minmax(0, 1fr) minmax(0, 200px) 168px 96px;
+  grid-template-columns: 48px 28px minmax(0, 1fr) 168px 96px;
   align-items: center;
   gap: 16px;
   min-height: 64px;
@@ -807,15 +780,6 @@ h3 {
   white-space: nowrap;
   font-size: 17px;
   font-weight: 600;
-}
-
-.calendar-name span,
-.calendar-circuit {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-2);
-  font-size: 14px;
 }
 
 .calendar-dates {
@@ -1432,6 +1396,248 @@ h3 {
   color: var(--ink);
 }
 
+/* Navigation en cascade saison > Grand Prix > session */
+.session-picker {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.session-picker label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.session-picker select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.session-picker select:disabled {
+  opacity: 0.6;
+}
+
+/* Classement */
+.standings-panel {
+  margin-top: 16px;
+  padding: 24px 24px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+
+.standings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.standings-head h2 {
+  font-stretch: 112%;
+  font-size: 20px;
+}
+
+.standings-cols,
+.standing summary {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 104px 72px;
+  align-items: center;
+  gap: 12px;
+}
+
+.standings-cols {
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.standings-cols span:nth-child(3),
+.standings-cols span:nth-child(4) {
+  text-align: right;
+}
+
+.standings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.standing {
+  border-bottom: 1px solid var(--line);
+}
+
+.standing summary {
+  min-height: 48px;
+  padding: 4px 12px;
+  border-radius: var(--r-control);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.standing summary::-webkit-details-marker {
+  display: none;
+}
+
+.standing summary:hover,
+.standing details[open] summary {
+  background: var(--page);
+}
+
+.standing summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.standing--skeleton {
+  display: flex;
+  align-items: center;
+  height: 49px;
+  padding: 0 12px;
+}
+
+.standing--skeleton .skeleton--line {
+  width: 100%;
+  height: 20px;
+}
+
+.st-pos {
+  font-stretch: 112%;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.st-driver {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-team-bar {
+  flex: none;
+  width: 4px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--team, var(--ink-3));
+}
+
+.st-acronym {
+  font-stretch: 112%;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.st-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.st-gap {
+  text-align: right;
+  font-size: 15px;
+}
+
+.st-tyre {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.st-tyre-age {
+  min-width: 2ch;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: right;
+}
+
+/* Pastille de pneu : anneau à la couleur du composé, lettre à l'encre */
+.tyre {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--ink-3);
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.tyre--soft { border-color: var(--tyre-soft); }
+.tyre--medium { border-color: var(--tyre-medium); }
+.tyre--hard { border-color: var(--tyre-hard); }
+.tyre--intermediate { border-color: var(--tyre-inter); }
+.tyre--wet { border-color: var(--tyre-wet); }
+
+/* Détails d'une ligne */
+.st-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding: 12px 12px 20px 64px;
+}
+
+.st-details div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.st-details dt {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.st-details dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.st-best-flag {
+  color: var(--kerb-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.st-stint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.standings-hint {
+  margin-top: 12px;
+}
+
+.standings-error {
+  margin-top: 12px;
+  color: var(--ink-2);
+}
+
 /* ---------------------------------------------------------
    14) Messages
    --------------------------------------------------------- */
@@ -1592,10 +1798,6 @@ h3 {
   .calendar-row {
     grid-template-columns: 40px 28px minmax(0, 1fr) 152px 88px;
   }
-
-  .calendar-circuit {
-    display: none;
-  }
 }
 
 @media (max-width: 900px) {
@@ -1626,20 +1828,6 @@ h3 {
   .gp-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 24px;
-  }
-
-  .entry-list a {
-    grid-template-columns: minmax(0, 1fr) 16px;
-    gap: 4px 16px;
-  }
-
-  .entry-list p {
-    grid-column: 1;
-  }
-
-  .entry-list .icon {
-    grid-row: 1 / span 2;
-    grid-column: 2;
   }
 
   .site-footer-inner {
@@ -1693,10 +1881,6 @@ h3 {
 
   .calendar-round {
     font-size: 17px;
-  }
-
-  .calendar-name span {
-    display: none;
   }
 
   .calendar-round,
@@ -1772,6 +1956,53 @@ h3 {
 
   .countdown-value {
     column-gap: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .standings-panel {
+    padding: 20px 12px 12px;
+  }
+
+  .standings-head {
+    flex-wrap: wrap;
+    padding: 0 8px;
+  }
+
+  .standings-cols,
+  .standing summary {
+    grid-template-columns: 28px minmax(0, 1fr) 88px 60px;
+    gap: 8px;
+  }
+
+  .standings-cols {
+    padding: 0 8px 8px;
+  }
+
+  .standings-hint {
+    padding: 0 8px;
+  }
+
+  .standing summary {
+    padding: 4px 8px;
+  }
+
+  .st-name {
+    display: none;
+  }
+
+  .st-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px 8px 16px 44px;
+  }
+
+  .session-picker {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .session-picker label:nth-child(3),
+  .session-picker button {
+    grid-column: 1 / -1;
   }
 }
 

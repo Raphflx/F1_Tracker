@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  * Les données sont déterministes : deux requêtes au même instant renvoient
  * la même chose, et la session "avance" toute seule avec le temps.
- * Toutes les données (GP, circuit, messages) sont fictives.
+ * Toutes les données (GP, circuit, messages, pilotes, écuries) sont fictives.
  */
 
 const DEMO_SESSION_KEY = 1;
@@ -136,6 +136,9 @@ function demo_openf1_get(string $pathAndQuery, string $phase, array $overrides =
         'race_control' => demo_apply_race_control_overrides(
             $now >= $start ? demo_race_control($start, $until, $query) : [], $overrides, $start, $until
         ),
+        // Classement (pilotes, positions, écarts, relais, tours, arrêts)
+        'drivers', 'position', 'intervals', 'laps', 'stints', 'pit'
+                       => demo_race(trim($endpoint, '/'), $start, $now >= $start ? $until : $start, $overrides),
         default        => [],
     };
 }
@@ -297,4 +300,181 @@ function demo_race_control(int $start, int $until, array $query): array
         }
     }
     return $events;
+}
+
+// ---------------------------------------------------------
+// Classement simulé
+// ---------------------------------------------------------
+
+/**
+ * Plateau fictif : [numéro, prénom, nom, acronyme, écurie, couleur].
+ * Noms, écuries et couleurs inventés : aucun lien avec le championnat réel.
+ */
+const DEMO_DRIVERS = [
+    [4,  'Léa',     'Marchetti', 'MAR', 'Aurore Racing',     '#e8590c'],
+    [7,  'Hugo',    'Lindqvist', 'LIN', 'Aurore Racing',     '#e8590c'],
+    [11, 'Sofia',   'Okafor',    'OKA', 'Vektor GP',         '#1c7ed6'],
+    [16, 'Mateo',   'Ferreira',  'FER', 'Vektor GP',         '#1c7ed6'],
+    [21, 'Inès',    'Delcourt',  'DEL', 'Carbone Motorsport','#5c5f66'],
+    [23, 'Kenji',   'Arata',     'ARA', 'Carbone Motorsport','#5c5f66'],
+    [27, 'Noah',    'Brennan',   'BRE', 'Tidewater',         '#0ca678'],
+    [31, 'Elena',   'Vasquez',   'VAS', 'Tidewater',         '#0ca678'],
+    [33, 'Tom',     'Achterberg','ACH', 'Halcyon F.Team',    '#ae3ec9'],
+    [38, 'Amira',   'Haddad',    'HAD', 'Halcyon F.Team',    '#ae3ec9'],
+    [44, 'Lucas',   'Moreau',    'MOR', 'Sable Engineering', '#c99a2e'],
+    [47, 'Freya',   'Nilsen',    'NIL', 'Sable Engineering', '#c99a2e'],
+    [52, 'Diego',   'Santoro',   'SAN', 'Rouge Lancier',     '#e03131'],
+    [55, 'Yuki',    'Morimoto',  'MRM', 'Rouge Lancier',     '#e03131'],
+    [61, 'Oscar',   'Lefèvre',   'LEF', 'Glacier Works',     '#22b8cf'],
+    [63, 'Maya',    'Kowalski',  'KOW', 'Glacier Works',     '#22b8cf'],
+    [72, 'Rafael',  'Duarte',    'DUA', 'Orbit Autosport',   '#74b816'],
+    [77, 'Chloé',   'Garnier',   'GAR', 'Orbit Autosport',   '#74b816'],
+    [81, 'Felix',   'Hartmann',  'HAR', 'Nocturne',          '#4263eb'],
+    [88, 'Zara',    'Mensah',    'MEN', 'Nocturne',          '#4263eb'],
+];
+
+const DEMO_LAP_SECONDS = 130;   // durée « murale » d'un tour (cf. demo_lap_at)
+const DEMO_PIT_LOSS    = 21.5;  // temps perdu par un arrêt au stand (s)
+
+/**
+ * Pseudo-aléatoire déterministe dans [0, 1[ (mêmes entrées → même valeur).
+ */
+function demo_noise(int ...$seeds): float
+{
+    return (crc32(implode(':', $seeds)) % 10000) / 10000;
+}
+
+/**
+ * Stratégie d'un pilote : relais [composé, tour de départ], 1 ou 2 arrêts.
+ */
+function demo_strategy(int $index): array
+{
+    $first  = $index % 3 === 0 ? 'SOFT' : 'MEDIUM';
+    $pit1   = 14 + ($index * 5) % 11;                // tours 14 à 24
+    $stints = [[$first, 1], ['HARD', $pit1 + 1]];
+    if ($index % 4 === 1) {                           // un pilote sur quatre s'arrête deux fois
+        $stints[] = ['MEDIUM', 36 + ($index * 3) % 9];
+    }
+    return $stints;
+}
+
+/**
+ * Temps d'un tour (s) et ses trois secteurs pour un pilote.
+ */
+function demo_lap_time(int $index, int $lap, array $stints): array
+{
+    $compound = 'MEDIUM';
+    $stintStart = 1;
+    foreach ($stints as [$c, $from]) {
+        if ($lap >= $from) { $compound = $c; $stintStart = $from; }
+    }
+    $age   = $lap - $stintStart;
+    $grip  = ['SOFT' => -0.6, 'MEDIUM' => 0.0, 'HARD' => 0.35][$compound];
+    $wear  = ['SOFT' => 0.09, 'MEDIUM' => 0.05, 'HARD' => 0.03][$compound] * $age;
+    $time  = 91.2 + $index * 0.07 + $grip + $wear - $lap * 0.025 + (demo_noise($index, $lap) - 0.5) * 0.8;
+    if ($lap === 1) $time += 4.0;                    // départ arrêté
+
+    $isPitIn = false;
+    foreach ($stints as $i => [, $from]) {
+        if ($i > 0 && $lap === $from - 1) $isPitIn = true;
+    }
+    if ($isPitIn) $time += DEMO_PIT_LOSS;
+
+    $s1 = round($time * (0.31 + (demo_noise($index, $lap, 1) - 0.5) * 0.004), 3);
+    $s2 = round($time * (0.37 + (demo_noise($index, $lap, 2) - 0.5) * 0.004), 3);
+    $s3 = round($time - $s1 - $s2, 3);
+    return [round($time, 3), $s1, $s2, $s3, $isPitIn];
+}
+
+/**
+ * Réponses simulées des endpoints de classement, à l'instant $until.
+ * Les tours bouclés vont jusqu'au tour en cours − 1 (ou au tour forcé).
+ */
+function demo_race(string $endpoint, int $start, int $until, array $overrides): array
+{
+    $current   = isset($overrides['tour']) ? (int)$overrides['tour'] : demo_lap_at($start, $until);
+    $completed = $until > $start ? max(0, $current - 1) : 0;
+
+    $rows = [];
+    foreach (DEMO_DRIVERS as $i => [$number, $first, $last, $acronym, $team, $colour]) {
+        $stints = demo_strategy($i);
+        $total  = $i * 0.25;                          // écart sur la grille
+        $laps   = [];
+        $t      = $start;
+        for ($lap = 1; $lap <= $completed; $lap++) {
+            [$time, $s1, $s2, $s3, $pitIn] = demo_lap_time($i, $lap, $stints);
+            $laps[] = ['lap_number' => $lap, 'lap_duration' => $time, 's1' => $s1, 's2' => $s2, 's3' => $s3,
+                       'date_start' => demo_iso($t), 'pit_in' => $pitIn];
+            $total += $time;
+            $t     += DEMO_LAP_SECONDS;
+        }
+        $rows[] = compact('i', 'number', 'first', 'last', 'acronym', 'team', 'colour', 'stints', 'laps', 'total');
+    }
+
+    // Classement : temps cumulé (à 0 tour bouclé : ordre de la grille)
+    usort($rows, static fn($a, $b) => $a['total'] <=> $b['total']);
+    $leader = $rows[0]['total'];
+    $now    = demo_iso($until);
+    $out    = [];
+
+    foreach ($rows as $pos => $r) {
+        $base = ['session_key' => DEMO_SESSION_KEY, 'meeting_key' => DEMO_MEETING_KEY, 'driver_number' => $r['number']];
+
+        switch ($endpoint) {
+            case 'drivers':
+                $out[] = $base + [
+                    'first_name' => $r['first'], 'last_name' => $r['last'],
+                    'full_name' => $r['first'] . ' ' . strtoupper($r['last']),
+                    'name_acronym' => $r['acronym'], 'team_name' => $r['team'],
+                    'team_colour' => ltrim($r['colour'], '#'),
+                ];
+                break;
+
+            case 'position':
+                $out[] = $base + ['date' => $now, 'position' => $pos + 1];
+                break;
+
+            case 'intervals':
+                $ahead = $pos > 0 ? $rows[$pos - 1]['total'] : $r['total'];
+                $out[] = $base + [
+                    'date' => $now,
+                    'gap_to_leader' => $pos === 0 ? 0 : round($r['total'] - $leader, 3),
+                    'interval' => $pos === 0 ? 0 : round($r['total'] - $ahead, 3),
+                ];
+                break;
+
+            case 'laps':
+                foreach ($r['laps'] as $l) {
+                    $out[] = $base + [
+                        'lap_number' => $l['lap_number'], 'date_start' => $l['date_start'],
+                        'lap_duration' => $l['lap_duration'],
+                        'duration_sector_1' => $l['s1'], 'duration_sector_2' => $l['s2'], 'duration_sector_3' => $l['s3'],
+                        'is_pit_out_lap' => false,
+                    ];
+                }
+                break;
+
+            case 'stints':
+                foreach ($r['stints'] as $n => [$compound, $from]) {
+                    if ($from > max(1, $completed + 1)) break;
+                    $next = $r['stints'][$n + 1][1] ?? null;
+                    $out[] = $base + [
+                        'stint_number' => $n + 1, 'compound' => $compound, 'lap_start' => $from,
+                        'lap_end' => $next !== null && $next <= $completed + 1 ? $next - 1 : max($from, $completed),
+                        'tyre_age_at_start' => $n === 0 ? 0 : ($n * 2) % 3,
+                    ];
+                }
+                break;
+
+            case 'pit':
+                foreach ($r['laps'] as $l) {
+                    if ($l['pit_in']) {
+                        $out[] = $base + ['date' => $l['date_start'], 'lap_number' => $l['lap_number'],
+                                          'pit_duration' => round(21 + demo_noise($r['i'], $l['lap_number'], 9) * 2, 1)];
+                    }
+                }
+                break;
+        }
+    }
+    return $out;
 }

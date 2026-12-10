@@ -54,8 +54,6 @@ $pageTitle = ($meeting['meeting_name'] ?? 'Grand Prix') . ' – F1 Tracker';
 require __DIR__ . '/includes/header.php';
 
 $circuit  = (string)($meeting['circuit'] ?? '') ?: 'Circuit inconnu';
-$country  = (string)($meeting['country_name'] ?? '');
-$location = (string)($meeting['location'] ?? '');
 
 $circuitImage = $meeting ? circuit_image_path((string)($meeting['circuit_slug'] ?? slugify($circuit))) : null;
 
@@ -126,8 +124,6 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
   <header class="page-head">
     <h1 class="display display--l"><?= htmlspecialchars((string)($meeting['meeting_name'] ?? 'Grand Prix'), ENT_QUOTES) ?></h1>
     <dl class="gp-facts">
-      <div><dt>Pays</dt><dd><?= htmlspecialchars($country ?: '—', ENT_QUOTES) ?></dd></div>
-      <div><dt>Lieu</dt><dd><?= htmlspecialchars($location ?: '—', ENT_QUOTES) ?></dd></div>
       <div><dt>Circuit</dt><dd><?= htmlspecialchars($circuit, ENT_QUOTES) ?></dd></div>
       <?php if ($weekendText): ?>
         <div><dt>Week-end</dt><dd><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></dd></div>

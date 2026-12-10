@@ -455,17 +455,23 @@ function f1_get_session_status(int $sessionKey, ?array $session = null): array
 
 /**
  * Session "focus" du live timing pour une saison (live > à venir > dernière),
+ * ou la session $sessionKey si elle est fournie,
  * avec son meeting et son statut. Renvoie null si aucune session.
  * Si le meeting ou le statut ne peuvent pas être chargés, ils valent null
  * (la session reste affichable).
  */
-function f1_get_livetiming_focus(int $year): ?array
+function f1_get_livetiming_focus(int $year, ?int $sessionKey = null): ?array
 {
-    $sessions = openf1_get("sessions?year={$year}");
-    sort_sessions_by_start($sessions);
-
     $nowParis = new DateTime('now', new DateTimeZone('Europe/Paris'));
-    $focus    = pick_focus_session($sessions, $nowParis);
+
+    if ($sessionKey !== null) {
+        // Session choisie dans la navigation saison > Grand Prix > session
+        $focus = openf1_get('sessions?session_key=' . $sessionKey)[0] ?? null;
+    } else {
+        $sessions = openf1_get("sessions?year={$year}");
+        sort_sessions_by_start($sessions);
+        $focus = pick_focus_session($sessions, $nowParis);
+    }
     if (!$focus) {
         return null;
     }
@@ -501,11 +507,183 @@ function f1_get_livetiming_focus(int $year): ?array
             'session_key'  => $focus['session_key']  ?? null,
             'session_name' => $focus['session_name'] ?? null,
             'session_type' => $focus['session_type'] ?? null,
+            'meeting_key'  => $focus['meeting_key']  ?? null,
+            'year'         => isset($focus['year']) ? (int)$focus['year'] : ($startParis ? (int)$startParis->format('Y') : null),
             'date_start'   => $startParis?->format(DateTime::ATOM),
             'date_end'     => $endParis?->format(DateTime::ATOM),
             'phase'        => $phase,
         ],
         'meeting' => $meeting,
         'status'  => $status,
+    ];
+}
+
+/**
+ * Classement d'une session : une ligne par pilote, triée par position.
+ * Vue essentielle : position, pilote, écart, pneu. Détails : derniers tours,
+ * secteurs, relais, arrêts.
+ * Pour l'instant utilisé uniquement en mode démo (live timing réel écarté).
+ */
+function f1_get_classification(int $sessionKey): array
+{
+    $q = 'session_key=' . $sessionKey;
+
+    // Dernière valeur par pilote (les endpoints renvoient un historique daté)
+    $latest = static function (array $list, string $dateField = 'date'): array {
+        $out = [];
+        foreach ($list as $e) {
+            $n = (int)($e['driver_number'] ?? 0);
+            if ($n <= 0) continue;
+            if (!isset($out[$n]) || strcmp((string)($e[$dateField] ?? ''), (string)($out[$n][$dateField] ?? '')) >= 0) {
+                $out[$n] = $e;
+            }
+        }
+        return $out;
+    };
+
+    $drivers   = $latest(openf1_get('drivers?' . $q), 'driver_number');
+    $positions = $latest(openf1_get('position?' . $q));
+    $intervals = $latest(openf1_get('intervals?' . $q));
+
+    $stints = [];
+    foreach (openf1_get('stints?' . $q) as $s) {
+        $stints[(int)($s['driver_number'] ?? 0)][] = $s;
+    }
+
+    $lapsByDriver = [];
+    $overallBest  = null;
+    foreach (openf1_get('laps?' . $q) as $l) {
+        $n = (int)($l['driver_number'] ?? 0);
+        $lapsByDriver[$n][(int)($l['lap_number'] ?? 0)] = $l;
+        $d = isset($l['lap_duration']) ? (float)$l['lap_duration'] : null;
+        if ($d !== null && $d > 0 && ($overallBest === null || $d < $overallBest)) $overallBest = $d;
+    }
+
+    $pits = [];
+    foreach (openf1_get('pit?' . $q) as $p) {
+        $pits[(int)($p['driver_number'] ?? 0)][] = (int)($p['lap_number'] ?? 0);
+    }
+
+    $num = static fn($v): ?float => is_numeric($v) ? round((float)$v, 3) : null;
+
+    $rows = [];
+    foreach ($drivers as $n => $d) {
+        $laps = $lapsByDriver[$n] ?? [];
+        ksort($laps);
+        $last = $laps ? end($laps) : null;
+
+        $best = null;
+        foreach ($laps as $l) {
+            $dur = $num($l['lap_duration'] ?? null);
+            if ($dur !== null && $dur > 0 && ($best === null || $dur < $best)) $best = $dur;
+        }
+
+        $driverStints = $stints[$n] ?? [];
+        usort($driverStints, static fn($a, $b) => ($a['stint_number'] ?? 0) <=> ($b['stint_number'] ?? 0));
+        $current = $driverStints ? end($driverStints) : null;
+
+        // Écart : nombre de secondes, ou texte OpenF1 du type "+1 LAP"
+        $gap = $intervals[$n]['gap_to_leader'] ?? null;
+        $gap = is_numeric($gap) ? round((float)$gap, 3) : (is_string($gap) ? mb_substr($gap, 0, 12) : null);
+
+        // Couleur d'écurie : uniquement un hexadécimal valide (évite toute injection côté JS/CSS)
+        $colour = strtolower((string)($d['team_colour'] ?? ''));
+        $colour = preg_match('/^[0-9a-f]{6}$/', $colour) ? '#' . $colour : null;
+
+        $rows[] = [
+            'position'      => isset($positions[$n]['position']) ? (int)$positions[$n]['position'] : null,
+            'driver_number' => $n,
+            'acronym'       => (string)($d['name_acronym'] ?? ''),
+            'name'          => trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: (string)($d['full_name'] ?? ''),
+            'team'          => (string)($d['team_name'] ?? ''),
+            'team_colour'   => $colour,
+            'gap_to_leader' => $gap,
+            'interval'      => $num($intervals[$n]['interval'] ?? null),
+            'compound'      => $current ? strtoupper((string)($current['compound'] ?? '')) : null,
+            'tyre_age'      => $current && $last
+                ? max(0, (int)$last['lap_number'] - (int)($current['lap_start'] ?? 1) + 1 + (int)($current['tyre_age_at_start'] ?? 0))
+                : null,
+            'laps_completed' => $last ? (int)$last['lap_number'] : 0,
+            'last_lap'      => $last ? $num($last['lap_duration'] ?? null) : null,
+            'best_lap'      => $best,
+            'has_overall_best' => $best !== null && $overallBest !== null && abs($best - $overallBest) < 0.0005,
+            'sectors'       => $last ? [
+                $num($last['duration_sector_1'] ?? null),
+                $num($last['duration_sector_2'] ?? null),
+                $num($last['duration_sector_3'] ?? null),
+            ] : [],
+            'stints'        => array_map(static fn($s) => [
+                'compound' => strtoupper((string)($s['compound'] ?? '')),
+                'laps'     => max(0, (int)($s['lap_end'] ?? 0) - (int)($s['lap_start'] ?? 0) + 1),
+            ], $driverStints),
+            'pit_count'     => count($pits[$n] ?? []),
+            'last_pit_lap'  => ($pits[$n] ?? []) ? max($pits[$n]) : null,
+        ];
+    }
+
+    usort($rows, static fn($a, $b) => ($a['position'] ?? 99) <=> ($b['position'] ?? 99));
+    return $rows;
+}
+
+/**
+ * Navigation en cascade saison > Grand Prix > session du live timing.
+ * Résout la session à afficher à partir des choix de l'URL, en ignorant ceux
+ * qui ne vont pas ensemble (ex. une session d'un autre Grand Prix que celui choisi).
+ * Renvoie null pour laisser le choix par défaut (session en cours, sinon la prochaine,
+ * sinon la dernière de la saison).
+ */
+function f1_resolve_session_choice(?int $year, ?int $meetingKey, ?int $sessionKey): ?int
+{
+    if ($sessionKey !== null) {
+        $s = openf1_get('sessions?session_key=' . $sessionKey)[0] ?? null;
+        $ok = $s !== null
+            && ($meetingKey === null || (int)($s['meeting_key'] ?? 0) === $meetingKey)
+            && ($year === null || (int)($s['year'] ?? 0) === $year);
+        if ($ok) {
+            return $sessionKey;
+        }
+    }
+
+    if ($meetingKey !== null) {
+        $sessions = openf1_get('sessions?meeting_key=' . $meetingKey);
+        if ($sessions && ($year === null || (int)($sessions[0]['year'] ?? 0) === $year)) {
+            sort_sessions_by_start($sessions);
+            $pick = pick_focus_session($sessions, new DateTime('now', new DateTimeZone('Europe/Paris')));
+            return $pick ? (int)$pick['session_key'] : null;
+        }
+    }
+
+    if ($year !== null && $year !== (int)date('Y')) {
+        // Autre saison : sa session focus (la dernière si la saison est terminée)
+        $sessions = openf1_get("sessions?year={$year}");
+        sort_sessions_by_start($sessions);
+        $pick = pick_focus_session($sessions, new DateTime('now', new DateTimeZone('Europe/Paris')));
+        return $pick ? (int)$pick['session_key'] : null;
+    }
+
+    return null;
+}
+
+/**
+ * Options des trois listes de la navigation en cascade, pour la session affichée.
+ */
+function f1_get_session_picker(int $year, int $meetingKey): array
+{
+    $meetings = f1_get_meetings($year);
+    usort($meetings, static fn($a, $b) =>
+        strtotime((string)($a['weekend_start'] ?? '')) <=> strtotime((string)($b['weekend_start'] ?? ''))
+    );
+
+    return [
+        'years'    => f1_get_years(),
+        'meetings' => array_map(static fn($m) => [
+            'meeting_key'  => $m['meeting_key'],
+            'meeting_name' => $m['meeting_name'],
+        ], $meetings),
+        'sessions' => array_map(static fn($s) => [
+            'session_key'  => $s['session_key'],
+            'session_name' => $s['session_name'],
+            'paris_start'  => $s['paris_start'],
+        ], f1_get_meeting($meetingKey)['sessions'] ?? []),
     ];
 }

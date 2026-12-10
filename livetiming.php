@@ -29,14 +29,34 @@ $pageNoIndex = $demoPhase !== null; // la démo n'a pas à apparaître sur Googl
 $errorMessage = null;
 $focus = null;
 
+// Navigation saison > Grand Prix > session (hors démo) : paramètres validés
+$choixAnnee   = $demoPhase ? null : filter_input(INPUT_GET, 'year', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1950, 'max_range' => 2100]]);
+$choixGp      = $demoPhase ? null : filter_input(INPUT_GET, 'meeting_key', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$choixSession = $demoPhase ? null : filter_input(INPUT_GET, 'session_key', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$picker = null;
+
 try {
-    $focus = f1_get_livetiming_focus((int)date('Y'));
+    $sessionChoisie = f1_resolve_session_choice(
+        is_int($choixAnnee) ? $choixAnnee : null,
+        is_int($choixGp) ? $choixGp : null,
+        is_int($choixSession) ? $choixSession : null
+    );
+    $focus = f1_get_livetiming_focus((int)date('Y'), $sessionChoisie);
     if ($focus && $focus['status'] === null) {
         $errorMessage = 'Impossible de charger les données temps réel. Veuillez réessayer plus tard.';
     }
 } catch (Throwable $e) {
     error_log('[F1Tracker] livetiming.php : ' . $e->getMessage());
     $errorMessage = 'Impossible de charger les sessions. Veuillez réessayer plus tard.';
+}
+
+// Listes de la navigation en cascade (la session affichée est présélectionnée)
+if (!$demoPhase && !empty($focus['session']['meeting_key'])) {
+    try {
+        $picker = f1_get_session_picker((int)$focus['session']['year'], (int)$focus['session']['meeting_key']);
+    } catch (Throwable $e) {
+        error_log('[F1Tracker] livetiming.php (navigation) : ' . $e->getMessage());
+    }
 }
 
 // En-tête après le chargement des données : il peut signaler des données de secours
@@ -90,8 +110,13 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
       <a class="text-link" href="livetiming.php">Quitter la démo</a>
     </div>
 
-    <details<?= $demoOverrides ? ' open' : '' ?>>
-      <summary><?= icon('chevron-right') ?>Régler la simulation</summary>
+    <details>
+      <summary>
+        <?= icon('chevron-right') ?>Régler la simulation
+        <?php if ($demoOverrides): ?>
+          <span class="meta">(<?= count($demoOverrides) ?> <?= count($demoOverrides) > 1 ? 'valeurs forcées' : 'valeur forcée' ?>)</span>
+        <?php endif; ?>
+      </summary>
 
       <form class="demo-form" method="get" action="livetiming.php">
         <label>
@@ -132,6 +157,40 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
 
 <?php if ($errorMessage): ?>
   <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+<?php endif; ?>
+
+<?php if ($picker): ?>
+  <!-- Navigation en cascade : saison > Grand Prix > session (script/session-picker.js
+       recharge les listes suivantes ; sans JS, le bouton suffit) -->
+  <form class="session-picker" method="get" action="livetiming.php" data-session-picker>
+    <label>
+      Saison
+      <select name="year" data-picker="year">
+        <?php foreach ($picker['years'] as $y): ?>
+          <option value="<?= (int)$y ?>"<?= (int)$y === (int)$focusSession['year'] ? ' selected' : '' ?>><?= (int)$y ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label>
+      Grand Prix
+      <select name="meeting_key" data-picker="meeting">
+        <?php foreach ($picker['meetings'] as $m): ?>
+          <option value="<?= (int)$m['meeting_key'] ?>"<?= (int)$m['meeting_key'] === (int)$focusSession['meeting_key'] ? ' selected' : '' ?>><?= htmlspecialchars((string)$m['meeting_name'], ENT_QUOTES) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label>
+      Session
+      <select name="session_key" data-picker="session">
+        <?php foreach ($picker['sessions'] as $ps): ?>
+          <option value="<?= (int)$ps['session_key'] ?>"<?= (int)$ps['session_key'] === (int)$focusSession['session_key'] ? ' selected' : '' ?>>
+            <?= htmlspecialchars((string)$ps['session_name'] . ', ' . format_day_short_fr(new DateTime($ps['paris_start'])), ENT_QUOTES) ?>
+          </option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <button type="submit" class="btn btn--secondary">Afficher</button>
+  </form>
 <?php endif; ?>
 
 <!-- Session suivie -->
@@ -205,6 +264,30 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
   </div>
 </dl>
 
+<?php if ($demoPhase && $focusSession): ?>
+  <!-- Classement simulé (script/classement.js) : vue essentielle, détails au toucher d'une ligne -->
+  <section class="standings-panel" aria-labelledby="titre-classement"
+           data-classification
+           data-session-key="<?= (int)$focusSession['session_key'] ?>"
+           data-demo="<?= htmlspecialchars(demo_query_string($demoPhase, $demoOverrides), ENT_QUOTES) ?>"
+           data-poll="<?= $phase === 'finished' ? '0' : '1' ?>">
+    <div class="standings-head">
+      <h2 id="titre-classement">Classement</h2>
+      <p class="meta">Simulé, pilotes et écuries fictifs</p>
+    </div>
+    <div class="standings-cols" aria-hidden="true">
+      <span>Pos.</span><span>Pilote</span><span>Écart</span><span>Pneu</span>
+    </div>
+    <ol class="standings" aria-busy="true">
+      <?php for ($i = 0; $i < 10; $i++): ?>
+        <li class="standing standing--skeleton" aria-hidden="true"><span class="skeleton skeleton--line"></span></li>
+      <?php endfor; ?>
+    </ol>
+    <p class="standings-hint meta">Touchez une ligne pour voir les tours, les secteurs et les relais.</p>
+    <p class="standings-error" role="status" hidden></p>
+  </section>
+<?php endif; ?>
+
 <!-- Rempli par script/livetiming.js si OpenF1 ne répond plus (données de secours) -->
 <p class="live-stale" id="lt-stale" role="status" hidden></p>
 
@@ -215,6 +298,12 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
 <?php endif; ?>
 
 <script src="script/countdown.js"></script>
+<?php if ($picker): ?>
+<script src="script/session-picker.js"></script>
+<?php endif; ?>
+<?php if ($demoPhase && $focusSession): ?>
+<script src="script/classement.js"></script>
+<?php endif; ?>
 <?php if ($phase !== 'finished' && $focusSession): ?>
 <script src="script/livetiming.js"></script>
 <?php endif; ?>

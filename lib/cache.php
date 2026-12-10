@@ -63,13 +63,14 @@ function cache_remember(string $key, callable $fetch): array
 /**
  * Durée de vie d'une réponse selon son type et son contenu.
  * - Sessions / meetings tous terminés depuis plus de 6 h → 30 jours
- * - Météo / direction de course dont la dernière mesure date de plus de 6 h → 30 jours
+ * - Données de session (météo, direction de course, positions, tours…) dont la dernière
+ *   date a plus de 6 h → 30 jours
  * - Sinon : 15 s pour les données en direct, 1 h pour le calendrier, 12 h pour la liste des saisons
  */
 function cache_ttl_for(string $pathAndQuery, array $data): int
 {
     $endpoint = strtok($pathAndQuery, '?');
-    $isLive   = in_array($endpoint, ['weather', 'race_control'], true);
+    $isLive   = in_array($endpoint, ['weather', 'race_control', 'position', 'intervals', 'laps', 'stints', 'pit', 'drivers'], true);
 
     if ($data === []) {
         return $isLive ? CACHE_TTL_LIVE : CACHE_TTL_EMPTY;
@@ -78,8 +79,9 @@ function cache_ttl_for(string $pathAndQuery, array $data): int
     $limite = time() - 6 * 3600;
 
     if ($isLive) {
-        $derniere = max(array_map(static fn($r) => strtotime((string)($r['date'] ?? '')) ?: 0, $data));
-        return $derniere < $limite ? CACHE_TTL_FINISHED : CACHE_TTL_LIVE;
+        $derniere = max(array_map(static fn($r) => strtotime((string)($r['date'] ?? $r['date_start'] ?? '')) ?: 0, $data));
+        // Pas de date (drivers, stints) : prudence, durée courte
+        return $derniere > 0 && $derniere < $limite ? CACHE_TTL_FINISHED : CACHE_TTL_LIVE;
     }
 
     if ($endpoint === 'meetings' && $pathAndQuery === 'meetings') {
