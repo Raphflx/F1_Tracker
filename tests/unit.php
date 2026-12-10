@@ -1,0 +1,183 @@
+<?php
+declare(strict_types=1);
+
+/*
+| Tests unitaires (PHP en ligne de commande, sans dépendance) :
+|   php tests/unit.php
+| Chaque test compare un résultat obtenu au résultat attendu (cf. tests/README.md).
+| Aucun appel réseau : le cache utilise un dossier temporaire et des fausses sources.
+*/
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+$dossierCache = sys_get_temp_dir() . '/f1-tests-unit-' . getmypid();
+putenv('F1_CACHE_DIR=' . $dossierCache . '/openf1');
+
+require_once __DIR__ . '/../lib/openf1.php';
+
+$total = 0;
+$echecs = 0;
+
+function verifier(string $id, string $libelle, mixed $attendu, mixed $obtenu): void
+{
+    global $total, $echecs;
+    $total++;
+    $ok = $attendu === $obtenu;
+    if (!$ok) $echecs++;
+    printf("%s %-4s %s%s\n", $ok ? 'OK  ' : 'ÉCHEC', $id, $libelle,
+        $ok ? '' : "\n       attendu : " . var_export($attendu, true) . "\n       obtenu  : " . var_export($obtenu, true));
+}
+
+// ---------------------------------------------------------------------------
+// Dates, texte, ressources
+// ---------------------------------------------------------------------------
+verifier('U1', 'Week-end sur un mois', '11–13 déc. 2026',
+    format_weekend_range(new DateTime('2026-12-11'), new DateTime('2026-12-13')));
+verifier('U2', 'Week-end à cheval sur deux mois', '28 mars – 1 avr. 2026',
+    format_weekend_range(new DateTime('2026-03-28'), new DateTime('2026-04-01')));
+verifier('U3', 'Week-end à cheval sur deux années', '30 déc. 2026 – 2 janv. 2027',
+    format_weekend_range(new DateTime('2026-12-30'), new DateTime('2027-01-02')));
+verifier('U4', 'Décalages GMT OpenF1', [-300, 240, 0, 0],
+    [parse_gmt_offset_to_minutes('-05:00:00'), parse_gmt_offset_to_minutes('04:00:00'),
+     parse_gmt_offset_to_minutes(''), parse_gmt_offset_to_minutes('n/a')]);
+verifier('U5', 'Slug sans accents', 'sao-paulo', slugify('São Paulo'));
+verifier('U6', 'Plans de circuit (variantes de nom de fichier)',
+    ['img/circuits/yas_marina.png', 'img/circuits/monza.png', null],
+    [circuit_image_path('yas-marina-circuit'), circuit_image_path('monza'), circuit_image_path('inconnu')]);
+verifier('U7', 'Drapeaux depuis le code pays OpenF1',
+    ['img/drapeaux/it.png', 'img/drapeaux/ae.png', null, null],
+    [country_flag_path('ITA'), country_flag_path('UAE'), country_flag_path('XXX'), country_flag_path('../../etc')]);
+verifier('U8', 'Couleur d\'écurie assainie',
+    ['#3671c6', '#e8590c', null, null, null],
+    [team_colour_hex('3671C6'), team_colour_hex('#E8590C'), team_colour_hex('red'),
+     team_colour_hex('123456;}body{x'), team_colour_hex(null)]);
+
+// ---------------------------------------------------------------------------
+// Logique OpenF1
+// ---------------------------------------------------------------------------
+verifier('U9', 'État de piste depuis la direction de course',
+    [['Safety Car', 'track-status--yellow'], ['Drapeau rouge', 'track-status--red'], ['Clair', 'track-status--green']],
+    [track_status_from_race_control([['date' => '2026-01-01T10:00:00', 'category' => 'SafetyCar', 'message' => 'SAFETY CAR DEPLOYED']]),
+     track_status_from_race_control([['date' => '2026-01-01T10:00:00', 'flag' => 'RED', 'message' => 'RED FLAG']]),
+     track_status_from_race_control([])]);
+
+$h = static fn(int $d): string => gmdate('Y-m-d\TH:i:s+00:00', time() + $d);
+$paris = new DateTime('now', new DateTimeZone('Europe/Paris'));
+$passee  = ['session_key' => 1, 'date_start' => $h(-7200), 'date_end' => $h(-3600)];
+$enCours = ['session_key' => 2, 'date_start' => $h(-600),  'date_end' => $h(600)];
+$future  = ['session_key' => 3, 'date_start' => $h(3600),  'date_end' => $h(7200)];
+verifier('U10', 'Session suivie : en cours > prochaine > dernière', [2, 3, 1],
+    [pick_focus_session([$passee, $enCours, $future], $paris)['session_key'],
+     pick_focus_session([$passee, $future], $paris)['session_key'],
+     pick_focus_session([$passee], $paris)['session_key']]);
+verifier('U10b', 'Session suivie : une session annulée n\'est jamais choisie', 1,
+    pick_focus_session([$passee, $enCours + ['is_cancelled' => true], $future + ['is_cancelled' => true]], $paris)['session_key']);
+
+// ---------------------------------------------------------------------------
+// Cache : durées de vie
+// ---------------------------------------------------------------------------
+$il_y_a_2j = ['date_start' => $h(-3 * 86400), 'date_end' => $h(-2 * 86400), 'date' => $h(-2 * 86400)];
+$a_venir   = ['date_start' => $h(86400), 'date_end' => $h(90000)];
+$recent    = ['date' => $h(-30)];
+verifier('U11', 'Durées de vie du cache par type de donnée',
+    [CACHE_TTL_FINISHED, CACHE_TTL_SCHEDULE, CACHE_TTL_SEASONS, CACHE_TTL_LIVE, CACHE_TTL_FINISHED, CACHE_TTL_LIVE, CACHE_TTL_EMPTY, CACHE_TTL_LIVE],
+    [cache_ttl_for('sessions?meeting_key=1', [$il_y_a_2j]),
+     cache_ttl_for('sessions?year=2026', [$il_y_a_2j, $a_venir]),
+     cache_ttl_for('meetings', [$il_y_a_2j]),
+     cache_ttl_for('weather?session_key=1', [$recent]),
+     cache_ttl_for('weather?session_key=1', [$il_y_a_2j]),
+     cache_ttl_for('weather?session_key=1', []),
+     cache_ttl_for('sessions?meeting_key=9', []),
+     cache_ttl_for('drivers?session_key=1', [['driver_number' => 1]])]);
+
+// ---------------------------------------------------------------------------
+// Cache : stale-while-revalidate
+// ---------------------------------------------------------------------------
+$appels = 0;
+$source = 'A';
+$fetch = static function (int $timeout) use (&$appels, &$source): array {
+    $appels++;
+    if ($source === 'panne') throw new RuntimeException('OpenF1 indisponible');
+    return [['date_start' => gmdate('c', time() + 86400), 'valeur' => $source]];
+};
+$cle = 'sessions?year=2099';
+
+$r1 = cache_remember($cle, $fetch);
+$r2 = cache_remember($cle, $fetch);
+verifier('U12', 'Premier appel : réseau ; second : cache frais', ['A', 'A', 1], [$r1[0]['valeur'], $r2[0]['valeur'], $appels]);
+
+// On vieillit l'entrée : elle est servie telle quelle, sans attendre le réseau
+$vieillir = static function (string $cle): void {
+    $e = cache_read($cle);
+    $e['fetched_at'] -= 10 * 86400;
+    cache_store($cle, $e);
+};
+$vieillir($cle);
+$source = 'B';
+$r3 = cache_remember($cle, $fetch);
+verifier('U13', 'Entrée périmée : servie tout de suite, sans appel réseau', ['A', 1], [$r3[0]['valeur'], $appels]);
+
+cache_refresh_now($cle, $fetch);
+verifier('U14', 'Rafraîchissement en arrière-plan : nouvelle donnée en cache', ['B', 2], [cache_read($cle)['data'][0]['valeur'], $appels]);
+
+$vieillir($cle);
+$source = 'panne';
+cache_refresh_now($cle, $fetch);
+$entree = cache_read($cle);
+verifier('U15', 'Rafraîchissement en échec : données gardées, échec noté', ['B', true],
+    [$entree['data'][0]['valeur'], ($entree['failed_at'] ?? 0) >= $entree['fetched_at']]);
+
+$GLOBALS['f1_cache_degraded_since'] = null;
+$r4 = cache_remember($cle, $fetch);
+verifier('U16', 'Après un échec : copie servie et date de secours fournie', ['B', $entree['fetched_at']],
+    [$r4[0]['valeur'], cache_degraded_since()]);
+
+$brut = file_get_contents(cache_path($cle));
+verifier('U17', 'Fichier de cache précédé de la garde PHP', true, str_starts_with($brut, "<?php exit; ?>\n"));
+$sortie = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(cache_path($cle)));
+verifier('U18', 'Fichier de cache exécuté directement : aucune donnée renvoyée', '', (string)$sortie);
+
+file_put_contents(cache_path('corrompu'), "pas du json");
+verifier('U19', 'Fichier de cache corrompu : ignoré', null, cache_read('corrompu'));
+
+$source = 'panne';
+$exception = null;
+try { cache_remember('sessions?year=2098', $fetch); } catch (RuntimeException $e) { $exception = $e->getMessage(); }
+verifier('U20', 'Panne sans copie : exception (la page affiche son message)', 'OpenF1 indisponible', $exception);
+
+// ---------------------------------------------------------------------------
+// Mode démo (simulateur)
+// ---------------------------------------------------------------------------
+f1_set_demo_phase('finished');
+$statut = f1_get_session_status(DEMO_SESSION_KEY);
+$classement = f1_get_classification(DEMO_SESSION_KEY);
+verifier('U21', 'Démo terminée : 57 / 57 tours', [57, 57], [$statut['current_lap'], $statut['total_laps']]);
+verifier('U22', 'Démo terminée : tous les pilotes ont bouclé 57 tours', [57],
+    array_values(array_unique(array_column($classement, 'laps_completed'))));
+
+f1_set_demo_phase('live', ['tour' => 30]);
+$classement = f1_get_classification(DEMO_SESSION_KEY);
+$ecarts = array_column($classement, 'gap_to_leader');
+$tri = $ecarts; sort($tri);
+verifier('U23', 'Démo en cours : 20 pilotes, positions 1 à 20, écarts croissants depuis 0',
+    [20, range(1, 20), 0.0, true],
+    [count($classement), array_column($classement, 'position'), (float)$ecarts[0], $tri === $ecarts]);
+verifier('U24', 'Démo en cours : composés et couleurs valides', [true, true],
+    [array_diff(array_column($classement, 'compound'), ['SOFT', 'MEDIUM', 'HARD']) === [],
+     count(array_filter(array_column($classement, 'team_colour'), static fn($c) => preg_match('/^#[0-9a-f]{6}$/', (string)$c))) === 20]);
+verifier('U25', 'Démo : tour forcé respecté', 30, f1_get_session_status(DEMO_SESSION_KEY)['current_lap']);
+
+f1_set_demo_phase('upcoming');
+$classement = f1_get_classification(DEMO_SESSION_KEY);
+verifier('U26', 'Démo à venir : grille de 20 pilotes, aucun tour', [20, [0]],
+    [count($classement), array_values(array_unique(array_column($classement, 'laps_completed')))]);
+f1_set_demo_phase(null);
+
+// ---------------------------------------------------------------------------
+// Nettoyage après le rafraîchissement programmé par U13 (fonctions d'arrêt exécutées dans l'ordre)
+register_shutdown_function(static fn() => exec('rm -rf ' . escapeshellarg($dossierCache)));
+printf("\n%d tests, %d échec(s)\n", $total, $echecs);
+exit($echecs > 0 ? 1 : 0);

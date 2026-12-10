@@ -1,0 +1,104 @@
+# Tests de F1 Tracker
+
+Tous les tests tournent en local, sans clé d'API. Le dossier `tests/` n'est jamais servi par le site (`.htaccess`, et les scripts refusent de répondre hors ligne de commande).
+
+```bash
+bash tests/run.sh            # unitaires, contrastes, HTTP, navigateur
+bash tests/run.sh --reel     # + vérification avec les vraies données OpenF1 (réseau requis)
+```
+
+| Suite | Commande | Prérequis |
+|---|---|---|
+| Unitaires | `php tests/unit.php` | PHP 8.1+ |
+| Contrastes | `python3 tests/contrast.py` | Python 3 |
+| HTTP | `bash tests/http.sh` | PHP, curl, flock |
+| Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium |
+| Données réelles | `php tests/real-data.php` | Accès à api.openf1.org |
+
+Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`) et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
+
+Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si ce proxy présente son propre certificat, indiquez-le avec `SSL_CERT_FILE`.
+
+## Plan de tests et résultats attendus
+
+### Unitaires (`unit.php`)
+
+| Id | Vérification | Résultat attendu |
+|---|---|---|
+| U1–U3 | Plage d'un week-end (un mois, deux mois, deux années) | `11–13 déc. 2026`, `28 mars – 1 avr. 2026`, `30 déc. 2026 – 2 janv. 2027` |
+| U4 | Décalages GMT OpenF1 | `-05:00:00` → −300 min, `04:00:00` → 240, vide ou invalide → 0 |
+| U5 | Slug | `São Paulo` → `sao-paulo` |
+| U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas_marina.png`, inconnu → `null` |
+| U7 | Drapeaux | `ITA` → `it.png`, `UAE` → `ae.png`, `XXX` ou `../../etc` → `null` |
+| U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
+| U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
+| U10 | Session suivie | En cours, sinon la prochaine, sinon la dernière |
+| U10b | Session suivie | Une session annulée n'est jamais choisie |
+| U11 | Durées de vie du cache | Terminé → 30 j, à venir → 1 h, saisons → 12 h, en cours → 15 s, vide → 5 min |
+| U12 | Cache | 1er appel : réseau. 2e appel : cache frais, sans appel |
+| U13 | Cache périmé | Servi tout de suite, sans appel réseau |
+| U14 | Rafraîchissement | La nouvelle donnée remplace l'ancienne |
+| U15–U16 | Rafraîchissement en échec | Données gardées, échec noté, date de secours fournie |
+| U17–U18 | Fichier de cache | Commence par `<?php exit; ?>` ; exécuté directement, il ne renvoie rien |
+| U19 | Fichier corrompu | Ignoré |
+| U20 | Panne sans copie | Exception, la page affiche son message d'erreur |
+| U21–U22 | Démo terminée | 57/57 tours, tous les pilotes ont bouclé 57 tours |
+| U23–U24 | Démo en cours | 20 pilotes, positions 1 à 20, écarts croissants depuis 0, composés et couleurs valides |
+| U25 | Démo, tour forcé | Le tour forcé est respecté |
+| U26 | Démo à venir | Grille de 20 pilotes, aucun tour |
+
+### HTTP (`http.sh`)
+
+| Id | Vérification | Résultat attendu |
+|---|---|---|
+| H1 | Les 8 pages principales | 200 |
+| H2 | Grand Prix sans clé ou avec une clé invalide | 400 |
+| H3 | Grand Prix inconnu | 200 et message « Aucun Grand Prix ne correspond » |
+| H3b | Grand Prix annulé dans le calendrier | Ligne « Annulé », sans numéro, absent de la bande de saison |
+| H3c | Page d'un Grand Prix annulé | Avis « Ce Grand Prix est annulé », 5 sessions « Annulée » |
+| H4 | API statut sans `session_key` | 400 et `{"data":null,"error":"…"}` |
+| H5–H6 | API classement | 404 hors démo, 20 pilotes en démo |
+| H7 | API saisons | JSON contenant l'année en cours |
+| H8 | Paramètres malveillants (`<script>`, `<b>`) | Jamais renvoyés tels quels |
+| H9 | HTML rendu | Aucun script ni style en ligne (CSP `'self'`) |
+| H10 | `.htaccess` | Bloque `cache/` et `tests/` |
+| H11–H12 | Fichiers de cache | `.php` avec garde ; demandés par le web, corps vide |
+| H13 | Cache frais | Réponse en moins de 100 ms |
+| H14 | Cache périmé, OpenF1 à 2 s | Page en moins de 300 ms (repli `Content-Length` sans PHP-FPM) |
+| H14b | Après H14 | Le cache est rafraîchi en arrière-plan |
+| H15 | OpenF1 en panne, avec cache | Moins de 300 ms et mention « Affichage des données du JJ/MM à HH:MM » |
+| H16 | OpenF1 muette, sans cache | Abandon en 3 s environ et message d'erreur |
+| H17 | `cache/` | Ignoré par git |
+| H18 | Code suivi | Aucun secret |
+
+### Navigateur (`e2e.js`)
+
+| Id | Vérification | Résultat attendu |
+|---|---|---|
+| E1 | Thème | Système sombre → fond sombre au 1er rendu ; clic → clair mémorisé, appliqué dès le 1er rendu suivant ; 2e clic → retour au système (stockage vidé) |
+| E2 | 8 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
+| E3 | 375 px | Aucun débordement horizontal |
+| E4 | 375 px | Toute cible isolée fait au moins 44 × 44 px |
+| E5 | Pulsation | Dépassement (▲/▼), arrêt au stand et meilleur tour pulsent |
+| E6 | `prefers-reduced-motion` | Aucune pulsation |
+| E7 | « Actualiser » | Une ligne dépliée le reste |
+| E8 | Cascade | Saison précédente > Italian Grand Prix : 5 sessions, la course est affichée |
+| E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), Échap ferme (focus rendu au plan) |
+| E10 | 1re tabulation | Lien « Aller au contenu » visible |
+
+### Contrastes (`contrast.py`)
+
+Chaque couple texte/fond et chaque élément graphique, dans les deux thèmes : texte à 4,5:1 minimum, anneaux de pneus, encoches et bords de champs à 3:1. Le texte posé sur le fond de pulsation est vérifié aussi.
+
+### Données réelles (`real-data.php`, à la demande)
+
+| Id | Vérification | Résultat attendu |
+|---|---|---|
+| R1 | Saisons | De 2023 à l'année en cours |
+| R2 | Saison en cours | Au moins 20 manches, toutes datées, au plus un « prochain » |
+| R3 | Drapeaux | Chaque pays des deux dernières saisons a son drapeau |
+| R4 | Plans de circuit | Un circuit sans plan affiche « Plan du circuit non disponible ». La liste des plans à fournir est affichée pour information |
+| R5 | Programmes | Sessions triées, aucun Grand Prix passé sans session |
+| R6 | Annulations (`is_cancelled`) | Grand Prix « Annulé », non numéroté, jamais « prochain », sessions marquées |
+
+Le live timing réel n'est pas testé : il est mis de côté pour l'instant.
