@@ -29,17 +29,24 @@ F1_Tracker/
 │   ├── meetings.php          # ?year= — GP d'une saison
 │   ├── meeting.php           # ?meeting_key= — détail d'un GP + sessions
 │   ├── livetiming_focus.php  # ?year= (optionnel) — session focus + statut
-│   └── livetiming_status.php # ?session_key= — météo, état piste, tours
+│   ├── livetiming_status.php # ?session_key= — météo, état piste, tours (+ stale_since)
+│   └── livetiming_classification.php # ?session_key=&demo= — classement (mode démo uniquement)
 ├── lib/
 │   ├── openf1.php      # ← Tous les appels à l'API F1 (OpenF1) + services métier (f1_get_*)
+│   ├── cache.php       # Cache fichier des réponses OpenF1 (durées par type + stale-while-revalidate)
 │   ├── api.php         # api_response() (JSON { data, error } + en-têtes) et validation des paramètres GET
-│   ├── simulation.php  # Simulateur OpenF1 du mode démo (?demo=… + valeurs forcées : piste, temp_piste, temp_air, humidite, vent, tour)
+│   ├── simulation.php  # Simulateur OpenF1 du mode démo (?demo=… + valeurs forcées : piste, temp_piste, temp_air, humidite, vent, tour ; classement fictif)
 │   ├── datetime.php    # Helpers dates et heures
-│   └── text.php        # Helpers texte / formatage
+│   └── text.php        # Helpers texte / formatage, drapeaux, plans de circuit, icônes SVG (icon())
 ├── script/
-│   ├── script.js       # Zoom image circuit (chargé globalement via footer.php)
-│   ├── countdown.js    # Compte à rebours live timing (chargé par livetiming.php)
-│   └── livetiming.js   # Polling météo / état piste / tours (chargé par livetiming.php)
+│   ├── theme.js          # Thème clair/sombre (chargé dans le <head> via header.php, avant l'affichage)
+│   ├── script.js         # Zoom image circuit (chargé globalement via footer.php)
+│   ├── countdown.js      # Compte à rebours live timing (chargé par livetiming.php)
+│   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
+│   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
+│   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
+├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
+├── fonts/              # Police Archivo variable auto-hébergée (+ licence OFL)
 └── img/                # Images statiques
     └── favicon/        # Favicons + site.webmanifest (liés dans includes/header.php)
 ```
@@ -64,8 +71,8 @@ F1_Tracker/
 - Les fichiers de `lib/` sont inclus avec `require_once` (`lib/openf1.php` inclut déjà `datetime.php` et `text.php`).
 - Les fonctions utilitaires de date/heure vont dans `lib/datetime.php`, celles de texte dans `lib/text.php`.
 - Le HTML commun (header, footer) est inclus via `includes/`. Toute nouvelle page doit inclure ces deux fichiers.
-- Le CSS global est dans `style.css` à la racine. Il repose sur des jetons (`:root`) : neutres gris clair, trois rôles de texte, un seul accent rouge (`--kerb`) réservé à l'action principale et au prochain GP, couleurs de drapeau pour l'état de piste. Icônes : helper `icon()` de `lib/text.php` (SVG inline).
-- Le CSS global est dans `style.css` à la racine. Pas de CSS inline (`style=""`, `<style>`) ni de JS inline (`onclick=""`, `<script>…</script>`) : la CSP du `.htaccess` les bloque. Toute ressource externe (CDN, police…) doit être ajoutée explicitement à la CSP.
+- Le CSS global est dans `style.css` à la racine. **Toutes les couleurs passent par des jetons** (voir « Choix techniques ») : aucune couleur codée en dur hors des blocs de thème. Icônes : helper `icon()` de `lib/text.php` (SVG inline, trait 1,5).
+- Pas de CSS inline (`style=""`, `<style>`) ni de JS inline (`onclick=""`, `<script>…</script>`) : la CSP du `.htaccess` les bloque. Toute ressource externe (CDN, police…) doit être ajoutée explicitement à la CSP.
 - Les scripts JS sont dans `script/`. Chaque fichier a une responsabilité unique. Les scripts globaux sont chargés via `footer.php`, les scripts spécifiques à une page sont inclus directement dans cette page.
 - Le code est rédigé **en français** (commentaires, noms de variables, messages utilisateur).
 
@@ -81,8 +88,38 @@ F1_Tracker/
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
+| Thème clair / sombre (système par défaut, choix mémorisé) | ✅ Terminé |
+| Cache OpenF1 + données de secours datées | ✅ Terminé |
+| Navigation saison > Grand Prix > session (live timing) | ✅ Terminé |
+| Classement (position, pilote, écart, pneu + détails) | 🟡 Mode démo uniquement (données fictives) |
+| Pulsation sur changement (positions, meilleur tour, arrêts, météo) | 🟡 Testée en démo |
+| Ergonomie mobile (onglets en bas, cibles 44 px, actions à portée de pouce) | ✅ Terminé |
+| Live timing réel (classement avec données OpenF1 en direct) | ⏸️ Mis de côté |
 | Suivi en live — mini carte & positions voitures | 🔲 À faire |
 | Suivi en live — suivi d'un pilote précis | 🔲 À faire |
+
+---
+
+## Choix techniques
+
+### Thème clair / sombre
+- Jetons dans `style.css` : `:root` (clair, par défaut), `@media (prefers-color-scheme: dark) :root:not([data-theme="light"])` et `:root[data-theme="dark"]` (mêmes valeurs sombres, à garder synchronisées).
+- Rôles : `--page`, `--surface`, `--sunken`, `--line`, `--line-strong`, `--control-border` (bord des champs, ≥ 3:1) ; texte `--ink`, `--ink-2`, `--ink-3` ; accent `--kerb` (remplissage) / `--kerb-text` (texte rouge) / `--on-kerb` ; drapeaux `--flag-*` + `--on-flag`, `--on-flag-yellow` ; pneus `--tyre-*` (anneau ≥ 3:1) ; `--map-bg` (plans de circuit, toujours clair) ; `--pulse`, `--pulse-best` ; `--overlay`, `--shadow-float` ; `--tick-done`.
+- `script/theme.js` est chargé de façon synchrone dans le `<head>` : il pose `data-theme` depuis `localStorage` (`f1-theme`) avant l'affichage (pas de flash, pas de script en ligne). Choisir le thème du système efface le choix mémorisé.
+- Contraste WCAG AA vérifié dans les deux thèmes (texte 4,5:1, éléments graphiques 3:1). Les couleurs d'écuries viennent des données : `script/classement.js` les ajuste au thème actif jusqu'à 3:1.
+
+### Cache OpenF1 (`lib/cache.php`)
+- `openf1_get()` passe par `cache_remember()` : un fichier JSON par URL dans `cache/openf1/` (`fetched_at`, `ttl`, `failed_at`, `data`). Le mode démo ne passe pas par le cache.
+- Durées de vie : 30 j pour ce qui est terminé depuis plus de 6 h, 12 h pour la liste des saisons, 1 h pour un calendrier avec des dates à venir, 15 s pour les données d'une session en cours (météo, direction de course, positions, tours…), 5 min pour une réponse vide.
+- Stale-while-revalidate : une copie périmée est servie tout de suite, puis rafraîchie après l'envoi de la réponse (`fastcgi_finish_request()` / `litespeed_finish_request()` ; avec mod_php, le visiteur attend la fin du script). Verrou `flock` par URL.
+- Pas de copie : appel synchrone avec un délai de 3 s (8 s en arrière-plan). Échec du rafraîchissement : la page affiche « données du JJ/MM à HH:MM » (`cache_degraded_since()`), l'API renvoie `stale_since`. Les pages chargent donc leurs données **avant** d'inclure `includes/header.php`.
+- Les URL doivent être stables pour être cachables (ex. `race_control` : `date>=` arrondi aux 5 minutes).
+- `cache/` est dans `.gitignore`, bloqué par le `.htaccess` racine (+ `.htaccess` « deny » créé avec le dossier). Sous nginx, bloquer `/cache/` dans la configuration du serveur.
+
+### Classement, pulsation, mobile
+- Classement : service `f1_get_classification()`, endpoint `api/livetiming_classification.php` (refusé hors `?demo=`). Vue par défaut : position, pilote, écart, pneu ; détails dans un `<details>` par ligne. Pilotes et écuries simulés : fictifs.
+- Pulsation : le JS compare chaque réponse à la précédente et ajoute `.pulse` (600 ms) sur la ligne ou la cellule modifiée ; aucune animation si `prefers-reduced-motion`.
+- Mobile (< 640 px) : la `<nav>` de l'en-tête devient une barre d'onglets fixe en bas ; actions fréquentes du live dans `.live-actions` (collante) ; toute cible isolée fait au moins 44 × 44 px.
 
 ---
 
