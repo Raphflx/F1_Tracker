@@ -36,7 +36,11 @@ function nav_active(string $page, string $section): string {
 
   <!-- Adaptation mobile -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+
+  <!-- Thème clair / sombre : appliqué avant l'affichage pour éviter le flash (fichier externe, CSP 'self') -->
+  <script src="script/theme.js"></script>
 
   <!-- Titre dynamique -->
   <title><?= htmlspecialchars($title, ENT_QUOTES) ?></title>
@@ -75,8 +79,15 @@ function nav_active(string $page, string $section): string {
       <a href="credits.php"<?= nav_active('credits.php', $_navSection) ?>>Crédits</a>
     </nav>
 
-    <!-- Retour vers le site personnel -->
-    <a href="https://chpraph.fr" class="home-link">chpraph.fr</a>
+    <div class="header-tools">
+      <!-- Retour vers le site personnel -->
+      <a href="https://chpraph.fr" class="home-link">chpraph.fr</a>
+
+      <!-- Bascule clair / sombre (script/theme.js) — masquée sans JS, le thème suit alors le système -->
+      <button type="button" class="theme-toggle" data-theme-toggle hidden aria-pressed="false" aria-label="Thème sombre" title="Thème sombre">
+        <?= icon('moon') ?><?= icon('sun') ?>
+      </button>
+    </div>
   </div>
 </header>
 

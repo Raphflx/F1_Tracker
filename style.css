@@ -23,27 +23,47 @@
 /* ---------------------------------------------------------
    2) Jetons
    --------------------------------------------------------- */
+/* Thème clair (par défaut). Toutes les couleurs du site passent par ces jetons. */
 :root {
+  color-scheme: light;
+
   /* Neutres (asphalte clair) */
   --surface: #ffffff;
   --page: #f1f2f3;
   --sunken: #e6e8ea;
   --line: rgba(24, 27, 31, 0.1);
   --line-strong: rgba(24, 27, 31, 0.18);
+  /* Bord des champs de formulaire : au moins 3:1 sur la surface (WCAG 1.4.11) */
+  --control-border: #868c93;
 
   /* Encre : trois rôles de texte */
   --ink: #181b1f;
   --ink-2: #4f555c;
-  --ink-3: #686e75;
+  --ink-3: #61676e;
 
-  /* Accent unique : rouge vibreur */
+  /* Accent unique : rouge vibreur.
+     --kerb : remplissage (bouton, encoche, soulignement) ; --kerb-text : texte rouge */
   --kerb: #c8241b;
   --kerb-hover: #a81d15;
+  --kerb-text: #b8211a;
+  --on-kerb: #ffffff;
 
-  /* Drapeaux de piste (sens uniquement) */
+  /* Drapeaux de piste (sens uniquement) et texte posé dessus */
   --flag-green: #1e7f46;
   --flag-yellow: #f2c21b;
   --flag-red: #c8241b;
+  --on-flag: #ffffff;
+  --on-flag-yellow: #181b1f;
+
+  /* Fond des plans de circuit : reste clair dans les deux thèmes,
+     car les tracés ont un contour noir */
+  --map-bg: #f1f2f3;
+
+  /* Encoche de manche courue (bande de saison) */
+  --tick-done: #181b1f;
+
+  /* Voile derrière le zoom du plan */
+  --overlay: rgba(24, 27, 31, 0.72);
 
   /* Rayons imbriqués */
   --r-control: 8px;
@@ -61,6 +81,71 @@
 
   /* Typo */
   --font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Thème sombre : suit le système, sauf si l'utilisateur a choisi le clair
+   (attribut data-theme posé par script/theme.js avant l'affichage). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --surface: #1b1e22;
+    --page: #121417;
+    --sunken: #262a2f;
+    --line: rgba(236, 238, 240, 0.1);
+    --line-strong: rgba(236, 238, 240, 0.2);
+    --control-border: #6f767e;
+
+    --ink: #eceef0;
+    --ink-2: #b4bac1;
+    --ink-3: #959ca4;
+
+    --kerb: #d42b21;
+    --kerb-hover: #b51f17;
+    --kerb-text: #ff7d72;
+    --on-kerb: #ffffff;
+
+    --flag-green: #1e7f46;
+    --flag-yellow: #f2c21b;
+    --flag-red: #c8241b;
+    --on-flag: #ffffff;
+    --on-flag-yellow: #181b1f;
+
+    --map-bg: #dfe2e5;
+    --tick-done: #959ca4;
+    --overlay: rgba(0, 0, 0, 0.78);
+  }
+}
+
+/* Thème sombre choisi manuellement (mêmes valeurs que ci-dessus) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #1b1e22;
+  --page: #121417;
+  --sunken: #262a2f;
+  --line: rgba(236, 238, 240, 0.1);
+  --line-strong: rgba(236, 238, 240, 0.2);
+  --control-border: #6f767e;
+
+  --ink: #eceef0;
+  --ink-2: #b4bac1;
+  --ink-3: #959ca4;
+
+  --kerb: #d42b21;
+  --kerb-hover: #b51f17;
+  --kerb-text: #ff7d72;
+  --on-kerb: #ffffff;
+
+  --flag-green: #1e7f46;
+  --flag-yellow: #f2c21b;
+  --flag-red: #c8241b;
+  --on-flag: #ffffff;
+  --on-flag-yellow: #181b1f;
+
+  --map-bg: #dfe2e5;
+  --tick-done: #959ca4;
+  --overlay: rgba(0, 0, 0, 0.78);
 }
 
 /* ---------------------------------------------------------
@@ -253,8 +338,14 @@ h3 {
   outline-offset: -4px;
 }
 
-.home-link {
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+}
+
+.home-link {
   color: var(--ink-3);
   font-size: 14px;
   text-decoration: none;
@@ -264,6 +355,46 @@ h3 {
 .home-link:hover {
   color: var(--ink);
   text-decoration: underline;
+}
+
+/* Bascule clair / sombre : cible tactile de 44 px.
+   L'icône montre le thème vers lequel on bascule. */
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.theme-toggle[hidden] {
+  display: none;
+}
+
+.theme-toggle:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.theme-toggle .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.theme-toggle .icon--sun,
+.theme-toggle[aria-pressed="true"] .icon--moon {
+  display: none;
+}
+
+.theme-toggle[aria-pressed="true"] .icon--sun {
+  display: block;
 }
 
 /* ---------------------------------------------------------
@@ -293,7 +424,7 @@ h3 {
 
 .btn--primary {
   background: var(--kerb);
-  color: #fff;
+  color: var(--on-kerb);
 }
 
 .btn--primary:hover {
@@ -361,7 +492,7 @@ h3 {
 }
 
 .season-strip .is-past {
-  background: var(--ink);
+  background: var(--tick-done);
   box-shadow: none;
 }
 
@@ -426,7 +557,7 @@ h3 {
   aspect-ratio: 1080 / 608;
   display: grid;
   place-items: center;
-  background: var(--page);
+  background: var(--map-bg);
   border-radius: calc(var(--r-panel) - 12px);
   overflow: hidden;
 }
@@ -445,7 +576,7 @@ h3 {
 }
 
 .gp-plate-state {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -594,7 +725,7 @@ h3 {
 }
 
 .year-grid .is-current .meta {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-weight: 500;
 }
 
@@ -724,7 +855,7 @@ h3 {
 
 .calendar-row.is-next .calendar-state,
 .calendar-row.is-live .calendar-state {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-weight: 600;
 }
 
@@ -776,7 +907,7 @@ h3 {
   padding: 0;
   border: 0;
   border-radius: calc(var(--r-panel) - 16px);
-  background: var(--page);
+  background: var(--map-bg);
   cursor: zoom-in;
 }
 
@@ -908,7 +1039,7 @@ h3 {
 }
 
 .schedule-row.is-next .schedule-name span {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-weight: 500;
 }
 
@@ -939,7 +1070,7 @@ h3 {
 .image-modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(24, 27, 31, 0.72);
+  background: var(--overlay);
 }
 
 .image-modal-content {
@@ -951,6 +1082,8 @@ h3 {
 }
 
 .image-modal-content img {
+  background: var(--map-bg);
+  border-radius: calc(var(--r-panel) - 16px);
   width: 100%;
   max-height: calc(100vh - 120px);
   object-fit: contain;
@@ -1104,7 +1237,7 @@ h3 {
   align-content: space-between;
   gap: 24px;
   min-height: 248px;
-  color: #fff;
+  color: var(--on-flag);
   border: 0;
   transition: background-color var(--slow) var(--ease), color var(--slow) var(--ease);
 }
@@ -1127,7 +1260,7 @@ h3 {
 
 .flag-panel.track-status--yellow {
   background: var(--flag-yellow);
-  color: var(--ink);
+  color: var(--on-flag-yellow);
 }
 
 .flag-panel.track-status--red {
@@ -1270,7 +1403,7 @@ h3 {
   width: 100%;
   height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--r-control);
   background: var(--surface);
   color: var(--ink);

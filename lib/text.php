@@ -74,7 +74,7 @@ function circuit_image_path(string $slug): ?string
 
 /**
  * Icône (trait 1,5 px, 16 px) en SVG inline : pas de dépendance externe (CSP 'self').
- * $name : 'chevron-left' | 'chevron-right' | 'expand'
+ * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon'
  */
 function icon(string $name): string
 {
@@ -82,6 +82,8 @@ function icon(string $name): string
         'chevron-left'  => '<path d="m10 4-4 4 4 4"/>',
         'chevron-right' => '<path d="m6 4 4 4-4 4"/>',
         'expand'        => '<path d="M10 2.5h3.5V6M6 13.5H2.5V10M13.5 2.5 9 7M2.5 13.5 7 9"/>',
+        'sun'           => '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/>',
+        'moon'          => '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z"/>',
     ];
-    return '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' . ($paths[$name] ?? '') . '</svg>';
+    return '<svg class="icon icon--' . htmlspecialchars($name, ENT_QUOTES) . '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' . ($paths[$name] ?? '') . '</svg>';
 }
