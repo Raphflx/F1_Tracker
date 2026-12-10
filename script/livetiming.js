@@ -24,6 +24,18 @@
   // Classes d'état de piste connues (renvoyées par l'API)
   const TRACK_CLASSES = ['track-status--green', 'track-status--yellow', 'track-status--red'];
 
+  // Pulsation (≈ 600 ms) sur une valeur qui vient de changer — cf. .pulse dans style.css
+  function pulser(node) {
+    node.classList.remove('pulse');
+    void node.offsetWidth;
+    node.classList.add('pulse');
+  }
+  function ecrire(node, texte) {
+    if (!node || node.textContent === texte) return;
+    node.textContent = texte;
+    pulser(node);
+  }
+
   function fmt(val, unit) {
     return val !== null && val !== undefined ? val + unit : '—';
   }
@@ -37,20 +49,21 @@
 
       const d = json.data;
 
-      if (elTrackTemp) elTrackTemp.textContent = fmt(d.track_temp, ' °C');
-      if (elAirTemp)   elAirTemp.textContent   = fmt(d.air_temp, ' °C');
-      if (elHumidity)  elHumidity.textContent  = fmt(d.humidity, ' %');
-      if (elWind)      elWind.textContent      = fmt(d.wind_speed, ' km/h');
+      ecrire(elTrackTemp, fmt(d.track_temp, ' °C'));
+      ecrire(elAirTemp,   fmt(d.air_temp, ' °C'));
+      ecrire(elHumidity,  fmt(d.humidity, ' %'));
+      ecrire(elWind,      fmt(d.wind_speed, ' km/h'));
 
-      if (elTrackState) elTrackState.textContent = d.track_status;
+      if (elTrackState && elTrackState.textContent.trim() !== d.track_status) {
+        elTrackState.textContent = d.track_status;
+        if (elFlagPanel) pulser(elFlagPanel);
+      }
       if (elFlagPanel && TRACK_CLASSES.includes(d.track_status_class)) {
         elFlagPanel.classList.remove(...TRACK_CLASSES);
         elFlagPanel.classList.add(d.track_status_class);
       }
 
-      if (elLaps) {
-        elLaps.textContent = (d.current_lap ?? '—') + ' / ' + (d.total_laps ?? '—');
-      }
+      ecrire(elLaps, (d.current_lap ?? '—') + ' / ' + (d.total_laps ?? '—'));
       // OpenF1 ne répond plus : le serveur renvoie sa dernière copie, datée
       if (elStale) {
         if (d.stale_since) {

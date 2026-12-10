@@ -72,6 +72,10 @@
   --tyre-inter: #1f8a3c;
   --tyre-wet: #1d6fd6;
 
+  /* Pulsation sur changement (phase 4) : fond bref, texte toujours lisible */
+  --pulse: rgba(242, 194, 27, 0.4);
+  --pulse-best: rgba(124, 77, 214, 0.22);
+
   /* Rayons imbriqués */
   --r-control: 8px;
   --r-card: 14px;
@@ -125,6 +129,8 @@
     --tyre-hard: #f1f2f3;
     --tyre-inter: #3dbb5f;
     --tyre-wet: #4d9bff;
+    --pulse: rgba(242, 194, 27, 0.26);
+    --pulse-best: rgba(177, 136, 255, 0.3);
     --overlay: rgba(0, 0, 0, 0.78);
   }
 }
@@ -162,6 +168,8 @@
   --tyre-hard: #f1f2f3;
   --tyre-inter: #3dbb5f;
   --tyre-wet: #4d9bff;
+  --pulse: rgba(242, 194, 27, 0.26);
+  --pulse-best: rgba(177, 136, 255, 0.3);
   --overlay: rgba(0, 0, 0, 0.78);
 }
 
@@ -1636,6 +1644,57 @@ h3 {
 .standings-error {
   margin-top: 12px;
   color: var(--ink-2);
+}
+
+/* Pulsation sur changement (script/classement.js, script/livetiming.js).
+   ≈ 600 ms, une seule fois ; supprimée par prefers-reduced-motion (cf. fin du fichier). */
+.pulse {
+  animation: pulse var(--pulse-duration, 600ms) var(--ease);
+}
+
+.pulse--best {
+  --pulse-colour: var(--pulse-best);
+}
+
+.flag-panel.pulse {
+  animation-name: pulse-panel;
+}
+
+@keyframes pulse {
+  from {
+    background-color: var(--pulse-colour, var(--pulse));
+  }
+}
+
+/* Le panneau de drapeau a déjà un fond coloré : il « respire » à la place */
+@keyframes pulse-panel {
+  40% {
+    transform: scale(1.015);
+  }
+}
+
+/* Sens du changement de position, en plus de la couleur */
+.standing summary.pulse--up .st-pos::after,
+.standing summary.pulse--down .st-pos::after {
+  margin-left: 2px;
+  font-size: 11px;
+  animation: pulse-fade var(--pulse-duration, 600ms) var(--ease) forwards;
+}
+
+.standing summary.pulse--up .st-pos::after {
+  content: "▲";
+  color: var(--flag-green);
+}
+
+.standing summary.pulse--down .st-pos::after {
+  content: "▼";
+  color: var(--kerb-text);
+}
+
+@keyframes pulse-fade {
+  to {
+    opacity: 0;
+  }
 }
 
 /* ---------------------------------------------------------

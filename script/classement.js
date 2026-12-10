@@ -2,7 +2,8 @@
 // Vue essentielle : position, pilote, écart, pneu. Toucher une ligne déplie les
 // détails (tours, secteurs, relais, arrêts) — <details> natif, accessible au clavier.
 // Mise à jour toutes les 10 s ; les lignes sont réutilisées (clé : numéro de pilote)
-// pour garder les détails ouverts d'un rafraîchissement à l'autre.
+// pour garder les détails ouverts d'un rafraîchissement à l'autre, et comparées à
+// l'état précédent pour signaler les changements par une brève pulsation.
 (function () {
   const panel = document.querySelector('[data-classification]');
   if (!panel) return;
@@ -22,6 +23,7 @@
   };
 
   const lignes = new Map(); // numéro de pilote → { li, refs }
+  const precedent = new Map(); // numéro de pilote → dernier état reçu (pour la pulsation)
 
   // ---------- Formatage ----------
   function tempsTour(s) {
@@ -170,6 +172,44 @@
     li.dataset.teamColour = row.team_colour || '';
   }
 
+  // ---------- Pulsation sur changement ----------
+  // Rejoue une brève animation CSS (≈ 600 ms) sur l'élément modifié.
+  // Désactivée par la CSS si prefers-reduced-motion est actif.
+  function pulser(node, variante) {
+    const classe = 'pulse' + (variante ? ' pulse--' + variante : '');
+    node.classList.remove('pulse', 'pulse--best', 'pulse--pit', 'pulse--up', 'pulse--down');
+    void node.offsetWidth; // relance l'animation si elle était déjà en cours
+    node.classList.add(...classe.split(' '));
+  }
+
+  function comparer(ligne, row) {
+    const avant = precedent.get(row.driver_number);
+    precedent.set(row.driver_number, {
+      position: row.position, best: row.best_lap, overall: !!row.has_overall_best,
+      pits: row.pit_count, compound: row.compound,
+    });
+    if (!avant) return; // premier affichage : rien à signaler
+
+    const { li, refs } = ligne;
+    const summary = li.querySelector('summary');
+
+    // Changement de position : toute la ligne
+    if (row.position !== avant.position && row.position && avant.position) {
+      pulser(summary, row.position < avant.position ? 'up' : 'down');
+    }
+    // Nouveau meilleur tour en piste : pilote ; meilleur tour personnel : cellule des détails
+    if (row.has_overall_best && !avant.overall) {
+      pulser(refs.acr.parentElement, 'best');
+    }
+    if (typeof row.best_lap === 'number' && row.best_lap !== avant.best) {
+      pulser(refs.best, 'best');
+    }
+    // Arrêt au stand : cellule du pneu
+    if (row.pit_count > avant.pits || row.compound !== avant.compound) {
+      pulser(refs.tyre, 'pit');
+    }
+  }
+
   // ---------- Rendu ----------
   function rendre(rows) {
     // Premier rendu : on retire les squelettes
@@ -184,11 +224,14 @@
         lignes.set(row.driver_number, ligne);
       }
       majLigne(ligne, row);
+      comparer(ligne, row);
       list.append(ligne.li); // replace dans l'ordre du classement (détails ouverts conservés)
       vus.add(row.driver_number);
     });
 
-    lignes.forEach((ligne, n) => { if (!vus.has(n)) { ligne.li.remove(); lignes.delete(n); } });
+    lignes.forEach((ligne, n) => {
+      if (!vus.has(n)) { ligne.li.remove(); lignes.delete(n); precedent.delete(n); }
+    });
     appliquerCouleurs();
   }
 
