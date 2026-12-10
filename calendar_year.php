@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Choix de l’année – Calendrier (auto)
+| Choix de la saison – Calendrier
 |--------------------------------------------------------------------------
 | - Récupère automatiquement les années disponibles via OpenF1
 | - Affiche les saisons triées (récentes d'abord)
-| - Redirige vers calendar.php?year=XXXX
+| - Mène vers calendar.php?year=XXXX
 */
 
 require_once __DIR__ . '/lib/openf1.php';
@@ -21,39 +21,40 @@ $years = [];
 try {
     $years = f1_get_years();
 
-    // Si l'API renvoie vide, on met un fallback propre
+    // Si l'API renvoie vide, on garde au moins la saison en cours
     if (empty($years)) {
-        $errorMessage = "Aucune saison détectée via OpenF1.";
-        $years = [2025];
+        $errorMessage = 'Aucune saison trouvée sur OpenF1. Seule la saison en cours est proposée.';
+        $years = [(int)date('Y')];
     }
 } catch (Throwable $e) {
     error_log('[F1Tracker] calendar_year.php : ' . $e->getMessage());
-    $errorMessage = 'Impossible de charger la liste des saisons. Veuillez réessayer plus tard.';
-    // Fallback minimal (site reste utilisable)
-    $years = [2025];
+    $errorMessage = 'La liste des saisons n’a pas pu être chargée depuis OpenF1. Seule la saison en cours est proposée, réessayez dans quelques minutes pour les autres.';
+    $years = [(int)date('Y')];
 }
+
+$currentYear = (int)date('Y');
 ?>
 
-<a class="back-btn" href="index.php">← Retour à l’accueil</a>
-
-<h2>Calendrier – Choisir une saison</h2>
-<p class="section-subtitle">
-  Sélectionne une année pour afficher la liste des Grands Prix.
-</p>
+<header class="page-head">
+  <h1 class="display display--l">Calendrier</h1>
+  <p class="lead">Choisissez une saison pour voir ses Grands Prix et les horaires de chaque week-end.</p>
+</header>
 
 <?php if ($errorMessage): ?>
-  <p class="error"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <p class="notice" role="status"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
 <?php endif; ?>
 
-<section class="calendar-grid">
+<ul class="year-grid">
   <?php foreach ($years as $year): ?>
-    <a class="race-card" href="calendar.php?year=<?= (int)$year ?>">
-      <h3>Saison <?= (int)$year ?></h3>
-      <p class="race-circuit">Championnat du monde de Formule 1</p>
-      <p class="race-date">Voir le calendrier →</p>
-    </a>
+    <?php $isCurrent = (int)$year === $currentYear; ?>
+    <li>
+      <a href="calendar.php?year=<?= (int)$year ?>"<?= $isCurrent ? ' class="is-current"' : '' ?>>
+        <span class="year"><?= (int)$year ?></span>
+        <span class="meta"><?= $isCurrent ? 'Saison en cours' : ((int)$year > $currentYear ? 'À venir' : 'Saison terminée') ?></span>
+      </a>
+    </li>
   <?php endforeach; ?>
-</section>
+</ul>
 
 <?php
 require __DIR__ . '/includes/footer.php';

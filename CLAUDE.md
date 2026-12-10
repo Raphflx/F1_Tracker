@@ -64,6 +64,7 @@ F1_Tracker/
 - Les fichiers de `lib/` sont inclus avec `require_once` (`lib/openf1.php` inclut déjà `datetime.php` et `text.php`).
 - Les fonctions utilitaires de date/heure vont dans `lib/datetime.php`, celles de texte dans `lib/text.php`.
 - Le HTML commun (header, footer) est inclus via `includes/`. Toute nouvelle page doit inclure ces deux fichiers.
+- Le CSS global est dans `style.css` à la racine. Il repose sur des jetons (`:root`) : neutres gris clair, trois rôles de texte, un seul accent rouge (`--kerb`) réservé à l'action principale et au prochain GP, couleurs de drapeau pour l'état de piste. Icônes : helper `icon()` de `lib/text.php` (SVG inline).
 - Le CSS global est dans `style.css` à la racine. Pas de CSS inline (`style=""`, `<style>`) ni de JS inline (`onclick=""`, `<script>…</script>`) : la CSP du `.htaccess` les bloque. Toute ressource externe (CDN, police…) doit être ajoutée explicitement à la CSP.
 - Les scripts JS sont dans `script/`. Chaque fichier a une responsabilité unique. Les scripts globaux sont chargés via `footer.php`, les scripts spécifiques à une page sont inclus directement dans cette page.
 - Le code est rédigé **en français** (commentaires, noms de variables, messages utilisateur).

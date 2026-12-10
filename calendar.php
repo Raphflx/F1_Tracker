@@ -5,15 +5,12 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 | Calendrier d'une saison
 |--------------------------------------------------------------------------
-| - Récupère la liste des meetings (GP)
-| - Calcule la plage de dates du week-end à partir des sessions
-| - Affiche une grille de cartes cliquables vers grandprix.php
+| - Récupère les meetings (GP) de la saison, numérotés et datés par le service
+| - Affiche l'avancement de la saison puis la liste des manches
+| - Chaque ligne mène vers grandprix.php
 */
 
 require_once __DIR__ . '/lib/openf1.php';
-
-$pageTitle = 'Calendrier – F1 Tracker';
-require __DIR__ . '/includes/header.php';
 
 // Année : paramètre GET, année courante par défaut ou si invalide
 $year = filter_input(INPUT_GET, 'year', FILTER_VALIDATE_INT);
@@ -21,38 +18,73 @@ if (!$year || $year < 1950 || $year > 2100) {
     $year = (int)date('Y');
 }
 
-// Chargement des meetings (plage week-end calculée par le service)
+$pageTitle = 'Calendrier ' . $year . ' – F1 Tracker';
+require __DIR__ . '/includes/header.php';
+
+$errorMessage = null;
+$season = ['meetings' => [], 'rounds_total' => 0, 'rounds_done' => 0, 'next_index' => null];
+
 try {
-    $meetings = f1_get_meetings($year);
+    $season = f1_get_season_overview($year);
 } catch (Throwable $e) {
-    $meetings = [];
     error_log('[F1Tracker] calendar.php : ' . $e->getMessage());
-    $errorMessage = 'Impossible de charger les données. Veuillez réessayer plus tard.';
+    $errorMessage = 'Le calendrier n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
 }
+
+$meetings = $season['meetings'];
+
+// Libellé de l'avancement, selon que la saison est à venir, en cours ou terminée
+$progressText = '';
+if ($season['rounds_total'] > 0) {
+    if ($season['rounds_done'] === 0) {
+        $progressText = $season['rounds_total'] . ' manches au programme';
+    } elseif ($season['rounds_done'] >= $season['rounds_total']) {
+        $progressText = 'Saison terminée, ' . $season['rounds_total'] . ' manches courues';
+    } else {
+        $progressText = $season['rounds_done'] . ' manches courues sur ' . $season['rounds_total'];
+    }
+}
+
+$stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain', 'upcoming' => ''];
 ?>
 
-<a class="back-btn" href="index.php">← Retour à l’accueil</a>
+<a class="back-link" href="calendar_year.php"><?= icon('chevron-left') ?>Toutes les saisons</a>
 
-<h2>Calendrier des Grands Prix <?= (int)$year ?></h2>
-<p class="section-subtitle">
-  Clique sur un circuit pour voir le détail des essais, qualifications, sprint et course.
-</p>
+<header class="page-head">
+  <h1 class="display display--l">Calendrier <?= (int)$year ?></h1>
+  <p class="lead">Les horaires sont affichés en heure locale du circuit. Ouvrez un Grand Prix pour voir chaque session en heure de France.</p>
+</header>
 
-<?php if (!empty($errorMessage ?? null)): ?>
-  <p class="error">
-    <?= htmlspecialchars($errorMessage, ENT_QUOTES) ?>
-  </p>
+<?php if ($errorMessage): ?>
+  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
 <?php endif; ?>
 
-<section class="calendar-grid">
-  <?php if (empty($meetings)): ?>
-    <p>Aucun meeting trouvé pour <?= (int)$year ?>.</p>
-  <?php else: ?>
+<?php if ($season['rounds_total'] > 0): ?>
+  <div class="season-summary">
+    <ol class="season-strip" aria-hidden="true">
+      <?php foreach ($meetings as $m): ?>
+        <?php if ($m['round'] === null) continue; ?>
+        <li class="is-<?= htmlspecialchars($m['state'], ENT_QUOTES) ?>"
+            title="<?= (int)$m['round'] ?>. <?= htmlspecialchars((string)($m['meeting_name'] ?? ''), ENT_QUOTES) ?>"></li>
+      <?php endforeach; ?>
+    </ol>
+    <p class="season-strip-caption"><span><?= htmlspecialchars($progressText, ENT_QUOTES) ?></span></p>
+  </div>
+<?php endif; ?>
+
+<?php if (empty($meetings)): ?>
+  <?php if (!$errorMessage): ?>
+    <div class="empty-state">
+      <p>Aucun Grand Prix publié pour <?= (int)$year ?> sur OpenF1. <a href="calendar_year.php">Choisir une autre saison</a></p>
+    </div>
+  <?php endif; ?>
+<?php else: ?>
+  <ol class="calendar-list" aria-label="Grands Prix <?= (int)$year ?>">
     <?php foreach ($meetings as $meeting): ?>
       <?php
-        $mk      = (string)$meeting['meeting_key'];
         $circuit = $meeting['circuit'] !== '' ? $meeting['circuit'] : 'Circuit inconnu';
         $country = $meeting['country_name'] !== '' ? $meeting['country_name'] : 'Pays inconnu';
+        $name    = (string)($meeting['meeting_name'] ?? '') ?: $country;
 
         // Plage du week-end (heure locale circuit)
         $weekendText = ($meeting['weekend_start'] && $meeting['weekend_end'])
@@ -61,18 +93,38 @@ try {
 
         // Lien propre (slug) + meeting_key
         $slug = slugify($country . '-' . $circuit);
-        $href = "grandprix.php?meeting_key=" . urlencode($mk) . "&slug=" . urlencode($slug);
+        $href = 'grandprix.php?meeting_key=' . urlencode((string)$meeting['meeting_key']) . '&slug=' . urlencode($slug);
+
+        $flagPath = country_flag_path($meeting['country_code'] ?? null);
+        $state    = $meeting['state'];
       ?>
+      <li>
+        <a class="calendar-row is-<?= htmlspecialchars($state, ENT_QUOTES) ?>" href="<?= htmlspecialchars($href, ENT_QUOTES) ?>"
+           <?= $state === 'next' || $state === 'live' ? 'aria-current="date"' : '' ?>>
+          <?php if ($meeting['round'] === null): ?>
+            <span class="calendar-round calendar-round--testing">Essais</span>
+          <?php else: ?>
+            <span class="calendar-round"><span class="visually-hidden">Manche </span><?= (int)$meeting['round'] ?></span>
+          <?php endif; ?>
 
-      <a class="race-card" href="<?= htmlspecialchars($href, ENT_QUOTES) ?>">
-        <h3><?= htmlspecialchars($country, ENT_QUOTES) ?></h3>
-        <p class="race-circuit"><?= htmlspecialchars($circuit, ENT_QUOTES) ?></p>
-        <p class="race-date"><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></p>
-      </a>
+          <?php if ($flagPath): ?>
+            <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="" width="28" height="28" loading="lazy">
+          <?php else: ?>
+            <span class="flag flag--empty" aria-hidden="true"></span>
+          <?php endif; ?>
 
+          <span class="calendar-name">
+            <strong><?= htmlspecialchars($name, ENT_QUOTES) ?></strong>
+            <span><?= htmlspecialchars($country, ENT_QUOTES) ?></span>
+          </span>
+          <span class="calendar-circuit"><?= htmlspecialchars($circuit, ENT_QUOTES) ?></span>
+          <span class="calendar-dates"><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></span>
+          <span class="calendar-state"><?= htmlspecialchars($stateLabels[$state] ?? '', ENT_QUOTES) ?></span>
+        </a>
+      </li>
     <?php endforeach; ?>
-  <?php endif; ?>
-</section>
+  </ol>
+<?php endif; ?>
 
 <?php
 require __DIR__ . '/includes/footer.php';

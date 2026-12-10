@@ -242,6 +242,7 @@ function f1_get_meetings(int $year): array
             'meeting_key'   => (int)$mk,
             'meeting_name'  => $m['meeting_name'] ?? null,
             'country_name'  => (string)($m['country_name'] ?? ''),
+            'country_code'  => (string)($m['country_code'] ?? ''),
             'location'      => $m['location'] ?? null,
             'circuit'       => $circuit,
             'circuit_slug'  => slugify($circuit),
@@ -251,6 +252,55 @@ function f1_get_meetings(int $year): array
     }
 
     return $result;
+}
+
+/**
+ * Vue d'ensemble d'une saison : meetings numérotés (manches) et état de chacun
+ * par rapport à maintenant ('past' | 'live' | 'next' | 'upcoming').
+ * Les essais de pré-saison n'ont pas de numéro de manche (round = null).
+ */
+function f1_get_season_overview(int $year): array
+{
+    $meetings = f1_get_meetings($year);
+    usort($meetings, static fn($a, $b) =>
+        strtotime((string)($a['weekend_start'] ?? '')) <=> strtotime((string)($b['weekend_start'] ?? ''))
+    );
+
+    $now        = time();
+    $round      = 0;
+    $roundsDone = 0;
+    $nextIndex  = null;
+
+    foreach ($meetings as $i => &$m) {
+        $isTesting   = stripos((string)($m['meeting_name'] ?? ''), 'testing') !== false;
+        $m['round']  = $isTesting ? null : ++$round;
+
+        $start = $m['weekend_start'] ? strtotime($m['weekend_start']) : null;
+        $end   = $m['weekend_end'] ? strtotime($m['weekend_end']) : null;
+
+        if ($start !== null && $end !== null && $start <= $now && $now <= $end) {
+            $m['state'] = 'live';
+        } elseif ($end !== null && $end < $now) {
+            $m['state'] = 'past';
+            if (!$isTesting) $roundsDone++;
+        } else {
+            $m['state'] = 'upcoming';
+        }
+
+        if ($nextIndex === null && $m['state'] !== 'past') {
+            $nextIndex = $i;
+            if ($m['state'] === 'upcoming') $m['state'] = 'next';
+        }
+    }
+    unset($m);
+
+    return [
+        'year'         => $year,
+        'meetings'     => $meetings,
+        'next_index'   => $nextIndex,
+        'rounds_total' => $round,
+        'rounds_done'  => $roundsDone,
+    ];
 }
 
 /**
@@ -307,6 +357,7 @@ function f1_get_meeting(int $meetingKey): ?array
             'meeting_key'   => $meeting['meeting_key']  ?? null,
             'meeting_name'  => $meeting['meeting_name'] ?? null,
             'country_name'  => $meeting['country_name'] ?? null,
+            'country_code'  => $meeting['country_code'] ?? null,
             'location'      => $meeting['location']     ?? null,
             'circuit'       => $circuit,
             'circuit_slug'  => slugify($circuit),

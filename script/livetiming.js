@@ -1,8 +1,8 @@
-// Polling live timing — met à jour météo, statut piste et tours toutes les 30s
+// Polling live timing — met à jour météo, état de piste et tours toutes les 30 s
 // Chargé uniquement quand la session est live ou à venir (cf. livetiming.php)
 (function () {
-  const countdown   = document.getElementById('livetiming-countdown');
-  const sessionKey  = countdown ? parseInt(countdown.dataset.sessionKey, 10) : 0;
+  const countdown  = document.getElementById('livetiming-countdown');
+  const sessionKey = countdown ? parseInt(countdown.dataset.sessionKey, 10) : 0;
   if (!sessionKey) return;
 
   // Mode démo : data-demo contient les paramètres déjà validés côté serveur
@@ -11,40 +11,48 @@
   const url = 'api/livetiming_status.php?session_key=' + sessionKey +
               (demoQuery ? '&' + demoQuery : '');
 
-  const elLaps        = document.getElementById('lt-laps');
-  const elTrackStatus = document.getElementById('lt-track-status');
-  const elTrackTemp   = document.getElementById('lt-track-temp');
-  const elAirTemp     = document.getElementById('lt-air-temp');
-  const elHumidity    = document.getElementById('lt-humidity');
-  const elWind        = document.getElementById('lt-wind');
+  const elLaps       = document.getElementById('lt-laps');
+  const elLapsBar    = document.getElementById('lt-laps-bar');
+  const elFlagPanel  = document.getElementById('lt-flag-panel');
+  const elTrackState = document.getElementById('lt-track-status');
+  const elTrackTemp  = document.getElementById('lt-track-temp');
+  const elAirTemp    = document.getElementById('lt-air-temp');
+  const elHumidity   = document.getElementById('lt-humidity');
+  const elWind       = document.getElementById('lt-wind');
+
+  // Classes d'état de piste connues (renvoyées par l'API)
+  const TRACK_CLASSES = ['track-status--green', 'track-status--yellow', 'track-status--red'];
 
   function fmt(val, unit) {
-    return val !== null ? val + unit : 'N/A';
+    return val !== null && val !== undefined ? val + unit : '—';
   }
 
   async function refresh() {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!res.ok) return;
       const json = await res.json();
       if (json.error || !json.data) return;
 
       const d = json.data;
 
-      if (elTrackTemp)   elTrackTemp.textContent   = fmt(d.track_temp, '°C');
-      if (elAirTemp)     elAirTemp.textContent      = fmt(d.air_temp, '°C');
-      if (elHumidity)    elHumidity.textContent     = fmt(d.humidity, '%');
-      if (elWind)        elWind.textContent         = fmt(d.wind_speed, ' km/h');
+      if (elTrackTemp) elTrackTemp.textContent = fmt(d.track_temp, ' °C');
+      if (elAirTemp)   elAirTemp.textContent   = fmt(d.air_temp, ' °C');
+      if (elHumidity)  elHumidity.textContent  = fmt(d.humidity, ' %');
+      if (elWind)      elWind.textContent      = fmt(d.wind_speed, ' km/h');
 
-      if (elTrackStatus) {
-        elTrackStatus.textContent = d.track_status;
-        elTrackStatus.className   = 'track-status-badge ' + d.track_status_class;
+      if (elTrackState) elTrackState.textContent = d.track_status;
+      if (elFlagPanel && TRACK_CLASSES.includes(d.track_status_class)) {
+        elFlagPanel.classList.remove(...TRACK_CLASSES);
+        elFlagPanel.classList.add(d.track_status_class);
       }
 
       if (elLaps) {
-        const current = d.current_lap ?? '—';
-        const total   = d.total_laps ?? '—';
-        elLaps.textContent = current + '/' + total;
+        elLaps.textContent = (d.current_lap ?? '—') + ' / ' + (d.total_laps ?? '—');
+      }
+      if (elLapsBar && d.total_laps) {
+        elLapsBar.max   = d.total_laps;
+        elLapsBar.value = d.current_lap || 0;
       }
     } catch (_) {
       // Silencieux : on réessaie au prochain tick
