@@ -7,7 +7,8 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 | - Lit meeting_key depuis l’URL
 | - Charge les infos du meeting + les sessions via OpenF1
-| - Affiche : infos circuit + image + tableau des sessions (heure circuit & heure France)
+| - Affiche : infos circuit + plan + programme du week-end
+|   groupé par jour (heure locale du circuit et heure de France)
 */
 
 require_once __DIR__ . '/lib/openf1.php';
@@ -19,9 +20,10 @@ $meetingKey = filter_input(INPUT_GET, 'meeting_key', FILTER_VALIDATE_INT);
 
 if (!$meetingKey) {
     http_response_code(400);
-    $pageTitle = 'Erreur – F1 Tracker';
+    $pageTitle = 'Grand Prix introuvable – F1 Tracker';
     require __DIR__ . '/includes/header.php';
-    echo '<p class="error">meeting_key manquant ou invalide.</p>';
+    echo '<a class="back-link" href="calendar_year.php">' . icon('chevron-left') . 'Calendrier</a>';
+    echo '<div class="empty-state"><p>Ce lien ne désigne aucun Grand Prix. Choisissez-en un depuis le calendrier.</p></div>';
     require __DIR__ . '/includes/footer.php';
     exit;
 }
@@ -42,129 +44,164 @@ try {
     }
 } catch (Throwable $e) {
     error_log('[F1Tracker] grandprix.php : ' . $e->getMessage());
-    $errorMessage = 'Impossible de charger les données du Grand Prix. Veuillez réessayer plus tard.';
+    $errorMessage = 'Le Grand Prix n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
 }
 
 // ----------------------
 // 3) Préparation affichage
 // ----------------------
-$pageTitle = ($meeting['meeting_name'] ?? 'Détail GP') . ' – F1 Tracker';
+$pageTitle = ($meeting['meeting_name'] ?? 'Grand Prix') . ' – F1 Tracker';
 require __DIR__ . '/includes/header.php';
 
-if (!$meeting && !$errorMessage) {
-    $errorMessage = 'Impossible de trouver les informations pour ce meeting.';
-}
-
-// Image circuit (si dispo)
-$circuit = (string)($meeting['circuit'] ?? '') ?: 'Circuit inconnu';
-$country = (string)($meeting['country_name'] ?? '');
+$circuit  = (string)($meeting['circuit'] ?? '') ?: 'Circuit inconnu';
+$country  = (string)($meeting['country_name'] ?? '');
 $location = (string)($meeting['location'] ?? '');
 
-$slug = (string)($meeting['circuit_slug'] ?? slugify($circuit));
-$relativeImagePath = "img/circuits/{$slug}.png";
-$circuitImage = file_exists($relativeImagePath) ? $relativeImagePath : null;
+$circuitImage = $meeting ? circuit_image_path((string)($meeting['circuit_slug'] ?? slugify($circuit))) : null;
 
-// Plage week-end (heure locale circuit)
+// Plage week-end (heure locale circuit) + saison pour le lien retour
 $weekendText = '';
+$seasonYear  = null;
 if (!empty($meeting['weekend_start']) && !empty($meeting['weekend_end'])) {
-    $weekendText = format_weekend_range(new DateTime($meeting['weekend_start']), new DateTime($meeting['weekend_end']));
+    $weekendStart = new DateTime($meeting['weekend_start']);
+    $weekendText  = format_weekend_range($weekendStart, new DateTime($meeting['weekend_end']));
+    $seasonYear   = (int)$weekendStart->format('Y');
 }
+
+// Sessions groupées par jour local du circuit, avec leur état (passée / prochaine)
+$now        = time();
+$nextMarked = false;
+$days       = [];
+foreach ($sessions as $session) {
+    $localStart = new DateTime($session['local_start']);
+    $frStart    = new DateTime($session['paris_start']);
+    $endTs      = !empty($session['date_end']) ? strtotime((string)$session['date_end']) : null;
+    $startTs    = $frStart->getTimestamp();
+
+    if ($endTs !== null && $endTs < $now) {
+        $state = 'past';
+    } elseif (!$nextMarked) {
+        $state      = $startTs <= $now ? 'live' : 'next';
+        $nextMarked = true;
+    } else {
+        $state = 'upcoming';
+    }
+
+    $dayKey = $localStart->format('Y-m-d');
+    $days[$dayKey]['label'] ??= format_day_long_fr($localStart);
+    $days[$dayKey]['sessions'][] = [
+        'name'      => (string)($session['session_name'] ?? 'Session'),
+        'type'      => (string)($session['session_type'] ?? ''),
+        'local'     => $localStart->format('H:i'),
+        'fr'        => $frStart->format('H:i'),
+        // Jour en France affiché seulement s'il diffère du jour local (ex. Las Vegas, Australie)
+        'fr_day'    => $frStart->format('Y-m-d') !== $dayKey ? format_day_short_fr($frStart) : null,
+        'state'     => $state,
+        'is_race'   => ($session['session_type'] ?? '') === 'Race',
+    ];
+}
+
+$typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications', 'Race' => 'Course'];
+$stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session'];
+
+$backHref  = $seasonYear ? 'calendar.php?year=' . $seasonYear : 'calendar_year.php';
+$backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
 ?>
 
-<a class="back-btn" href="calendar_year.php">← Retour au calendrier</a>
+<a class="back-link" href="<?= htmlspecialchars($backHref, ENT_QUOTES) ?>"><?= icon('chevron-left') ?><?= htmlspecialchars($backLabel, ENT_QUOTES) ?></a>
 
 <?php if ($errorMessage): ?>
-  <p class="error"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
 <?php endif; ?>
 
 <?php if (!$meeting): ?>
-  <h2>Grand Prix inconnu</h2>
-  <p>Impossible de charger les informations de ce GP.</p>
+  <?php if (!$errorMessage): ?>
+    <div class="empty-state">
+      <p>Aucun Grand Prix ne correspond à ce lien sur OpenF1. Choisissez-en un depuis le calendrier.</p>
+    </div>
+  <?php endif; ?>
 
 <?php else: ?>
 
-  <h2><?= htmlspecialchars((string)($meeting['meeting_name'] ?? 'Grand Prix'), ENT_QUOTES) ?></h2>
+  <header class="page-head">
+    <h1 class="display display--l"><?= htmlspecialchars((string)($meeting['meeting_name'] ?? 'Grand Prix'), ENT_QUOTES) ?></h1>
+    <dl class="gp-facts">
+      <div><dt>Pays</dt><dd><?= htmlspecialchars($country ?: '—', ENT_QUOTES) ?></dd></div>
+      <div><dt>Lieu</dt><dd><?= htmlspecialchars($location ?: '—', ENT_QUOTES) ?></dd></div>
+      <div><dt>Circuit</dt><dd><?= htmlspecialchars($circuit, ENT_QUOTES) ?></dd></div>
+      <?php if ($weekendText): ?>
+        <div><dt>Week-end</dt><dd><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></dd></div>
+      <?php endif; ?>
+    </dl>
+  </header>
 
-  <div class="gp-detail-layout">
+  <div class="gp-layout">
 
-    <!-- Colonne gauche : infos GP -->
-    <div class="gp-detail-left">
-      <div class="gp-card">
-
-        <?php if ($circuitImage): ?>
+    <!-- Plan du circuit (agrandissable, cf. script/script.js) -->
+    <?php if ($circuitImage): ?>
+      <figure class="circuit-plate">
+        <button type="button" class="circuit-zoom" aria-label="Agrandir le plan du circuit">
           <img
             src="<?= htmlspecialchars($circuitImage, ENT_QUOTES) ?>"
-            alt="Circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?>"
+            alt="Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?>"
             class="circuit-img"
+            width="1080" height="608"
           >
-        <?php endif; ?>
-
-        <div class="gp-info">
-          <p><strong>Pays :</strong> <?= htmlspecialchars($country ?: '—', ENT_QUOTES) ?></p>
-          <p><strong>Lieu :</strong> <?= htmlspecialchars($location ?: '—', ENT_QUOTES) ?></p>
-          <p><strong>Circuit :</strong> <?= htmlspecialchars($circuit ?: '—', ENT_QUOTES) ?></p>
-
-          <?php if ($weekendText): ?>
-            <p><strong>Week-end :</strong> <?= htmlspecialchars($weekendText, ENT_QUOTES) ?></p>
-          <?php endif; ?>
-        </div>
+        </button>
+        <figcaption>
+          <span>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></span>
+          <span>Cliquez pour agrandir</span>
+        </figcaption>
+      </figure>
+    <?php else: ?>
+      <div class="circuit-plate circuit-plate--empty">
+        <p>Plan du circuit non disponible</p>
       </div>
-    </div>
+    <?php endif; ?>
 
-    <!-- Colonne droite : tableau sessions -->
-    <div class="gp-detail-right">
-      <h3>Programme du week-end</h3>
-
-      <div class="table-scroll">
-      <table id="sessions-table">
-        <thead>
-          <tr>
-            <th>Session</th>
-            <th>Type</th>
-            <th>Jour (heure locale)</th>
-            <th>Heure locale</th>
-            <th>Jour (France)</th>
-            <th>Heure (France)</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <?php if (empty($sessions)): ?>
-            <tr>
-              <td colspan="6">Aucune session trouvée pour ce meeting.</td>
-            </tr>
-          <?php else: ?>
-
-            <?php foreach ($sessions as $session): ?>
-              <?php
-                // Heure locale circuit
-                $localStart = new DateTime($session['local_start']);
-                $localDayStr = day_en_to_fr($localStart->format('l')) . ' ' . $localStart->format('d/m');
-                $localTimeStr = $localStart->format('H:i');
-
-                // Heure France (Europe/Paris)
-                $frStart = new DateTime($session['paris_start']);
-
-                $frDayStr = day_en_to_fr($frStart->format('l')) . ' ' . $frStart->format('d/m');
-                $frTimeStr = $frStart->format('H:i');
-              ?>
-
-              <tr>
-                <td><?= htmlspecialchars((string)($session['session_name'] ?? ''), ENT_QUOTES) ?></td>
-                <td><?= htmlspecialchars((string)($session['session_type'] ?? ''), ENT_QUOTES) ?></td>
-                <td><?= htmlspecialchars($localDayStr, ENT_QUOTES) ?></td>
-                <td><?= htmlspecialchars($localTimeStr, ENT_QUOTES) ?></td>
-                <td><?= htmlspecialchars($frDayStr, ENT_QUOTES) ?></td>
-                <td><?= htmlspecialchars($frTimeStr, ENT_QUOTES) ?></td>
-              </tr>
-
-            <?php endforeach; ?>
-
-          <?php endif; ?>
-        </tbody>
-      </table>
+    <!-- Programme du week-end -->
+    <section class="schedule" aria-labelledby="titre-programme">
+      <div class="schedule-head">
+        <h2 id="titre-programme">Programme</h2>
+        <span>Heure locale</span>
+        <span>Heure de France</span>
       </div>
-    </div>
+
+      <?php if (empty($days)): ?>
+        <p class="schedule-empty">Les sessions de ce Grand Prix ne sont pas encore publiées.</p>
+      <?php else: ?>
+        <?php foreach ($days as $day): ?>
+          <div class="schedule-day">
+            <h3><?= htmlspecialchars($day['label'], ENT_QUOTES) ?></h3>
+            <ul class="schedule-list">
+              <?php foreach ($day['sessions'] as $s): ?>
+                <?php
+                  $classes = 'schedule-row is-' . $s['state'] . ($s['is_race'] ? ' is-race' : '');
+                  $sub = $stateLabels[$s['state']] ?? ($typeLabels[$s['type']] ?? $s['type']);
+                ?>
+                <li class="<?= htmlspecialchars($classes, ENT_QUOTES) ?>">
+                  <span class="schedule-name">
+                    <strong><?= htmlspecialchars($s['name'], ENT_QUOTES) ?></strong>
+                    <?php if ($sub !== ''): ?>
+                      <span><?= htmlspecialchars($sub, ENT_QUOTES) ?></span>
+                    <?php endif; ?>
+                  </span>
+                  <span class="schedule-time">
+                    <span class="visually-hidden">Heure locale </span><?= htmlspecialchars($s['local'], ENT_QUOTES) ?>
+                  </span>
+                  <span class="schedule-time schedule-time--fr">
+                    <span class="visually-hidden">Heure de France </span><?= htmlspecialchars($s['fr'], ENT_QUOTES) ?>
+                    <?php if ($s['fr_day']): ?>
+                      <small><?= htmlspecialchars($s['fr_day'], ENT_QUOTES) ?></small>
+                    <?php endif; ?>
+                  </span>
+                </li>
+              <?php endforeach; ?>
+            </ul>
+          </div>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </section>
   </div>
 
 <?php endif; ?>

@@ -57,14 +57,44 @@ function format_date_fr(DateTime $dt): string
     return day_en_to_fr($dt->format('l')) . ' ' . $dt->format('d/m/Y H:i');
 }
 
-function format_weekend_range(DateTime $start, DateTime $end): string
+/**
+ * Mois abrégés en français (1 → "janv.").
+ */
+function month_short_fr(int $month): string
 {
-    $mois = [
+    static $mois = [
         1 => 'janv.', 2 => 'févr.', 3 => 'mars', 4 => 'avr.',
         5 => 'mai', 6 => 'juin', 7 => 'juil.', 8 => 'août',
-        9 => 'sept.', 10 => 'oct.', 11 => 'nov.', 12 => 'déc.'
+        9 => 'sept.', 10 => 'oct.', 11 => 'nov.', 12 => 'déc.',
     ];
+    return $mois[$month] ?? '';
+}
 
+/**
+ * Jour court en français, ex. "ven. 11 déc."
+ */
+function format_day_short_fr(DateTime $dt): string
+{
+    $jour = day_en_to_fr($dt->format('l'));
+    $jour = in_array($jour, ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], true)
+        ? mb_substr($jour, 0, 3) . '.'
+        : $jour;
+    return $jour . ' ' . $dt->format('j') . ' ' . month_short_fr((int)$dt->format('n'));
+}
+
+/**
+ * Jour long en français, ex. "vendredi 11 décembre" (mois abrégé conservé pour rester court).
+ */
+function format_day_long_fr(DateTime $dt): string
+{
+    return day_en_to_fr($dt->format('l')) . ' ' . $dt->format('j') . ' ' . month_short_fr((int)$dt->format('n'));
+}
+
+/**
+ * Plage d'un week-end, ex. "11–13 déc. 2026" ou "28 mars – 1 avr. 2026".
+ */
+function format_weekend_range(DateTime $start, DateTime $end): string
+{
     $startDay   = (int)$start->format('j');
     $startMonth = (int)$start->format('n');
     $startYear  = $start->format('Y');
@@ -73,26 +103,17 @@ function format_weekend_range(DateTime $start, DateTime $end): string
     $endMonth = (int)$end->format('n');
     $endYear  = $end->format('Y');
 
-    // Même mois et même année → "12 avr. - 14 avr. 2025"
-    if ($startMonth === $endMonth && $startYear === $endYear) {
-        return sprintf(
-            '%d %s - %d %s %s',
-            $startDay,
-            $mois[$startMonth] ?? '',
-            $endDay,
-            $mois[$endMonth] ?? '',
-            $endYear
-        );
+    if ($startYear !== $endYear) {
+        return sprintf('%d %s %s – %d %s %s',
+            $startDay, month_short_fr($startMonth), $startYear,
+            $endDay, month_short_fr($endMonth), $endYear);
     }
 
-    // Sinon → "28 mars 2025 - 1 avr. 2025"
-    return sprintf(
-        '%d %s %s - %d %s %s',
-        $startDay,
-        $mois[$startMonth] ?? '',
-        $startYear,
-        $endDay,
-        $mois[$endMonth] ?? '',
-        $endYear
-    );
+    if ($startMonth === $endMonth) {
+        return sprintf('%d–%d %s %s', $startDay, $endDay, month_short_fr($endMonth), $endYear);
+    }
+
+    return sprintf('%d %s – %d %s %s',
+        $startDay, month_short_fr($startMonth),
+        $endDay, month_short_fr($endMonth), $endYear);
 }
