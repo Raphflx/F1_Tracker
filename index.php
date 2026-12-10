@@ -13,7 +13,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/openf1.php';
 
 $pageTitle = 'F1 Tracker – Calendrier et live timing de la Formule 1';
-require __DIR__ . '/includes/header.php';
 
 // Saison en cours : prochain GP + avancement. En cas d'échec, la page reste utilisable.
 $season = null;
@@ -44,6 +43,8 @@ if ($season) {
     }
 }
 
+// En-tête après le chargement des données : il peut signaler des données de secours
+require __DIR__ . '/includes/header.php';
 $seasonYear = $season['year'] ?? (int)date('Y');
 ?>
 

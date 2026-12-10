@@ -1454,6 +1454,46 @@ h3 {
   color: var(--ink-2);
 }
 
+/* Données de secours : OpenF1 indisponible, copie en cache affichée */
+.notice--stale {
+  border-left-color: var(--flag-yellow);
+}
+
+.live-stale {
+  margin-top: 16px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* Emplacements gris pendant un chargement asynchrone (squelettes) */
+.skeleton {
+  position: relative;
+  color: transparent;
+  border-radius: var(--r-control);
+  background: var(--sunken);
+  animation: skeleton-pulse 1.4s var(--ease) infinite alternate;
+}
+
+.countdown-value.skeleton {
+  width: min(100%, 420px);
+  height: 1em;
+}
+
+.skeleton--line {
+  width: 160px;
+  height: 1.2em;
+  border-radius: 4px;
+}
+
+@keyframes skeleton-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
 /* ---------------------------------------------------------
    15) Crédits (texte long)
    --------------------------------------------------------- */

@@ -19,7 +19,6 @@ if (!$year || $year < 1950 || $year > 2100) {
 }
 
 $pageTitle = 'Calendrier ' . $year . ' – F1 Tracker';
-require __DIR__ . '/includes/header.php';
 
 $errorMessage = null;
 $season = ['meetings' => [], 'rounds_total' => 0, 'rounds_done' => 0, 'next_index' => null];
@@ -31,6 +30,8 @@ try {
     $errorMessage = 'Le calendrier n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
 }
 
+// En-tête après le chargement des données : il peut signaler des données de secours
+require __DIR__ . '/includes/header.php';
 $meetings = $season['meetings'];
 
 // Libellé de l'avancement, selon que la saison est à venir, en cours ou terminée

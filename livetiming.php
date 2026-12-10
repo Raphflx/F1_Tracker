@@ -22,7 +22,6 @@ f1_set_demo_phase($demoPhase, $demoOverrides);
 
 $pageTitle = ($demoPhase ? 'Démo – ' : '') . 'Live timing – F1 Tracker';
 $pageNoIndex = $demoPhase !== null; // la démo n'a pas à apparaître sur Google
-require __DIR__ . '/includes/header.php';
 
 // ---------------------------------------------------------
 // 1) Session focus de la saison en cours (+ meeting + statut)
@@ -40,6 +39,8 @@ try {
     $errorMessage = 'Impossible de charger les sessions. Veuillez réessayer plus tard.';
 }
 
+// En-tête après le chargement des données : il peut signaler des données de secours
+require __DIR__ . '/includes/header.php';
 $focusSession = $focus['session'] ?? null;
 $meeting      = $focus['meeting'] ?? null;
 $status       = $focus['status']  ?? [];
@@ -167,8 +168,8 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
       <span class="live-dot" aria-hidden="true"></span><span data-countdown-phase-text><?= htmlspecialchars($phaseLabels[$phase] ?? '', ENT_QUOTES) ?></span>
     </p>
     <div class="countdown-body">
-      <p class="panel-label" data-countdown-label></p>
-      <p class="countdown-value countdown-value--text" data-countdown-value role="timer" aria-live="off">—</p>
+      <p class="panel-label skeleton skeleton--line" data-countdown-label></p>
+      <p class="countdown-value countdown-value--text skeleton" data-countdown-value role="timer" aria-live="off" aria-busy="true"><span class="visually-hidden">Chargement</span></p>
     </div>
   </section>
 
@@ -203,6 +204,9 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
     <dd id="lt-wind"><?= htmlspecialchars($windText, ENT_QUOTES) ?></dd>
   </div>
 </dl>
+
+<!-- Rempli par script/livetiming.js si OpenF1 ne répond plus (données de secours) -->
+<p class="live-stale" id="lt-stale" role="status" hidden></p>
 
 <?php if (!$demoPhase && $phase !== 'live'): ?>
   <p class="live-note">

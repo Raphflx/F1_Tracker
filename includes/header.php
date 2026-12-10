@@ -93,3 +93,13 @@ function nav_active(string $page, string $section): string {
 
 <!-- Début du contenu spécifique à chaque page -->
 <main id="contenu">
+<?php
+// OpenF1 n'a pas répondu : la page affiche la dernière copie en cache (lib/cache.php)
+$_degradedSince = function_exists('cache_degraded_since') ? cache_degraded_since() : null;
+if ($_degradedSince !== null):
+    $_degradedDate = (new DateTime('@' . $_degradedSince))->setTimezone(new DateTimeZone('Europe/Paris'));
+?>
+  <p class="notice notice--stale" role="status">
+    OpenF1 ne répond pas pour le moment. Affichage des données du <?= $_degradedDate->format('d/m à H:i') ?>.
+  </p>
+<?php endif; ?>

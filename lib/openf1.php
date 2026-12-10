@@ -10,6 +10,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/datetime.php';
 require_once __DIR__ . '/text.php';
 require_once __DIR__ . '/simulation.php';
+require_once __DIR__ . '/cache.php';
 
 const OPENF1_BASE_URL = 'https://api.openf1.org/v1';
 
@@ -32,17 +33,33 @@ function f1_demo_phase(): ?string
 
 /**
  * Récupère une URL OpenF1 et renvoie un tableau PHP (JSON décodé).
+ * Passe par le cache fichier (lib/cache.php) : copie fraîche servie directement,
+ * copie périmée servie puis rafraîchie en arrière-plan.
  *
- * @throws RuntimeException si erreur réseau/HTTP/JSON
+ * @throws RuntimeException si OpenF1 échoue et qu'aucune copie n'est en cache
  */
-function openf1_get(string $pathAndQuery, int $timeoutSeconds = 8): array
+function openf1_get(string $pathAndQuery): array
 {
-    // Mode démo : réponses simulées, aucun appel réseau
+    // Mode démo : réponses simulées, aucun appel réseau ni cache
     if (($demoPhase = f1_demo_phase()) !== null) {
         return demo_openf1_get($pathAndQuery, $demoPhase, $GLOBALS['f1_demo_overrides'] ?? []);
     }
 
-    $url = rtrim(OPENF1_BASE_URL, '/') . '/' . ltrim($pathAndQuery, '/');
+    $pathAndQuery = ltrim($pathAndQuery, '/');
+    return cache_remember(
+        $pathAndQuery,
+        static fn(int $timeoutSeconds): array => openf1_fetch($pathAndQuery, $timeoutSeconds)
+    );
+}
+
+/**
+ * Appel réseau réel à OpenF1 (sans cache).
+ *
+ * @throws RuntimeException si erreur réseau/HTTP/JSON
+ */
+function openf1_fetch(string $pathAndQuery, int $timeoutSeconds): array
+{
+    $url = rtrim(OPENF1_BASE_URL, '/') . '/' . $pathAndQuery;
 
     $context = stream_context_create([
         'http' => [
@@ -397,8 +414,9 @@ function f1_latest_weather(int $sessionKey): ?array
  */
 function f1_recent_race_control(int $sessionKey): array
 {
-    $sinceUtc = new DateTime('now', new DateTimeZone('UTC'));
-    $sinceUtc->modify('-2 hours');
+    // Arrondi aux 5 minutes : l'URL reste identique quelques minutes, donc cachable
+    $since    = intdiv(time() - 2 * 3600, 300) * 300;
+    $sinceUtc = (new DateTime('@' . $since))->setTimezone(new DateTimeZone('UTC'));
 
     return openf1_get(
         'race_control?session_key=' . $sessionKey .
@@ -428,6 +446,10 @@ function f1_get_session_status(int $sessionKey, ?array $session = null): array
         'track_status_class' => $trackStatusClass,
         'current_lap'        => current_lap_from_race_control($raceControl),
         'total_laps'         => (int)($session['total_laps'] ?? $session['lap_count'] ?? 0) ?: null,
+        // Données de secours (OpenF1 indisponible) : date de la copie servie, sinon null
+        'stale_since'        => ($since = cache_degraded_since()) !== null
+            ? (new DateTime('@' . $since))->setTimezone(new DateTimeZone('Europe/Paris'))->format(DateTime::ATOM)
+            : null,
     ];
 }
 

@@ -19,6 +19,7 @@
   const elAirTemp    = document.getElementById('lt-air-temp');
   const elHumidity   = document.getElementById('lt-humidity');
   const elWind       = document.getElementById('lt-wind');
+  const elStale      = document.getElementById('lt-stale');
 
   // Classes d'état de piste connues (renvoyées par l'API)
   const TRACK_CLASSES = ['track-status--green', 'track-status--yellow', 'track-status--red'];
@@ -50,6 +51,20 @@
       if (elLaps) {
         elLaps.textContent = (d.current_lap ?? '—') + ' / ' + (d.total_laps ?? '—');
       }
+      // OpenF1 ne répond plus : le serveur renvoie sa dernière copie, datée
+      if (elStale) {
+        if (d.stale_since) {
+          const date = new Date(d.stale_since);
+          const pad = (n) => String(n).padStart(2, '0');
+          elStale.textContent = 'OpenF1 ne répond pas pour le moment. Affichage des données du ' +
+            pad(date.getDate()) + '/' + pad(date.getMonth() + 1) + ' à ' +
+            pad(date.getHours()) + ':' + pad(date.getMinutes()) + '.';
+          elStale.hidden = false;
+        } else {
+          elStale.hidden = true;
+        }
+      }
+
       if (elLapsBar && d.total_laps) {
         elLapsBar.max   = d.total_laps;
         elLapsBar.value = d.current_lap || 0;
