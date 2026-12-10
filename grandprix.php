@@ -76,7 +76,9 @@ foreach ($sessions as $session) {
     $endTs      = !empty($session['date_end']) ? strtotime((string)$session['date_end']) : null;
     $startTs    = $frStart->getTimestamp();
 
-    if ($endTs !== null && $endTs < $now) {
+    if (!empty($session['is_cancelled'])) {
+        $state = 'cancelled'; // jamais « prochaine session »
+    } elseif ($endTs !== null && $endTs < $now) {
         $state = 'past';
     } elseif (!$nextMarked) {
         $state      = $startTs <= $now ? 'live' : 'next';
@@ -100,7 +102,7 @@ foreach ($sessions as $session) {
 }
 
 $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications', 'Race' => 'Course'];
-$stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session'];
+$stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session', 'cancelled' => 'Annulée'];
 
 $backHref  = $seasonYear ? 'calendar.php?year=' . $seasonYear : 'calendar_year.php';
 $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
@@ -130,6 +132,10 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
       <?php endif; ?>
     </dl>
   </header>
+
+  <?php if (!empty($meeting['is_cancelled'])): ?>
+    <p class="notice" role="status">Ce Grand Prix est annulé. Le programme est conservé pour mémoire.</p>
+  <?php endif; ?>
 
   <div class="gp-layout">
 

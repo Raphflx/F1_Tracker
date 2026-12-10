@@ -45,6 +45,7 @@ F1_Tracker/
 │   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
 │   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
+├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
 ├── fonts/              # Police Archivo variable auto-hébergée (+ licence OFL)
 └── img/                # Images statiques
@@ -94,6 +95,8 @@ F1_Tracker/
 | Classement (position, pilote, écart, pneu + détails) | 🟡 Mode démo uniquement (données fictives) |
 | Pulsation sur changement (positions, meilleur tour, arrêts, météo) | 🟡 Testée en démo |
 | Ergonomie mobile (onglets en bas, cibles 44 px, actions à portée de pouce) | ✅ Terminé |
+| Grands Prix / sessions annulés (is_cancelled) | ✅ Terminé |
+| Tests automatisés (unitaires, HTTP, navigateur, contrastes, données réelles) | ✅ Terminé |
 | Live timing réel (classement avec données OpenF1 en direct) | ⏸️ Mis de côté |
 | Suivi en live — mini carte & positions voitures | 🔲 À faire |
 | Suivi en live — suivi d'un pilote précis | 🔲 À faire |
@@ -109,12 +112,21 @@ F1_Tracker/
 - Contraste WCAG AA vérifié dans les deux thèmes (texte 4,5:1, éléments graphiques 3:1). Les couleurs d'écuries viennent des données : `script/classement.js` les ajuste au thème actif jusqu'à 3:1.
 
 ### Cache OpenF1 (`lib/cache.php`)
-- `openf1_get()` passe par `cache_remember()` : un fichier JSON par URL dans `cache/openf1/` (`fetched_at`, `ttl`, `failed_at`, `data`). Le mode démo ne passe pas par le cache.
+- `openf1_get()` passe par `cache_remember()` : un fichier `.php` par URL dans `cache/openf1/`, qui commence par la garde `<?php exit; ?>` puis contient le JSON (`fetched_at`, `ttl`, `failed_at`, `data`). Même sous nginx (qui ignore `.htaccess`), une requête directe ne renvoie rien. Le mode démo ne passe pas par le cache.
 - Durées de vie : 30 j pour ce qui est terminé depuis plus de 6 h, 12 h pour la liste des saisons, 1 h pour un calendrier avec des dates à venir, 15 s pour les données d'une session en cours (météo, direction de course, positions, tours…), 5 min pour une réponse vide.
-- Stale-while-revalidate : une copie périmée est servie tout de suite, puis rafraîchie après l'envoi de la réponse (`fastcgi_finish_request()` / `litespeed_finish_request()` ; avec mod_php, le visiteur attend la fin du script). Verrou `flock` par URL.
+- Stale-while-revalidate : une copie périmée est servie tout de suite, puis rafraîchie après l'envoi de la réponse (`fastcgi_finish_request()` / `litespeed_finish_request()`). Ailleurs (mod_php, serveur intégré), la page est gardée en mémoire et envoyée avec `Content-Length` + `Connection: close` avant le rafraîchissement. Verrou `flock` par URL.
 - Pas de copie : appel synchrone avec un délai de 3 s (8 s en arrière-plan). Échec du rafraîchissement : la page affiche « données du JJ/MM à HH:MM » (`cache_degraded_since()`), l'API renvoie `stale_since`. Les pages chargent donc leurs données **avant** d'inclure `includes/header.php`.
 - Les URL doivent être stables pour être cachables (ex. `race_control` : `date>=` arrondi aux 5 minutes).
-- `cache/` est dans `.gitignore`, bloqué par le `.htaccess` racine (+ `.htaccess` « deny » créé avec le dossier). Sous nginx, bloquer `/cache/` dans la configuration du serveur.
+- `cache/` est dans `.gitignore`, bloqué par le `.htaccess` racine (+ `.htaccess` « deny » créé avec le dossier) et protégé par la garde PHP de chaque fichier.
+- Variables d'environnement facultatives (aucune clé) : `F1_OPENF1_BASE_URL` (autre URL d'API, ex. fausse API des tests), `F1_CACHE_DIR` (autre dossier de cache), `https_proxy` (proxy sortant, que `file_get_contents` n'utilise pas tout seul).
+
+### Grands Prix et sessions annulés
+- OpenF1 signale `is_cancelled` sur le meeting et sur ses sessions. `f1_get_meetings()` le renvoie (meeting annulé, ou toutes ses sessions annulées).
+- `f1_get_season_overview()` : état `cancelled`, `round = null` (non numéroté, absent de la bande de saison, jamais « prochain »).
+- `f1_get_meeting()` : `is_cancelled` sur le meeting et sur chaque session. La page affiche un avis et « Annulée » sur chaque session. La navigation en cascade les montre sans permettre de les choisir, et `pick_focus_session()` les ignore.
+
+### Tests
+- `bash tests/run.sh` (et `--reel` pour l'API réelle) : plan détaillé et résultats attendus dans `tests/README.md`. Toute correction de bug ajoute un test qui échouait avant la correction.
 
 ### Classement, pulsation, mobile
 - Classement : service `f1_get_classification()`, endpoint `api/livetiming_classification.php` (refusé hors `?demo=`). Vue par défaut : position, pilote, écart, pneu ; détails dans un `<details>` par ligne. Pilotes et écuries simulés : fictifs.

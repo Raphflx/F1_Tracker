@@ -54,6 +54,16 @@ function country_flag_path(?string $countryCode): ?string
 }
 
 /**
+ * Couleur d'écurie OpenF1 ("3671C6") en "#3671c6", ou null si ce n'est pas
+ * un hexadécimal à 6 chiffres (aucune autre valeur n'atteint le CSS).
+ */
+function team_colour_hex(mixed $value): ?string
+{
+    $hex = strtolower(ltrim(trim((string)$value), '#'));
+    return preg_match('/^[0-9a-f]{6}$/', $hex) ? '#' . $hex : null;
+}
+
+/**
  * Plan du circuit à partir de son slug (ex. "yas-marina-circuit").
  * Essaie aussi les variantes connues des noms de fichiers (tirets bas, suffixe "-circuit").
  * Renvoie le chemin relatif de l'image si elle existe dans img/circuits/, sinon null.

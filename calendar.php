@@ -46,7 +46,7 @@ if ($season['rounds_total'] > 0) {
     }
 }
 
-$stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain', 'upcoming' => ''];
+$stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain', 'upcoming' => '', 'cancelled' => 'Annulé'];
 ?>
 
 <a class="back-link" href="calendar_year.php"><?= icon('chevron-left') ?>Toutes les saisons</a>
@@ -102,7 +102,9 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
       <li>
         <a class="calendar-row is-<?= htmlspecialchars($state, ENT_QUOTES) ?>" href="<?= htmlspecialchars($href, ENT_QUOTES) ?>"
            <?= $state === 'next' || $state === 'live' ? 'aria-current="date"' : '' ?>>
-          <?php if ($meeting['round'] === null): ?>
+          <?php if ($state === 'cancelled'): ?>
+            <span class="calendar-round calendar-round--testing" aria-hidden="true">—</span>
+          <?php elseif ($meeting['round'] === null): ?>
             <span class="calendar-round calendar-round--testing">Essais</span>
           <?php else: ?>
             <span class="calendar-round"><span class="visually-hidden">Manche </span><?= (int)$meeting['round'] ?></span>

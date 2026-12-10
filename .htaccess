@@ -20,6 +20,8 @@ Options -Indexes
     RedirectMatch 404 "\.md$"
     # Cache des réponses OpenF1 (lib/cache.php) : jamais servi directement
     RedirectMatch 404 "^/(.*/)?cache/"
+    # Tests (fausse API, scripts) : jamais exposés
+    RedirectMatch 404 "^/(.*/)?tests/"
 </IfModule>
 
 # Type MIME du manifest (favicons Android / PWA)

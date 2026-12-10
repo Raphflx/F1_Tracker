@@ -93,13 +93,14 @@ function demo_query_string(string $phase, array $overrides): string
  * Bornes UTC (timestamps) de la session fictive selon la phase demandée.
  * - live     : en cours depuis 10 à 130 min (cycle de 2 h), jamais terminée
  * - upcoming : démarre à la prochaine demi-heure
- * - finished : terminée depuis environ 1 h
+ * - finished : terminée depuis environ 1 h, après les DEMO_TOTAL_LAPS tours
  */
 function demo_session_bounds(string $phase, int $now): array
 {
     return match ($phase) {
         'upcoming' => [$start = (intdiv($now, 1800) + 1) * 1800, $start + 7200],
-        'finished' => [($end = intdiv($now, 3600) * 3600 - 3600) - 7200, $end],
+        // Durée = tous les tours + 1 min : la course est bien finie (57/57) à la fin de la session
+        'finished' => [($end = intdiv($now, 3600) * 3600 - 3600) - (DEMO_TOTAL_LAPS * DEMO_LAP_SECONDS + 60), $end],
         default    => [$start = intdiv($now, 7200) * 7200 - 600, $start + 8400],
     };
 }
@@ -134,11 +135,11 @@ function demo_openf1_get(string $pathAndQuery, string $phase, array $overrides =
             $now >= $start ? demo_weather($start, $until) : [], $overrides, $until
         ),
         'race_control' => demo_apply_race_control_overrides(
-            $now >= $start ? demo_race_control($start, $until, $query) : [], $overrides, $start, $until
+            $now >= $start ? demo_race_control($start, $until, $query, $now > $end) : [], $overrides, $start, $until
         ),
         // Classement (pilotes, positions, écarts, relais, tours, arrêts)
         'drivers', 'position', 'intervals', 'laps', 'stints', 'pit'
-                       => demo_race(trim($endpoint, '/'), $start, $now >= $start ? $until : $start, $overrides),
+                       => demo_race(trim($endpoint, '/'), $start, $now >= $start ? $until : $start, $overrides, $now > $end),
         default        => [],
     };
 }
@@ -260,7 +261,7 @@ function demo_weather(int $start, int $until): array
  * drapeau vert → jaune → piste dégagée → safety car (ou drapeau rouge
  * un cycle sur trois) → piste dégagée.
  */
-function demo_race_control(int $start, int $until, array $query): array
+function demo_race_control(int $start, int $until, array $query, bool $termine = false): array
 {
     // [décalage en secondes dans le cycle, catégorie, drapeau, message]
     $cycle = [
@@ -298,6 +299,18 @@ function demo_race_control(int $start, int $until, array $query): array
                 'lap_number'  => demo_lap_at($start, $t),
             ];
         }
+    }
+
+    // Session terminée : drapeau à damier au dernier tour, comme OpenF1
+    if ($termine && $until >= $since) {
+        $events[] = [
+            'session_key' => DEMO_SESSION_KEY,
+            'date'        => demo_iso($until),
+            'category'    => 'Flag',
+            'flag'        => 'CHEQUERED',
+            'message'     => 'CHEQUERED FLAG',
+            'lap_number'  => DEMO_TOTAL_LAPS,
+        ];
     }
     return $events;
 }
@@ -390,10 +403,13 @@ function demo_lap_time(int $index, int $lap, array $stints): array
  * Réponses simulées des endpoints de classement, à l'instant $until.
  * Les tours bouclés vont jusqu'au tour en cours − 1 (ou au tour forcé).
  */
-function demo_race(string $endpoint, int $start, int $until, array $overrides): array
+function demo_race(string $endpoint, int $start, int $until, array $overrides, bool $termine = false): array
 {
     $current   = isset($overrides['tour']) ? (int)$overrides['tour'] : demo_lap_at($start, $until);
-    $completed = $until > $start ? max(0, $current - 1) : 0;
+    // Session terminée : tous les tours sont bouclés (sauf tour forcé)
+    $completed = $termine && !isset($overrides['tour'])
+        ? DEMO_TOTAL_LAPS
+        : ($until > $start ? max(0, $current - 1) : 0);
 
     $rows = [];
     foreach (DEMO_DRIVERS as $i => [$number, $first, $last, $acronym, $team, $colour]) {

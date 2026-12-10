@@ -12,7 +12,9 @@ require_once __DIR__ . '/text.php';
 require_once __DIR__ . '/simulation.php';
 require_once __DIR__ . '/cache.php';
 
-const OPENF1_BASE_URL = 'https://api.openf1.org/v1';
+// URL de l'API. Surchargeable par la variable d'environnement F1_OPENF1_BASE_URL
+// (tests : fausse API locale, cf. tests/README.md). Aucune clé n'est nécessaire.
+define('OPENF1_BASE_URL', getenv('F1_OPENF1_BASE_URL') ?: 'https://api.openf1.org/v1');
 
 /**
  * Mode démo : active ou désactive le simulateur pour la requête en cours.
@@ -61,13 +63,20 @@ function openf1_fetch(string $pathAndQuery, int $timeoutSeconds): array
 {
     $url = rtrim(OPENF1_BASE_URL, '/') . '/' . $pathAndQuery;
 
-    $context = stream_context_create([
-        'http' => [
-            'method'  => 'GET',
-            'timeout' => $timeoutSeconds,
-            'header'  => "Accept: application/json\r\nUser-Agent: F1Tracker\r\n",
-        ],
-    ]);
+    $http = [
+        'method'  => 'GET',
+        'timeout' => $timeoutSeconds,
+        'header'  => "Accept: application/json\r\nUser-Agent: F1Tracker\r\n",
+    ];
+
+    // Proxy sortant éventuel (variable standard https_proxy) : file_get_contents ne la
+    // lit pas tout seul. Sans cette variable, connexion directe.
+    $proxy = getenv('https_proxy') ?: getenv('HTTPS_PROXY');
+    if ($proxy && str_starts_with($url, 'https://') && preg_match('#^https?://([^/:@]+):(\d+)/?$#', $proxy, $m)) {
+        $http['proxy'] = 'tcp://' . $m[1] . ':' . $m[2];
+    }
+
+    $context = stream_context_create(['http' => $http]);
 
     $raw = @file_get_contents($url, false, $context);
 
@@ -139,7 +148,7 @@ function pick_focus_session(array $sessions, DateTime $nowParis): ?array
     $last = null;
 
     foreach ($sessions as $s) {
-        if (empty($s['date_start']) || empty($s['date_end'])) continue;
+        if (empty($s['date_start']) || empty($s['date_end']) || !empty($s['is_cancelled'])) continue;
 
         $start = new DateTime((string)$s['date_start'], new DateTimeZone('UTC'));
         $end   = new DateTime((string)$s['date_end'],   new DateTimeZone('UTC'));
@@ -217,9 +226,13 @@ function f1_get_meetings(int $year): array
     $meetings = openf1_get("meetings?year={$year}");
     $sessions = openf1_get("sessions?year={$year}");
 
-    // Plage week-end par meeting à partir des sessions
+    // Plage week-end par meeting à partir des sessions + sessions maintenues
     $weekendRanges = [];
+    $maintenues    = [];
     foreach ($sessions as $s) {
+        if (isset($s['meeting_key']) && empty($s['is_cancelled'])) {
+            $maintenues[(string)$s['meeting_key']] = true;
+        }
         if (!isset($s['meeting_key'], $s['date_start'], $s['date_end'])) continue;
 
         $mk     = (string)$s['meeting_key'];
@@ -265,6 +278,8 @@ function f1_get_meetings(int $year): array
             'circuit_slug'  => slugify($circuit),
             'weekend_start' => $start?->format(DateTime::ATOM),
             'weekend_end'   => $end?->format(DateTime::ATOM),
+            // Annulé : signalé par OpenF1 sur le meeting, ou toutes ses sessions annulées
+            'is_cancelled'  => !empty($m['is_cancelled']) || (isset($weekendRanges[$mk]) && !isset($maintenues[$mk])),
         ];
     }
 
@@ -273,8 +288,8 @@ function f1_get_meetings(int $year): array
 
 /**
  * Vue d'ensemble d'une saison : meetings numérotés (manches) et état de chacun
- * par rapport à maintenant ('past' | 'live' | 'next' | 'upcoming').
- * Les essais de pré-saison n'ont pas de numéro de manche (round = null).
+ * par rapport à maintenant ('past' | 'live' | 'next' | 'upcoming' | 'cancelled').
+ * Les essais de pré-saison et les Grands Prix annulés n'ont pas de numéro (round = null).
  */
 function f1_get_season_overview(int $year): array
 {
@@ -289,6 +304,13 @@ function f1_get_season_overview(int $year): array
     $nextIndex  = null;
 
     foreach ($meetings as $i => &$m) {
+        // Annulé : ni numéro de manche, ni « prochain Grand Prix »
+        if (!empty($m['is_cancelled'])) {
+            $m['round'] = null;
+            $m['state'] = 'cancelled';
+            continue;
+        }
+
         $isTesting   = stripos((string)($m['meeting_name'] ?? ''), 'testing') !== false;
         $m['round']  = $isTesting ? null : ++$round;
 
@@ -346,6 +368,7 @@ function f1_get_meeting(int $meetingKey): ?array
             'date_start'   => $s['date_start']   ?? null,
             'date_end'     => $s['date_end']     ?? null,
             'gmt_offset'   => $s['gmt_offset']   ?? null,
+            'is_cancelled' => !empty($s['is_cancelled']),
             'local_start'  => utc_to_local_with_offset($utcStart, $offset)->format(DateTime::ATOM),
             'paris_start'  => (clone $utcStart)->setTimezone(new DateTimeZone('Europe/Paris'))->format(DateTime::ATOM),
         ];
@@ -376,6 +399,7 @@ function f1_get_meeting(int $meetingKey): ?array
             'country_name'  => $meeting['country_name'] ?? null,
             'country_code'  => $meeting['country_code'] ?? null,
             'location'      => $meeting['location']     ?? null,
+            'is_cancelled'  => !empty($meeting['is_cancelled']),
             'circuit'       => $circuit,
             'circuit_slug'  => slugify($circuit),
             'weekend_start' => $weekendStart,
@@ -587,8 +611,7 @@ function f1_get_classification(int $sessionKey): array
         $gap = is_numeric($gap) ? round((float)$gap, 3) : (is_string($gap) ? mb_substr($gap, 0, 12) : null);
 
         // Couleur d'écurie : uniquement un hexadécimal valide (évite toute injection côté JS/CSS)
-        $colour = strtolower((string)($d['team_colour'] ?? ''));
-        $colour = preg_match('/^[0-9a-f]{6}$/', $colour) ? '#' . $colour : null;
+        $colour = team_colour_hex($d['team_colour'] ?? null);
 
         $rows[] = [
             'position'      => isset($positions[$n]['position']) ? (int)$positions[$n]['position'] : null,
@@ -684,6 +707,7 @@ function f1_get_session_picker(int $year, int $meetingKey): array
             'session_key'  => $s['session_key'],
             'session_name' => $s['session_name'],
             'paris_start'  => $s['paris_start'],
+            'is_cancelled' => $s['is_cancelled'],
         ], f1_get_meeting($meetingKey)['sessions'] ?? []),
     ];
 }

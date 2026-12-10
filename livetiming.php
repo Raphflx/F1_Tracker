@@ -183,8 +183,8 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
       Session
       <select name="session_key" data-picker="session">
         <?php foreach ($picker['sessions'] as $ps): ?>
-          <option value="<?= (int)$ps['session_key'] ?>"<?= (int)$ps['session_key'] === (int)$focusSession['session_key'] ? ' selected' : '' ?>>
-            <?= htmlspecialchars((string)$ps['session_name'] . ', ' . format_day_short_fr(new DateTime($ps['paris_start'])), ENT_QUOTES) ?>
+          <option value="<?= (int)$ps['session_key'] ?>"<?= (int)$ps['session_key'] === (int)$focusSession['session_key'] ? ' selected' : '' ?><?= $ps['is_cancelled'] ? ' disabled' : '' ?>>
+            <?= htmlspecialchars((string)$ps['session_name'] . ', ' . format_day_short_fr(new DateTime($ps['paris_start'])) . ($ps['is_cancelled'] ? ' (annulée)' : ''), ENT_QUOTES) ?>
           </option>
         <?php endforeach; ?>
       </select>

@@ -4,7 +4,9 @@ declare(strict_types=1);
 /**
  * Cache fichier des réponses OpenF1, avec stale-while-revalidate.
  *
- * - Une entrée par URL : cache/openf1/<sha1>.json = { fetched_at, ttl, data, failed_at }
+ * - Une entrée par URL : cache/openf1/<sha1>.php = garde « <?php exit; ?> » + JSON
+ *   { fetched_at, ttl, data, failed_at }. Même si le serveur web ignore les .htaccess
+ *   (nginx), une requête directe exécute la garde et ne renvoie rien.
  * - Entrée fraîche (âge < ttl)     → servie telle quelle, aucun appel réseau.
  * - Entrée périmée                  → servie immédiatement ; rafraîchie APRÈS l'envoi
  *                                     de la réponse (fastcgi_finish_request / litespeed).
@@ -15,7 +17,8 @@ declare(strict_types=1);
  * Le dossier cache/ est ignoré par git et inaccessible depuis le web (.htaccess).
  */
 
-const CACHE_DIR = __DIR__ . '/../cache/openf1';
+// Surchargeable par F1_CACHE_DIR (tests : dossier temporaire)
+define('CACHE_DIR', getenv('F1_CACHE_DIR') ?: __DIR__ . '/../cache/openf1');
 
 // Durées de vie (secondes) par type de donnée — cf. cache_ttl_for()
 const CACHE_TTL_FINISHED = 30 * 86400; // tout est terminé depuis plus de 6 h : ne bouge plus
@@ -101,18 +104,21 @@ function cache_ttl_for(string $pathAndQuery, array $data): int
 // Fichiers
 // ---------------------------------------------------------
 
+// Première ligne de chaque fichier : bloque toute lecture via le web
+const CACHE_GUARD = "<?php exit; ?>\n";
+
 function cache_path(string $key): string
 {
-    return CACHE_DIR . '/' . sha1($key) . '.json';
+    return CACHE_DIR . '/' . sha1($key) . '.php';
 }
 
 function cache_read(string $key): ?array
 {
     $raw = @file_get_contents(cache_path($key));
-    if ($raw === false) {
+    if ($raw === false || !str_starts_with($raw, CACHE_GUARD)) {
         return null;
     }
-    $entry = json_decode($raw, true);
+    $entry = json_decode(substr($raw, strlen(CACHE_GUARD)), true);
     return is_array($entry) && isset($entry['fetched_at'], $entry['ttl']) && is_array($entry['data'] ?? null)
         ? $entry
         : null;
@@ -132,10 +138,18 @@ function cache_write(string $key, array $data, ?int $failedAt = null): void
         'data'       => $data,
     ];
 
-    // Écriture atomique : fichier temporaire puis renommage
+    cache_store($key, $entry);
+}
+
+/**
+ * Écriture atomique (fichier temporaire puis renommage), précédée de la garde PHP.
+ */
+function cache_store(string $key, array $entry): void
+{
     $path = cache_path($key);
     $tmp  = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (@file_put_contents($tmp, json_encode($entry, JSON_UNESCAPED_UNICODE)) !== false) {
+    $json = json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json !== false && @file_put_contents($tmp, CACHE_GUARD . $json) !== false) {
         @rename($tmp, $path);
     } else {
         @unlink($tmp);
@@ -152,11 +166,7 @@ function cache_mark_failed(string $key): void
         return;
     }
     $entry['failed_at'] = time();
-    $path = cache_path($key);
-    $tmp  = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (@file_put_contents($tmp, json_encode($entry, JSON_UNESCAPED_UNICODE)) !== false) {
-        @rename($tmp, $path);
-    }
+    cache_store($key, $entry);
 }
 
 /**
@@ -191,16 +201,34 @@ function cache_schedule_refresh(string $key, callable $fetch): void
 
     if ($queue === null) {
         $queue = [];
-        register_shutdown_function(static function () use (&$queue): void {
+
+        // Sans fastcgi_finish_request / litespeed_finish_request (ex. mod_php) : la page
+        // est gardée en mémoire pour envoyer Content-Length + Connection: close à la fin,
+        // ce qui permet au navigateur de terminer avant le rafraîchissement.
+        $tamponne = !cache_can_finish_request() && !headers_sent() && PHP_SAPI !== 'cli';
+        if ($tamponne) {
+            ob_start();
+        }
+
+        register_shutdown_function(static function () use (&$queue, $tamponne): void {
+            ignore_user_abort(true);
+
             // Envoie la réponse au navigateur avant de rafraîchir
             if (function_exists('fastcgi_finish_request')) {
                 fastcgi_finish_request();
             } elseif (function_exists('litespeed_finish_request')) {
                 litespeed_finish_request();
+            } elseif ($tamponne && !headers_sent()) {
+                $corps = '';
+                while (ob_get_level() > 0) {
+                    $corps = ob_get_clean() . $corps;
+                }
+                header('Content-Length: ' . strlen($corps));
+                header('Connection: close');
+                header('Content-Encoding: none'); // évite une recompression qui ignorerait la longueur
+                echo $corps;
+                flush();
             }
-            // Autre SAPI (ex. mod_php) : le rafraîchissement se fait quand même,
-            // mais le navigateur attend la fin du script.
-            ignore_user_abort(true);
 
             foreach ($queue as [$k, $f]) {
                 cache_refresh_now($k, $f);
@@ -209,6 +237,11 @@ function cache_schedule_refresh(string $key, callable $fetch): void
     }
 
     $queue[$key] = [$key, $fetch];
+}
+
+function cache_can_finish_request(): bool
+{
+    return function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
 }
 
 function cache_refresh_now(string $key, callable $fetch): void
