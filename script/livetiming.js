@@ -88,4 +88,19 @@
   }
 
   setInterval(refresh, 30_000);
+
+  // Bouton « Actualiser » : rafraîchit tout de suite le statut, et le classement
+  // (script/classement.js écoute l'événement f1:refresh)
+  const bouton = document.querySelector('[data-refresh]');
+  if (bouton) {
+    bouton.hidden = false;
+    bouton.addEventListener('click', async () => {
+      bouton.disabled = true;
+      bouton.setAttribute('aria-busy', 'true');
+      document.dispatchEvent(new CustomEvent('f1:refresh'));
+      await refresh();
+      bouton.disabled = false;
+      bouton.removeAttribute('aria-busy');
+    });
+  }
 })();

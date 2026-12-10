@@ -74,7 +74,7 @@ function circuit_image_path(string $slug): ?string
 
 /**
  * Icône (trait 1,5 px, 16 px) en SVG inline : pas de dépendance externe (CSP 'self').
- * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon'
+ * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon' | 'home' | 'calendar' | 'timer' | 'info' | 'refresh' | 'list'
  */
 function icon(string $name): string
 {
@@ -84,6 +84,12 @@ function icon(string $name): string
         'expand'        => '<path d="M10 2.5h3.5V6M6 13.5H2.5V10M13.5 2.5 9 7M2.5 13.5 7 9"/>',
         'sun'           => '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/>',
         'moon'          => '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z"/>',
+        'home'          => '<path d="M2.5 7 8 2.5 13.5 7v6a.5.5 0 0 1-.5.5H10v-4H6v4H3a.5.5 0 0 1-.5-.5Z"/>',
+        'calendar'      => '<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+        'timer'         => '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 1.5h3"/>',
+        'info'          => '<circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5h.01"/>',
+        'refresh'       => '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2v3h-3"/>',
+        'list'          => '<path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>',
     ];
     return '<svg class="icon icon--' . htmlspecialchars($name, ENT_QUOTES) . '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' . ($paths[$name] ?? '') . '</svg>';
 }

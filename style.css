@@ -62,8 +62,9 @@
   /* Encoche de manche courue (bande de saison) */
   --tick-done: #181b1f;
 
-  /* Voile derrière le zoom du plan */
+  /* Voile derrière le zoom du plan, ombre des éléments flottants */
   --overlay: rgba(24, 27, 31, 0.72);
+  --shadow-float: 0 4px 16px rgba(24, 27, 31, 0.12);
 
   /* Pneus : anneau coloré autour de la lettre (≥ 3:1 sur la surface) */
   --tyre-soft: #d1291f;
@@ -82,6 +83,7 @@
   --r-panel: 18px;
 
   /* Mise en page */
+  --tabbar-h: 64px;
   --maxw: 1200px;
   --gutter: 32px;
 
@@ -132,6 +134,8 @@
     --pulse: rgba(242, 194, 27, 0.26);
     --pulse-best: rgba(177, 136, 255, 0.3);
     --overlay: rgba(0, 0, 0, 0.78);
+  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -171,6 +175,7 @@
   --pulse: rgba(242, 194, 27, 0.26);
   --pulse-best: rgba(177, 136, 255, 0.3);
   --overlay: rgba(0, 0, 0, 0.78);
+  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
 /* ---------------------------------------------------------
@@ -313,6 +318,12 @@ h3 {
   gap: 40px;
 }
 
+.site-header .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .brand {
   font-stretch: 125%;
   font-weight: 650;
@@ -345,6 +356,11 @@ h3 {
   color: var(--ink);
 }
 
+/* Icônes des onglets : visibles seulement dans la barre du bas (mobile) */
+.site-nav a .icon {
+  display: none;
+}
+
 .site-nav a[aria-current="page"] {
   color: var(--ink);
 }
@@ -371,6 +387,9 @@ h3 {
 }
 
 .home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink-3);
   font-size: 14px;
   text-decoration: none;
@@ -484,7 +503,8 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 24px;
+  min-height: 44px;
+  margin: -10px 0 14px;
   color: var(--ink-2);
   font-size: 14px;
   text-decoration: none;
@@ -883,6 +903,25 @@ h3 {
   cursor: zoom-in;
 }
 
+.circuit-zoom {
+  position: relative;
+}
+
+/* Indique que le plan s'agrandit (souris comme toucher) */
+.circuit-zoom-icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+}
+
 .circuit-zoom img {
   width: 100%;
   aspect-ratio: 1080 / 608;
@@ -1067,8 +1106,8 @@ h3 {
   right: 12px;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
   background: var(--surface);
@@ -1337,6 +1376,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
@@ -1396,6 +1436,9 @@ h3 {
 }
 
 .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink-2);
   font-size: 14px;
 }
@@ -1697,6 +1740,39 @@ h3 {
   }
 }
 
+/* Actions fréquentes du live (Actualiser, Changer de session) :
+   barre collante en bas de l'écran, à portée de pouce */
+.live-actions {
+  position: sticky;
+  z-index: 30;
+  bottom: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: fit-content;
+  margin: 16px 0 0 auto;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
+}
+
+.live-actions .btn .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.btn[aria-busy="true"] .icon {
+  animation: tourne 0.8s linear infinite;
+}
+
+@keyframes tourne {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ---------------------------------------------------------
    14) Messages
    --------------------------------------------------------- */
@@ -1901,25 +1977,76 @@ h3 {
 }
 
 @media (max-width: 640px) {
+  /* Barre d'onglets en bas d'écran, à portée de pouce (loi de Fitts) */
+  body {
+    padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  }
+
   .site-header-inner {
-    flex-wrap: wrap;
-    height: auto;
-    gap: 0 16px;
-    padding-top: 14px;
+    height: 56px;
   }
 
   .site-nav {
-    order: 3;
-    width: calc(100% + 2 * var(--gutter));
-    height: 44px;
-    margin: 8px calc(-1 * var(--gutter)) 0;
-    padding: 0 calc(var(--gutter) - 12px);
-    overflow-x: auto;
-    scrollbar-width: none;
+    position: fixed;
+    z-index: 40;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
   }
 
   .site-nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: 12px;
     white-space: nowrap;
+  }
+
+  .site-nav a .icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .site-nav a[aria-current="page"]::after {
+    top: -1px;
+    bottom: auto;
+    left: 28%;
+    right: 28%;
+  }
+
+  /* Cibles tactiles : 44 px minimum */
+  .btn--small,
+  .demo-form select,
+  .demo-form input {
+    height: 44px;
+  }
+
+  .hide-mobile {
+    display: none;
+  }
+
+  .schedule-head span::first-letter {
+    text-transform: uppercase;
+  }
+
+  /* Actions du live : pleine largeur, au-dessus des onglets */
+  .live-actions {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
+    width: 100%;
+  }
+
+  .live-actions .btn {
+    flex: 1 1 0;
   }
 
   .lead {

@@ -137,6 +137,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     <?php if ($circuitImage): ?>
       <figure class="circuit-plate">
         <button type="button" class="circuit-zoom" aria-label="Agrandir le plan du circuit">
+          <span class="circuit-zoom-icon" aria-hidden="true"><?= icon('expand') ?></span>
           <img
             src="<?= htmlspecialchars($circuitImage, ENT_QUOTES) ?>"
             alt="Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?>"
@@ -144,10 +145,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
             width="1080" height="608"
           >
         </button>
-        <figcaption>
-          <span>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></span>
-          <span>Cliquez pour agrandir</span>
-        </figcaption>
+        <figcaption>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></figcaption>
       </figure>
     <?php else: ?>
       <div class="circuit-plate circuit-plate--empty">
@@ -159,8 +157,8 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     <section class="schedule" aria-labelledby="titre-programme">
       <div class="schedule-head">
         <h2 id="titre-programme">Programme</h2>
-        <span>Heure locale</span>
-        <span>Heure de France</span>
+        <span><span class="hide-mobile">Heure </span>locale</span>
+        <span><span class="hide-mobile">Heure de </span>France</span>
       </div>
 
       <?php if (empty($days)): ?>

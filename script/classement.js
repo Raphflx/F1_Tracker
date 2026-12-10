@@ -256,4 +256,5 @@
 
   charger();
   if (panel.dataset.poll === '1') setInterval(charger, POLL_MS);
+  document.addEventListener('f1:refresh', charger); // bouton « Actualiser »
 })();

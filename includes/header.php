@@ -35,7 +35,7 @@ function nav_active(string $page, string $section): string {
   <meta charset="UTF-8">
 
   <!-- Adaptation mobile -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
 
@@ -73,10 +73,11 @@ function nav_active(string $page, string $section): string {
 
     <!-- Navigation principale -->
     <nav class="site-nav" aria-label="Navigation principale">
-      <a href="index.php"<?= nav_active('index.php', $_navSection) ?>>Accueil</a>
-      <a href="calendar_year.php"<?= nav_active('calendar_year.php', $_navSection) ?>>Calendrier</a>
-      <a href="livetiming.php"<?= nav_active('livetiming.php', $_navSection) ?>>Live timing</a>
-      <a href="credits.php"<?= nav_active('credits.php', $_navSection) ?>>Crédits</a>
+      <!-- Sur mobile, cette navigation devient une barre d'onglets en bas d'écran (à portée de pouce) -->
+      <a href="index.php"<?= nav_active('index.php', $_navSection) ?>><?= icon('home') ?><span>Accueil</span></a>
+      <a href="calendar_year.php"<?= nav_active('calendar_year.php', $_navSection) ?>><?= icon('calendar') ?><span>Calendrier</span></a>
+      <a href="livetiming.php"<?= nav_active('livetiming.php', $_navSection) ?>><?= icon('timer') ?><span>Live timing</span></a>
+      <a href="credits.php"<?= nav_active('credits.php', $_navSection) ?>><?= icon('info') ?><span>Crédits</span></a>
     </nav>
 
     <div class="header-tools">

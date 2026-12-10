@@ -162,7 +162,7 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
 <?php if ($picker): ?>
   <!-- Navigation en cascade : saison > Grand Prix > session (script/session-picker.js
        recharge les listes suivantes ; sans JS, le bouton suffit) -->
-  <form class="session-picker" method="get" action="livetiming.php" data-session-picker>
+  <form class="session-picker" id="choix-session" method="get" action="livetiming.php" data-session-picker>
     <label>
       Saison
       <select name="year" data-picker="year">
@@ -286,6 +286,17 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
     <p class="standings-hint meta">Touchez une ligne pour voir les tours, les secteurs et les relais.</p>
     <p class="standings-error" role="status" hidden></p>
   </section>
+<?php endif; ?>
+
+<?php if ($phase !== 'finished' && $focusSession): ?>
+  <!-- Actions fréquentes : en bas d'écran sur mobile (barre collante au-dessus des onglets).
+       « Actualiser » est affiché par script/livetiming.js, inutile sans JS. -->
+  <div class="live-actions">
+    <button type="button" class="btn btn--primary" data-refresh hidden><?= icon('refresh') ?>Actualiser</button>
+    <?php if ($picker): ?>
+      <a class="btn btn--secondary" href="#choix-session"><?= icon('list') ?>Autre session</a>
+    <?php endif; ?>
+  </div>
 <?php endif; ?>
 
 <!-- Rempli par script/livetiming.js si OpenF1 ne répond plus (données de secours) -->
