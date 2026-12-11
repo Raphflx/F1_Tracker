@@ -69,6 +69,8 @@ function openf1_fetch(string $pathAndQuery, int $timeoutSeconds): array
         'method'  => 'GET',
         'timeout' => $timeoutSeconds,
         'header'  => "Accept: application/json\r\nUser-Agent: F1Tracker\r\n",
+        // Lire le corps même en cas d'erreur HTTP (cf. 404 « No results found » ci-dessous)
+        'ignore_errors' => true,
     ];
 
     // Proxy sortant éventuel (variable standard https_proxy) : file_get_contents ne la
@@ -90,6 +92,13 @@ function openf1_fetch(string $pathAndQuery, int $timeoutSeconds): array
     $statusLines = array_values(array_filter($headers, static fn($h) => str_starts_with((string)$h, 'HTTP/')));
     $statusLine  = (string)($statusLines[count($statusLines) - 1] ?? '');
     $isHttpOk    = (bool)preg_match('#^HTTP/\S+\s+200\b#', $statusLine);
+
+    // OpenF1 répond 404 {"detail":"No results found."} quand un filtre ne trouve rien :
+    // c'est une liste vide, pas une panne (sinon une page entière tombe en erreur)
+    if ($raw !== false && preg_match('#^HTTP/\S+\s+404\b#', $statusLine)
+        && str_contains((string)(json_decode($raw, true)['detail'] ?? ''), 'No results found')) {
+        return [];
+    }
 
     if ($raw === false || !$isHttpOk) {
         throw new RuntimeException("Erreur lors de l'appel OpenF1: {$url} ({$statusLine})");
@@ -1128,4 +1137,116 @@ function f1_get_race_highlights(int $sessionKey): ?array
     unset($f);
 
     return $faits;
+}
+
+/**
+ * Bilan d'une saison pour un pilote (fiche pilote). Renvoie null si le pilote n'a aucun
+ * résultat cette saison. Sinon :
+ *   driver   : number, acronym, name, team, team_colour (dernière apparition de la saison)
+ *   standing : position et points au championnat (null si pas encore publié)
+ *   stats    : races, wins, podiums, poles, dnfs, best (meilleur résultat en course)
+ *   rounds[] : une ligne par Grand Prix couru (manche, nom, qualification, sprint, course,
+ *              points du week-end), « absent » si le pilote n'y a pas participé
+ * Deux appels OpenF1 filtrés par pilote (résultats, identité) pour toute la saison.
+ */
+function f1_get_driver_season(int $year, int $number): ?array
+{
+    $saison = f1_get_season_overview($year);
+    $courus = array_values(array_filter($saison['meetings'], static fn($m) => $m['state'] === 'past' && $m['round'] !== null));
+    if (!$courus) {
+        return null;
+    }
+
+    // Plage des Grands Prix de la saison (les numéros ne se suivent pas : on refiltre ensuite)
+    $cles = array_map(static fn($m) => (int)$m['meeting_key'], $saison['meetings']);
+    $plage = sprintf('meeting_key>=%d&meeting_key<=%d', min($cles), max($cles));
+    // Saison terminée : plus rien ne bouge ; sinon les résultats changent après chaque GP
+    $ttl = $saison['rounds_done'] >= $saison['rounds_total'] ? CACHE_TTL_FINISHED : 3600;
+
+    // Sessions de la saison : session_key → Grand Prix et nom de session
+    $sessions = [];
+    foreach (openf1_get("sessions?year={$year}") as $s) {
+        $sessions[(int)$s['session_key']] = $s;
+    }
+
+    $resultats = array_values(array_filter(
+        openf1_get(sprintf('session_result?driver_number=%d&%s', $number, $plage), $ttl),
+        static fn($r) => isset($sessions[(int)($r['session_key'] ?? 0)])
+    ));
+    if (!$resultats) {
+        return null;
+    }
+
+    // Identité : dernière apparition dans la saison
+    $identite = array_values(array_filter(
+        openf1_get(sprintf('drivers?driver_number=%d&%s', $number, $plage), $ttl),
+        static fn($d) => isset($sessions[(int)($d['session_key'] ?? 0)])
+    ));
+    usort($identite, static fn($a, $b) => (int)$a['session_key'] <=> (int)$b['session_key']);
+    $d = $identite ? $identite[count($identite) - 1] : [];
+
+    // Résultats par Grand Prix et par session (Qualifying, Sprint, Race)
+    $parGp = [];
+    foreach ($resultats as $r) {
+        $s = $sessions[(int)$r['session_key']];
+        $nomSession = (string)($s['session_name'] ?? '');
+        if (!in_array($nomSession, ['Qualifying', 'Sprint', 'Race'], true)) continue;
+        $parGp[(int)$s['meeting_key']][$nomSession] = [
+            'position' => isset($r['position']) && is_numeric($r['position']) ? (int)$r['position'] : null,
+            'status'   => !empty($r['dsq']) ? 'dsq' : (!empty($r['dns']) ? 'dns' : (!empty($r['dnf']) ? 'dnf' : 'classified')),
+            'points'   => isset($r['points']) ? (float)$r['points'] : 0.0,
+        ];
+    }
+
+    $stats = ['races' => 0, 'wins' => 0, 'podiums' => 0, 'poles' => 0, 'dnfs' => 0, 'best' => null];
+    $rounds = [];
+    foreach ($courus as $m) {
+        $gp = $parGp[(int)$m['meeting_key']] ?? [];
+        $course = $gp['Race'] ?? null;
+        if ($course) {
+            $stats['races']++;
+            $p = $course['position'];
+            if ($p === 1) $stats['wins']++;
+            if ($p !== null && $p <= 3) $stats['podiums']++;
+            if ($course['status'] === 'dnf') $stats['dnfs']++;
+            if ($p !== null && ($stats['best'] === null || $p < $stats['best'])) $stats['best'] = $p;
+        }
+        if (($gp['Qualifying']['position'] ?? null) === 1) $stats['poles']++;
+
+        $rounds[] = [
+            'round'        => (int)$m['round'],
+            'meeting_key'  => (int)$m['meeting_key'],
+            'meeting_name' => (string)$m['meeting_name'],
+            'country_code' => $m['country_code'] ?? null,
+            'absent'       => !$gp,
+            'qualifying'   => $gp['Qualifying'] ?? null,
+            'sprint'       => $gp['Sprint'] ?? null,
+            'race'         => $course,
+            'points'       => round(($course['points'] ?? 0) + ($gp['Sprint']['points'] ?? 0), 1),
+        ];
+    }
+
+    // Place au championnat (même cache que la page Championnat)
+    $standing = null;
+    foreach (f1_get_championship($year)['drivers'] as $c) {
+        if ($c['key'] === $number) {
+            $standing = ['position' => $c['position'], 'points' => $c['points']];
+            break;
+        }
+    }
+
+    return [
+        'year'     => $year,
+        'driver'   => [
+            'number'      => $number,
+            'acronym'     => (string)($d['name_acronym'] ?? $number),
+            'name'        => trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: ('Pilote ' . $number),
+            'team'        => (string)($d['team_name'] ?? ''),
+            'team_colour' => team_colour_hex($d['team_colour'] ?? null),
+        ],
+        'standing' => $standing,
+        'stats'    => $stats,
+        'rounds'   => $rounds,
+        'has_sprints' => (bool)array_filter($rounds, static fn($r) => $r['sprint'] !== null),
+    ];
 }

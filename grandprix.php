@@ -243,11 +243,15 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
                   <tr<?= $classe ?><?= $r['team_colour'] ? ' data-team-colour="' . htmlspecialchars($r['team_colour'], ENT_QUOTES) . '"' : '' ?>>
                     <td class="rt-pos"><?= $r['position'] !== null ? (int)$r['position'] : '—' ?></td>
                     <th scope="row" class="rt-driver">
-                      <span class="rt-driver-in">
+                      <?php if ($seasonYear && $seasonYear >= 2023): ?>
+                        <a class="rt-driver-in driver-link" href="driver.php?year=<?= (int)$seasonYear ?>&amp;number=<?= (int)$r['driver_number'] ?>">
+                      <?php else: ?>
+                        <span class="rt-driver-in">
+                      <?php endif; ?>
                         <span class="st-team-bar" aria-hidden="true"></span>
                         <strong><?= htmlspecialchars($r['acronym'], ENT_QUOTES) ?></strong>
                         <span class="rt-name"><?= htmlspecialchars($r['name'], ENT_QUOTES) ?></span>
-                      </span>
+                      <?= $seasonYear && $seasonYear >= 2023 ? '</a>' : '</span>' ?>
                     </th>
                     <td class="rt-team"><?= htmlspecialchars($r['team'] ?: '—', ENT_QUOTES) ?></td>
                     <?php if ($kind === 'race'): ?>

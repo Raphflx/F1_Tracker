@@ -167,6 +167,16 @@ verifier('R12', "Faits marquants : dernière course $annee (arrêt à l'arrêt 1
     [$borne($f26), $f26['fastest_stop']['kind'] ?? null, ($f26['fastest_stop']['duration'] ?? 0) >= 1.5 && ($f26['fastest_stop']['duration'] ?? 9) <= 6,
      $borne($f23), $f23['fastest_stop']['kind'] ?? null, ($f23['fastest_stop']['lap'] ?? 0) > 1]);
 
+// Fiche pilote : Verstappen 2023 (19 victoires, 21 podiums, champion), pilote absent de
+// GP en 2026 (Ocon : lignes « absent »), numéro sans résultat → null (404 OpenF1 = liste vide)
+$ver23 = f1_get_driver_season(2023, 1);
+$oco26 = f1_get_driver_season($annee, 31);
+verifier('R13', 'Fiche pilote : Verstappen 2023 (champion, 19 victoires, 21 podiums, 22 courses), absences comptées, pilote inconnu → null',
+    [[1, 19, 21, 22], true, null],
+    [[$ver23['standing']['position'] ?? null, $ver23['stats']['wins'] ?? null, $ver23['stats']['podiums'] ?? null, $ver23['stats']['races'] ?? null],
+     $oco26 !== null && count(array_filter($oco26['rounds'], static fn($r) => $r['absent'])) + $oco26['stats']['races'] === count($oco26['rounds']),
+     f1_get_driver_season($annee, 2)]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);

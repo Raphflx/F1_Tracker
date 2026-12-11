@@ -19,6 +19,7 @@ F1_Tracker/
 ├── calendar.php        # Calendrier des courses
 ├── calendar_year.php   # Vue calendrier par saison
 ├── championship.php    # Championnats pilotes et constructeurs (?year=, ?apres=meeting_key)
+├── driver.php          # Fiche pilote : saison d'un pilote (?year=, ?number=)
 ├── livetiming.php      # Page live timing
 ├── credits.php         # Crédits
 ├── style.css           # Feuille de style globale
@@ -95,6 +96,7 @@ F1_Tracker/
 | Championnats pilotes et constructeurs (après chaque Grand Prix, depuis 2023) | ✅ Terminé |
 | Ajout à l'agenda (.ics par Grand Prix, abonnement à la saison) | ✅ Terminé |
 | Faits marquants d'une course (meilleur tour, vitesse de pointe, arrêt le plus rapide, dépassements) | ✅ Terminé |
+| Fiche pilote (bilan de saison, résultats Grand Prix par Grand Prix, depuis 2023) | ✅ Terminé |
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
@@ -108,7 +110,7 @@ F1_Tracker/
 | Tests automatisés (unitaires, HTTP, navigateur, contrastes, données réelles) | ✅ Terminé |
 | Live timing réel (classement avec données OpenF1 en direct) | ⏸️ Mis de côté |
 | Suivi en live — mini carte & positions voitures | 🔲 À faire |
-| Suivi en live — suivi d'un pilote précis | 🔲 À faire |
+| Suivi en live — suivi d'un pilote précis | 🔲 À faire (la fiche pilote couvre les résultats passés) |
 
 ---
 
@@ -127,6 +129,7 @@ F1_Tracker/
 - Pas de copie : appel synchrone avec un délai de 3 s (8 s en arrière-plan). Échec du rafraîchissement : la page affiche « données du JJ/MM à HH:MM » (`cache_degraded_since()`), l'API renvoie `stale_since`. Les pages chargent donc leurs données **avant** d'inclure `includes/header.php`.
 - Les URL doivent être stables pour être cachables (ex. `race_control` : `date>=` arrondi aux 5 minutes).
 - `cache/` est dans `.gitignore`, bloqué par le `.htaccess` racine (+ `.htaccess` « deny » créé avec le dossier) et protégé par la garde PHP de chaque fichier.
+- OpenF1 répond **404 `{"detail":"No results found."}`** quand un filtre ne trouve rien (et pour une route inconnue) : `openf1_fetch()` le traite comme une liste vide. Les autres erreurs (5xx, délai dépassé) restent des pannes.
 - Variables d'environnement facultatives (aucune clé) : `F1_OPENF1_BASE_URL` (autre URL d'API, ex. fausse API des tests), `F1_CACHE_DIR` (autre dossier de cache), `https_proxy` (proxy sortant, que `file_get_contents` n'utilise pas tout seul).
 
 ### Grands Prix et sessions annulés
@@ -145,6 +148,12 @@ F1_Tracker/
 - `f1_get_race_highlights()` ajoute nom, acronyme, écurie et couleur des pilotes cités ; `null` si la session n'est pas une course terminée. Cache : 30 j une fois la course finie depuis plus de 6 h, sinon 10 min.
 - Les tours pèsent plusieurs centaines de Ko : chargement **asynchrone** par `script/highlights.js` (`api/race_highlights.php`), dans le bloc de la course principale, quand il est ouvert. Quatre tuiles avec emplacements gris pendant le chargement ; message sans JavaScript.
 - « Dépassements » : nombre fourni par OpenF1 (endpoint `overtakes`), changements de position compris.
+
+### Fiche pilote (`driver.php`)
+- Service `f1_get_driver_season($annee, $numero)` : un seul appel pour toute la saison grâce aux filtres OpenF1 (`session_result?driver_number=&meeting_key>=&meeting_key<=`), idem pour l'identité (`drivers?…`). Les numéros de Grand Prix d'une saison ne se suivent pas (essais de pré-saison numérotés après) : les lignes sont refiltrées sur les sessions de la saison. Place au championnat : `f1_get_championship()` (même cache). Cache : 30 j si la saison est terminée, sinon 1 h.
+- Bilan : place et points au championnat, victoires, podiums, pole positions, abandons (sur N courses), meilleur résultat. Tableau Grand Prix par Grand Prix : qualification, sprint (colonne seulement s'il y en a eu), course, points du week-end ; « Absent » si le pilote n'a pas participé. En mobile : manche, Grand Prix, course, points.
+- Grand numéro du pilote à la couleur de son écurie (texte de grande taille : 3:1 suffit en AA).
+- Accès : chaque pilote des tableaux du championnat et des résultats d'un Grand Prix (depuis 2023) est un lien vers sa fiche (cellule entière, 44 px). Onglet actif : « Championnat ».
 
 ### Championnat (`championship.php`)
 - Service `f1_get_championship($annee, $meetingKey)` : `championship_drivers` et `championship_teams` du Grand Prix choisi (par défaut le dernier couru ; s'il n'est pas encore publié, le précédent), plus `drivers?meeting_key=` pour les noms et couleurs. Les pilotes classés mais absents de ce week-end sont retrouvés par `drivers?driver_number=&meeting_key>=&meeting_key<=` (dernière apparition dans la saison). Cache : 30 j une fois le week-end fini depuis plus de 6 h, sinon 10 min.

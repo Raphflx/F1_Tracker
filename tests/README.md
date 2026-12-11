@@ -15,7 +15,7 @@ bash tests/run.sh --reel     # + vérification avec les vraies données OpenF1 (
 | Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium |
 | Données réelles | `php tests/real-data.php` | Accès à api.openf1.org |
 
-Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`) et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
+Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`), qui imite OpenF1 jusque dans ses filtres (égalité, bornes `>=` / `<=`) et son 404 « No results found » quand rien ne correspond, et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
 
 Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si ce proxy présente son propre certificat, indiquez-le avec `SSL_CERT_FILE`.
 
@@ -60,7 +60,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 
 | Id | Vérification | Résultat attendu |
 |---|---|---|
-| H1 | Les 10 pages principales | 200 |
+| H1 | Les 11 pages principales | 200 |
 | H2 | Grand Prix sans clé ou avec une clé invalide | 400 |
 | H3 | Grand Prix inconnu | 200 et message « Aucun Grand Prix ne correspond » |
 | H3b | Grand Prix annulé dans le calendrier | Ligne « Annulé », sans numéro, absent de la bande de saison |
@@ -74,6 +74,10 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H24 | API faits marquants | Meilleur tour P03 (79,5 s, tour 2), vitesse P05 (335 km/h), arrêt P07 (2,1 s), 12 dépassements dont 5 par P04 |
 | H25 | API faits marquants, erreurs | Sans session → 400 ; essais, course à venir ou annulée → 404 |
 | H26 | Bloc faits marquants | Sur la course d'un GP passé (4 tuiles), absent d'un GP à venir |
+| H27 | Fiche pilote (P02) | 1er au championnat, 3 victoires, 7 podiums, 0 pole, 0 abandon, sur 7 courses |
+| H28 | Fiche pilote (P20) et liens | 7 abandons ; liens vers les fiches depuis le championnat (20) et depuis les résultats d'un GP |
+| H29 | Fiche pilote, erreurs | Sans numéro → 400 ; pilote sans résultat → 404 et message |
+| H30 | OpenF1 « No results found » (404) | Traité comme une liste vide : saison sans GP → 200 et `[]` (avant la correction, H3, H3i et H21 échouaient aussi) |
 | H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
 | H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
 | H21 | Agenda, erreurs | Sans paramètre → 400, GP inconnu → 404, en texte simple |
@@ -99,7 +103,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | Id | Vérification | Résultat attendu |
 |---|---|---|
 | E1 | Thème | Système sombre → fond sombre au 1er rendu ; clic → clair mémorisé, appliqué dès le 1er rendu suivant ; 2e clic → retour au système (stockage vidé) |
-| E2 | 10 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
+| E2 | 11 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
 | E3 | 375 px | Aucun débordement horizontal |
 | E4 | 375 px | Toute cible isolée fait au moins 44 × 44 px |
 | E5 | Pulsation | Dépassement (▲/▼), arrêt au stand et meilleur tour pulsent |
@@ -130,6 +134,7 @@ Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément 
 | R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
 | R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
 | R12 | Faits marquants réels | Dernière course de la saison (temps à l'arrêt entre 1,5 et 6 s) et São Paulo 2023 (voie des stands, après le 1er tour) : valeurs réalistes, pilotes nommés |
+| R13 | Fiche pilote réelle | Verstappen 2023 : champion, 19 victoires, 21 podiums, 22 courses ; absences d'Ocon en 2026 comptées ; numéro sans résultat → `null` |
 | R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |
 
 Le live timing réel n'est pas testé : il est mis de côté pour l'instant.

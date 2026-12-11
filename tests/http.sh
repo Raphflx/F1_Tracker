@@ -53,11 +53,11 @@ attendre_verrous() {
 }
 vieillir_cache() { for f in "$F1_CACHE_DIR"/*.php; do php -r '$g="<?php exit; ?>\n"; $r=file_get_contents($argv[1]); $e=json_decode(substr($r,strlen($g)),true); $e["fetched_at"]-=40*86400; $e["failed_at"]=null; file_put_contents($argv[1],$g.json_encode($e));' "$f"; done; }
 
-PAGES="championship.php index.php calendar_year.php calendar.php?year=$ANNEE grandprix.php?meeting_key=$DERNIER_GP grandprix.php?meeting_key=$((ANNEE * 100 + 8)) livetiming.php livetiming.php?demo=live livetiming.php?demo=finished credits.php"
+PAGES="driver.php?year=$ANNEE&number=12 championship.php index.php calendar_year.php calendar.php?year=$ANNEE grandprix.php?meeting_key=$DERNIER_GP grandprix.php?meeting_key=$((ANNEE * 100 + 8)) livetiming.php livetiming.php?demo=live livetiming.php?demo=finished credits.php"
 
 # --- Pages ---------------------------------------------------------------
 res=""; for p in $PAGES; do res="$res $(code "$p")"; done
-verifier H1 "Toutes les pages répondent 200" " 200 200 200 200 200 200 200 200 200 200" "$res"
+verifier H1 "Toutes les pages répondent 200" " 200 200 200 200 200 200 200 200 200 200 200" "$res"
 verifier H2 "Grand Prix sans clé ou clé invalide : 400" "400 400" "$(code grandprix.php) $(code 'grandprix.php?meeting_key=abc')"
 verifier H3 "Grand Prix inconnu : 200 + message clair" "1" "$(page 'grandprix.php?meeting_key=999999' | grep -c 'Aucun Grand Prix ne correspond')"
 
@@ -95,6 +95,18 @@ verifier H25 "Faits marquants : sans session → 400 ; essais, course à venir o
   "$(code api/race_highlights.php) $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 80))") $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 94))") $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 24))")"
 verifier H26 "Faits marquants : bloc sur la course d'un GP passé (1, avec 4 tuiles), aucun sur un GP à venir" "1 4 0" \
   "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'data-highlights ') $(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'class=\"highlight\" data-fait') $(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c 'data-highlights ')"
+
+# --- Fiche pilote -----------------------------------------------------------
+# P02 (n° 12) : gagne les courses à partir du 6e GP (3 victoires), 2e avant ; jamais en pole
+fp=$(page "driver.php?year=$ANNEE&number=12")
+verifier H27 "Fiche P02 : 1er au championnat, 3 victoires, 7 podiums, 0 pole, 0 abandon, 7 courses" "1 3 7 0 0 7" \
+  "$(echo "$fp" | grep -A2 '>Championnat</dt>' | grep -o 'ds-value">[0-9]*' | grep -o '[0-9]*$') $(echo "$fp" | grep -A2 -E '>(Victoires|Podiums|Pole positions|Abandons)</dt>' | grep -o 'ds-value">[0-9]*' | grep -o '[0-9]*$' | tr '\n' ' ' | sed 's/ $//') $(echo "$fp" | grep -o 'sur [0-9]* courses' | head -1 | grep -o '[0-9]*')"
+verifier H28 "Fiche P20 (n° 30) : 7 abandons ; liens vers les fiches depuis le championnat (20) et les résultats d'un GP" "7 20 1" \
+  "$(page "driver.php?year=$ANNEE&number=30" | grep -A2 '>Abandons</dt>' | grep -o 'ds-value">[0-9]*' | grep -o '[0-9]*$') $(page championship.php | grep -c 'href="driver.php?year=') $([ "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'href="driver.php?year=')" -ge 20 ] && echo 1)"
+verifier H29 "Fiche pilote : sans numéro → 400, pilote sans résultat → 404 + message" "400 404 1" \
+  "$(code driver.php) $(code "driver.php?year=$ANNEE&number=99") $(page "driver.php?year=$ANNEE&number=99" | grep -c 'Aucun résultat pour ce pilote')"
+verifier H30 "OpenF1 « No results found » (404) traité comme une liste vide : saison sans GP → 200 et []" '200 {"data":[],"error":null}' \
+  "$(code 'api/meetings.php?year=2031') $(page 'api/meetings.php?year=2031')"
 
 # --- Agenda (.ics) --------------------------------------------------------
 hdr=$(curl -s -D - -o /dev/null "$APP/api/agenda.php?meeting_key=$DERNIER_GP")

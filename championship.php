@@ -130,11 +130,11 @@ $complete = $championnat['complete'] ?? false;
                 <td class="rt-pos"><?= $p['position'] ?? '—' ?></td>
                 <td class="ch-move-col"><?= format_positions_gained_html($p['positions_gained']) ?></td>
                 <th scope="row" class="rt-driver">
-                  <span class="rt-driver-in">
+                  <a class="rt-driver-in driver-link" href="driver.php?year=<?= (int)$year ?>&amp;number=<?= (int)$p['key'] ?>">
                     <span class="st-team-bar" aria-hidden="true"></span>
                     <strong><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?></strong>
                     <span class="rt-name"><?= htmlspecialchars($p['name'], ENT_QUOTES) ?></span>
-                  </span>
+                  </a>
                 </th>
                 <td class="rt-team"><?= htmlspecialchars($p['team'] ?: '—', ENT_QUOTES) ?></td>
                 <td class="rt-num ch-points">

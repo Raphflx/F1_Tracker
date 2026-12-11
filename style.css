@@ -2071,6 +2071,122 @@ h3 {
   margin-top: 16px;
 }
 
+/* Lien vers la fiche pilote (tableaux de résultats et de championnat) : toute la
+   cellule est cliquable, 44 px de haut */
+.driver-link {
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.driver-link:hover .rt-name,
+.driver-link:hover strong {
+  text-decoration: underline;
+}
+
+.driver-link:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Fiche pilote */
+.driver-head {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 24px;
+}
+
+.driver-number {
+  min-width: 2ch;
+  color: var(--team, var(--ink-3));
+  font-stretch: 125%;
+  font-size: clamp(56px, 8vw, 104px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-align: right;
+}
+
+.driver-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.driver-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 24px;
+}
+
+.driver-stat {
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+
+.driver-stat dt {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.driver-stat dd {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+}
+
+.ds-value {
+  font-stretch: 112%;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.ds-value sup {
+  font-size: 0.45em;
+  vertical-align: super;
+}
+
+.ds-detail {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.dt-gp a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.dt-gp a:hover span {
+  text-decoration: underline;
+}
+
+.dt-gp .flag {
+  width: 20px;
+  height: 20px;
+}
+
+.driver-table .dt-race {
+  font-weight: 600;
+}
+
+.driver-table tr.is-win .dt-race {
+  color: var(--kerb-text);
+}
+
+.driver-table .dt-absent {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
 /* Faits marquants d'une course : quatre chiffres, chacun avec le pilote concerné */
 .highlights {
   padding: 4px 20px 12px;
@@ -2709,6 +2825,41 @@ h3 {
 
   .hl-value {
     font-size: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .driver-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .driver-stat--main {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .driver-head {
+    column-gap: 16px;
+  }
+
+  .ds-value {
+    font-size: 26px;
+  }
+
+  /* Vue essentielle : manche, Grand Prix, course, points */
+  .driver-table .dt-quali,
+  .driver-table .dt-sprint {
+    display: none;
+  }
+
+  .driver-table .dt-gp span {
+    display: inline-block;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
   }
 }
 

@@ -13,6 +13,8 @@ declare(strict_types=1);
 | Saison en cours : le Japanese Grand Prix est annulé (comme OpenF1 : is_cancelled
 | sur le meeting et sur chacune de ses sessions).
 |
+| Filtres comme OpenF1 (égalité, bornes >= / <=) ; aucune ligne → 404 « No results found ».
+|
 | Pilotage (dossier $MOCK_CTRL, /tmp/f1-mock par défaut) :
 |   delay_ms : latence ajoutée à chaque réponse (ms)
 |   down     : si le fichier existe, toutes les réponses sont des erreurs 503
@@ -87,12 +89,6 @@ foreach ([$anneeCourante - 1, $anneeCourante] as $annee) {
     }
 }
 
-$filtrer = static fn(array $liste): array => array_values(array_filter($liste, static function ($r) use ($q) {
-    foreach (['year', 'meeting_key', 'session_key'] as $k) {
-        if (isset($q[$k]) && (string)$r[$k] !== (string)$q[$k]) return false;
-    }
-    return true;
-}));
 
 // Pilotes et résultats fictifs (aucun nom réel) pour les sessions terminées
 $pilotesFictifs = [];
@@ -194,16 +190,51 @@ $faitsCourse = static function (string $type, int $sk) use ($pilotesFictifs): ar
 
 $pilotesDuMeeting = static fn($mk) => array_map(static fn($p) => $p + ['meeting_key' => (int)$mk, 'session_key' => (int)$mk * 10], $pilotesFictifs);
 
-echo json_encode(match ($path) {
-    '/v1/meetings' => $filtrer($meetings),
-    '/v1/sessions' => $filtrer($sessions),
-    '/v1/session_result' => array_values(array_filter($resultats, static fn($r) => !isset($q['meeting_key']) || (string)$r['meeting_key'] === (string)$q['meeting_key'])),
+// Pilotes de toute la saison (une entrée par course terminée), pour drivers?driver_number=
+$pilotesSaison = [];
+foreach ($sessions as $s) {
+    if ($s['session_type'] !== 'Race') continue;
+    foreach ($pilotesFictifs as $p) {
+        $pilotesSaison[] = $p + ['meeting_key' => $s['meeting_key'], 'session_key' => $s['session_key']];
+    }
+}
+
+$reponse = match ($path) {
+    '/v1/meetings' => $meetings,
+    '/v1/sessions' => $sessions,
+    '/v1/session_result' => $resultats,
     '/v1/championship_drivers' => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'drivers') : [],
     '/v1/championship_teams'   => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'teams') : [],
     '/v1/laps', '/v1/pit', '/v1/overtakes' => isset($q['session_key']) && $courseTerminee((int)$q['session_key'])
         ? $faitsCourse(substr($path, 4), (int)$q['session_key']) : [],
-    '/v1/drivers'  => isset($q['meeting_key']) ? $pilotesDuMeeting($q['meeting_key']) : [],
+    '/v1/drivers'  => isset($q['meeting_key']) && !isset($q['driver_number']) ? $pilotesDuMeeting($q['meeting_key']) : $pilotesSaison,
     '/v1/weather'  => [['date' => gmdate('Y-m-d\TH:i:s+00:00', time() - 60), 'track_temp' => 31.4, 'air_temp' => 26.1, 'humidity' => 58, 'wind_speed' => 3.1]],
     default        => [],
-});
+};
+
+// Filtres comme OpenF1 : égalité sur tout champ présent (year, meeting_key, driver_number…)
+// et bornes « champ>=valeur » / « champ<=valeur » (parse_str donne « champ> » / « champ< »)
+$reponse = array_values(array_filter($reponse, static function ($r) use ($q) {
+    foreach ($q as $cle => $valeur) {
+        $valeur = (string)$valeur;
+        if (str_ends_with($cle, '>')) {
+            $champ = substr($cle, 0, -1);
+            if (isset($r[$champ]) && $r[$champ] < ltrim($valeur, '=')) return false;
+        } elseif (str_ends_with($cle, '<')) {
+            $champ = substr($cle, 0, -1);
+            if (isset($r[$champ]) && $r[$champ] > ltrim($valeur, '=')) return false;
+        } elseif (array_key_exists($cle, $r) && (string)$r[$cle] !== $valeur) {
+            return false;
+        }
+    }
+    return true;
+}));
+
+// Comme OpenF1 : aucune ligne → 404 {"detail":"No results found."}
+if ($reponse === []) {
+    http_response_code(404);
+    echo '{"detail":"No results found."}';
+    return true;
+}
+echo json_encode($reponse);
 return true;
