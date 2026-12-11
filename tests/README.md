@@ -33,6 +33,8 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
+| U9b | Championnat (week-end avec sprint) | Points du sprint et de la course cumulés (+33), places gagnées ou perdues, écart au leader |
+| U9c | Affichage du championnat | `+33`, rien pour 0 point ; ▲1 « Gagne 1 place », ▼2 « Perd 2 places », « Même place » |
 | U10 | Session suivie | En cours, sinon la prochaine, sinon la dernière |
 | U10b | Session suivie | Une session annulée n'est jamais choisie |
 | U11 | Durées de vie du cache | Terminé → 30 j, à venir → 1 h, saisons → 12 h, en cours → 15 s, vide → 5 min |
@@ -52,7 +54,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 
 | Id | Vérification | Résultat attendu |
 |---|---|---|
-| H1 | Les 9 pages principales | 200 |
+| H1 | Les 10 pages principales | 200 |
 | H2 | Grand Prix sans clé ou avec une clé invalide | 400 |
 | H3 | Grand Prix inconnu | 200 et message « Aucun Grand Prix ne correspond » |
 | H3b | Grand Prix annulé dans le calendrier | Ligne « Annulé », sans numéro, absent de la bande de saison |
@@ -60,6 +62,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H3d | Page d'un GP passé | 5 sessions de résultats, la course ouverte, « Vainqueur : … » |
 | H3e | Résultats de la course et des qualifications | 25 points au vainqueur, abandon et « +1 tour » affichés, colonnes Q1/Q2/Q3 |
 | H3f | GP à venir ou annulé | Aucune section « Résultats » |
+| H3g | Championnat | 20 pilotes, 10 écuries, « après la manche 7 sur 8 », pas encore de champion |
+| H3h | Championnat après le dernier GP | Le pilote 2 prend la tête : ▲1 et ▼1, +25 points |
+| H3i | Championnat, autres cas | Saison précédente : deux champions (pilotes, constructeurs) ; GP inconnu → dernier GP couru ; saison sans course → message |
 | H4 | API statut sans `session_key` | 400 et `{"data":null,"error":"…"}` |
 | H5–H6 | API classement | 404 hors démo, 20 pilotes en démo |
 | H7 | API saisons | JSON contenant l'année en cours |
@@ -80,7 +85,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | Id | Vérification | Résultat attendu |
 |---|---|---|
 | E1 | Thème | Système sombre → fond sombre au 1er rendu ; clic → clair mémorisé, appliqué dès le 1er rendu suivant ; 2e clic → retour au système (stockage vidé) |
-| E2 | 9 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
+| E2 | 10 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
 | E3 | 375 px | Aucun débordement horizontal |
 | E4 | 375 px | Toute cible isolée fait au moins 44 × 44 px |
 | E5 | Pulsation | Dépassement (▲/▼), arrêt au stand et meilleur tour pulsent |
@@ -93,7 +98,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 
 ### Contrastes (`contrast.py`)
 
-Chaque couple texte/fond et chaque élément graphique, dans les deux thèmes : texte à 4,5:1 minimum, anneaux de pneus, encoches et bords de champs à 3:1. Le texte posé sur le fond de pulsation est vérifié aussi.
+Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément graphique, dans les deux thèmes : texte à 4,5:1 minimum, anneaux de pneus, encoches et bords de champs à 3:1. Le texte posé sur le fond de pulsation est vérifié aussi.
 
 ### Données réelles (`real-data.php`, à la demande)
 
@@ -107,5 +112,7 @@ Chaque couple texte/fond et chaque élément graphique, dans les deux thèmes : 
 | R6 | Annulations (`is_cancelled`) | Grand Prix « Annulé », non numéroté, jamais « prochain », sessions marquées |
 | R7 | Résultats de la saison en cours | Chaque GP couru (non annulé) a sa course : vainqueur, 25 points |
 | R8 | São Paulo 2023 (saison ancienne, sprint) | 5 sessions (essais, 2 qualifications, sprint, course), pilotes à un tour |
+| R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
+| R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
 
 Le live timing réel n'est pas testé : il est mis de côté pour l'instant.

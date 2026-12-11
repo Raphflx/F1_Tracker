@@ -159,7 +159,12 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     ?>
     <!-- Résultats : une session par bloc dépliable, la plus récente ouverte -->
     <section class="results" aria-labelledby="titre-resultats">
-      <h2 id="titre-resultats" class="results-title">Résultats</h2>
+      <div class="results-head">
+        <h2 id="titre-resultats" class="results-title">Résultats</h2>
+        <?php if ($seasonYear && array_filter($results, static fn($r) => $r['kind'] === 'race')): ?>
+          <a class="text-link" href="championship.php?year=<?= (int)$seasonYear ?>&amp;apres=<?= (int)$meetingKey ?>">Championnat après ce Grand Prix</a>
+        <?php endif; ?>
+      </div>
 
       <?php foreach ($results as $res): ?>
         <?php $kind = $res['kind']; ?>

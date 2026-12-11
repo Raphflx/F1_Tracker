@@ -82,6 +82,24 @@ verifier('U10', 'Session suivie : en cours > prochaine > dernière', [2, 3, 1],
 verifier('U10b', 'Session suivie : une session annulée n\'est jamais choisie', 1,
     pick_focus_session([$passee, $enCours + ['is_cancelled' => true], $future + ['is_cancelled' => true]], $paris)['session_key']);
 
+// Championnat : week-end avec sprint (deux sessions), écarts, évolution des places
+$lignes = [
+    ['session_key' => 10, 'driver_number' => 1, 'position_start' => 2, 'position_current' => 1, 'points_start' => 90.0, 'points_current' => 98.0],
+    ['session_key' => 10, 'driver_number' => 4, 'position_start' => 1, 'position_current' => 2, 'points_start' => 95.0, 'points_current' => 96.0],
+    ['session_key' => 11, 'driver_number' => 1, 'position_start' => 1, 'position_current' => 1, 'points_start' => 98.0, 'points_current' => 123.0],
+    ['session_key' => 11, 'driver_number' => 4, 'position_start' => 2, 'position_current' => 2, 'points_start' => 96.0, 'points_current' => 114.0],
+];
+$cl = championship_standings($lignes, 'driver_number');
+verifier('U9b', 'Championnat : sprint + course cumulés, places gagnées, écart au leader',
+    [[1, 123.0, 33.0, 1, 0.0], [4, 114.0, 19.0, -1, 9.0]],
+    array_map(static fn($c) => [$c['key'], $c['points'], $c['points_gained'], $c['positions_gained'], $c['gap_to_leader']], $cl));
+verifier('U9c', 'Championnat : affichage des points marqués et des places',
+    ['+33', '', 'up', 'down', 'same'],
+    [format_points_gained(33.0), format_points_gained(0.0),
+     preg_match('/ch-move--up.*▲1.*Gagne 1 place</', format_positions_gained_html(1)) ? 'up' : 'non',
+     preg_match('/ch-move--down.*▼2.*Perd 2 places</', format_positions_gained_html(-2)) ? 'down' : 'non',
+     str_contains(format_positions_gained_html(0), 'Même place') ? 'same' : 'non']);
+
 // ---------------------------------------------------------------------------
 // Cache : durées de vie
 // ---------------------------------------------------------------------------

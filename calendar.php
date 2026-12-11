@@ -54,6 +54,7 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
 <header class="page-head">
   <h1 class="display display--l">Calendrier <?= (int)$year ?></h1>
   <p class="lead">Les horaires sont affichés en heure locale du circuit. Ouvrez un Grand Prix pour voir chaque session en heure de France.</p>
+  <p><a class="text-link" href="championship.php?year=<?= (int)$year ?>">Classements du championnat <?= (int)$year ?></a></p>
 </header>
 
 <?php if ($errorMessage): ?>

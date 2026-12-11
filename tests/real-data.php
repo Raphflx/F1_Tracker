@@ -122,6 +122,19 @@ verifier('R8', 'São Paulo 2023 : 5 sessions (essais, 2 qualifs, sprint, course)
     [5, ['practice', 'qualifying', 'qualifying', 'race', 'race'], true],
     [count($res), $kinds, count($tours) > 0]);
 
+// Championnat : classement cohérent (points décroissants, écart 0 pour le leader),
+// aucun pilote sans nom, et week-end avec sprint cumulé (São Paulo 2023 : VER +33)
+$ch = f1_get_championship($annee);
+$points = array_column($ch['drivers'], 'points');
+$tri = $points; rsort($tri);
+$sansNom = array_values(array_filter(array_column($ch['drivers'], 'name'), static fn($n) => str_starts_with($n, 'Pilote ')));
+verifier('R9', "Championnat $annee : points décroissants, leader à 0, tous les pilotes nommés, constructeurs présents",
+    [true, 0.0, [], true], [$tri === $points, $ch['drivers'][0]['gap_to_leader'] ?? null, $sansNom, count($ch['teams']) >= 10]);
+$ch23 = $sp2023 ? f1_get_championship(2023, (int)$sp2023[0]['meeting_key']) : ['drivers' => []];
+$ver = array_values(array_filter($ch23['drivers'], static fn($d) => $d['acronym'] === 'VER'))[0] ?? null;
+verifier('R10', 'Championnat 2023 après São Paulo : Verstappen 1er, +33 points (sprint + course)',
+    [1, 33.0], [$ver['position'] ?? null, $ver['points_gained'] ?? null]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);

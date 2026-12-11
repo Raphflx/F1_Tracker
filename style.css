@@ -55,6 +55,9 @@
   --on-flag: #ffffff;
   --on-flag-yellow: #181b1f;
 
+  /* Évolution au championnat : gain (vert) / perte (= --kerb-text) */
+  --gain-text: #1a7340;
+
   /* Fond des plans de circuit : reste clair dans les deux thèmes,
      car les tracés ont un contour noir */
   --map-bg: #f1f2f3;
@@ -123,6 +126,7 @@
     --flag-red: #c8241b;
     --on-flag: #ffffff;
     --on-flag-yellow: #181b1f;
+    --gain-text: #5fd08a;
 
     --map-bg: #dfe2e5;
     --tick-done: #959ca4;
@@ -164,6 +168,7 @@
   --flag-red: #c8241b;
   --on-flag: #ffffff;
   --on-flag-yellow: #181b1f;
+  --gain-text: #5fd08a;
 
   --map-bg: #dfe2e5;
   --tick-done: #959ca4;
@@ -1798,8 +1803,16 @@ h3 {
   margin-bottom: 32px;
 }
 
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-bottom: 4px;
+}
+
 .results-title {
-  margin-bottom: 12px;
   font-stretch: 112%;
   font-size: 22px;
 }
@@ -1934,6 +1947,128 @@ h3 {
 .results-table tr.is-out td,
 .results-table tr.is-out .rt-driver {
   color: var(--ink-3);
+}
+
+/* Championnat : deux classements côte à côte (pilotes, constructeurs) */
+.championship-picker {
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  max-width: 720px;
+}
+
+.championship-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.championship-panel {
+  padding: 20px 8px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+
+.championship-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 0 12px 8px;
+}
+
+.championship-head h2 {
+  font-stretch: 112%;
+  font-size: 20px;
+}
+
+.championship-champion {
+  color: var(--kerb-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.championship-table .ch-move-col {
+  width: 40px;
+  padding-left: 0;
+}
+
+.ch-move {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ch-move--up {
+  color: var(--gain-text);
+}
+
+.ch-move--down {
+  color: var(--kerb-text);
+}
+
+.ch-move--same {
+  color: var(--ink-3);
+}
+
+/* Points : fine barre proportionnelle au leader, puis la valeur */
+.ch-points-in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-weight: 600;
+}
+
+/* Largeur fixe du nombre : toutes les barres démarrent au même endroit */
+.ch-points-val {
+  min-width: 4ch;
+  text-align: right;
+}
+
+.ch-bar {
+  width: 96px;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--sunken);
+  appearance: none;
+  overflow: hidden;
+}
+
+.ch-bar::-webkit-progress-bar {
+  background: var(--sunken);
+}
+
+.ch-bar::-webkit-progress-value {
+  border-radius: 3px;
+  background: var(--ink-3);
+}
+
+.ch-bar::-moz-progress-bar {
+  border-radius: 3px;
+  background: var(--ink-3);
+}
+
+.championship-table tr.is-first .ch-bar::-webkit-progress-value {
+  background: var(--kerb);
+}
+
+.championship-table tr.is-first .ch-bar::-moz-progress-bar {
+  background: var(--kerb);
+}
+
+.ch-gap,
+.ch-gained {
+  color: var(--ink-2);
+}
+
+.ch-team-name {
+  font-stretch: 100%;
+}
+
+.championship-note {
+  margin-top: 16px;
 }
 
 /* ---------------------------------------------------------
@@ -2156,7 +2291,7 @@ h3 {
     right: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     padding: 0 4px env(safe-area-inset-bottom);
@@ -2399,6 +2534,31 @@ h3 {
 
   .results-table .rt-best {
     display: table-cell;
+  }
+}
+
+@media (max-width: 1024px) {
+  .championship-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .championship-picker {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .championship-picker button {
+    grid-column: 1 / -1;
+  }
+
+  .championship-table .ch-bar,
+  .championship-table .ch-gap {
+    display: none;
+  }
+
+  .site-nav a {
+    font-size: 11px;
   }
 }
 

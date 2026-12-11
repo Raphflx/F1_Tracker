@@ -33,7 +33,7 @@ function verifier(id, libelle, attendu, obtenu) {
     (ok ? '' : `\n       attendu : ${JSON.stringify(attendu)}\n       obtenu  : ${JSON.stringify(obtenu)}`));
 }
 
-const PAGES = ['index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+const PAGES = ['championship.php', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
   `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(18, 20, 23)';
@@ -109,7 +109,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (9 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (10 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
 

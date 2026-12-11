@@ -8,7 +8,8 @@ declare(strict_types=1);
 | Données fictives, datées par rapport à maintenant : saison en cours terminée
 | sauf la dernière manche (dans 1 jour) et saison précédente complète.
 | Sessions terminées : résultats et pilotes fictifs (session_result, drivers ;
-| course : 3 pilotes à un tour, 1 abandon).
+| course : 3 pilotes à un tour, 1 abandon ; à partir du 6e GP, le pilote 2 gagne et
+| prend la tête au dernier GP couru) et championnats cumulés (championship_drivers / _teams).
 | Saison en cours : le Japanese Grand Prix est annulé (comme OpenF1 : is_cancelled
 | sur le meeting et sur chacune de ses sessions).
 |
@@ -103,7 +104,13 @@ foreach (range(1, 20) as $i) {
 $resultats = [];
 foreach ($sessions as $s) {
     if (strtotime($s['date_end']) > time() || $s['is_cancelled']) continue;
-    foreach ($pilotesFictifs as $k => $p) {
+    // Courses à partir du 6e GP : le pilote 2 gagne, le pilote 1 finit 3e. Le pilote 2
+    // prend la tête du championnat au dernier GP couru (index 8) : ▲1 / ▼1.
+    $ordre = $pilotesFictifs;
+    if ($s['session_type'] === 'Race' && ($s['meeting_key'] % 100) >= 6) {
+        [$ordre[0], $ordre[1], $ordre[2]] = [$pilotesFictifs[1], $pilotesFictifs[2], $pilotesFictifs[0]];
+    }
+    foreach ($ordre as $k => $p) {
         $r = ['meeting_key' => $s['meeting_key'], 'session_key' => $s['session_key'], 'driver_number' => $p['driver_number'],
               'position' => $k + 1, 'dnf' => false, 'dns' => false, 'dsq' => false];
         if ($s['session_type'] === 'Race') {
@@ -119,12 +126,48 @@ foreach ($sessions as $s) {
         $resultats[] = $r;
     }
 }
+// Championnats : points cumulés des courses terminées de la saison, jusqu'au GP demandé
+$championnat = static function (int $mk, string $type) use ($resultats, $sessions, $pilotesFictifs): array {
+    $annee = intdiv($mk, 100);
+    $courses = [];
+    foreach ($sessions as $s) {
+        if ($s['session_type'] === 'Race' && $s['year'] === $annee && $s['meeting_key'] <= $mk) $courses[$s['session_key']] = $s['meeting_key'];
+    }
+    $avant = $apres = [];
+    foreach ($pilotesFictifs as $p) { $avant[$p['driver_number']] = $apres[$p['driver_number']] = 0.0; }
+    $courueIci = false;
+    foreach ($resultats as $r) {
+        if (!isset($courses[$r['session_key']])) continue;
+        $apres[$r['driver_number']] += $r['points'];
+        if ($courses[$r['session_key']] < $mk) $avant[$r['driver_number']] += $r['points'];
+        else $courueIci = true;
+    }
+    if (!$courueIci) return [];
+    $equipe = array_column($pilotesFictifs, 'team_name', 'driver_number');
+    if ($type === 'teams') {
+        $somme = static function (array $pts) use ($equipe): array { $t = []; foreach ($pts as $n => $v) { $t[$equipe[$n]] = ($t[$equipe[$n]] ?? 0) + $v; } return $t; };
+        [$avant, $apres] = [$somme($avant), $somme($apres)];
+    }
+    $rang = static function (array $pts): array { arsort($pts); return array_flip(array_map('strval', array_keys($pts))); };
+    [$rAvant, $rApres] = [$rang($avant), $rang($apres)];
+    $cle = $type === 'teams' ? 'team_name' : 'driver_number';
+    $out = [];
+    foreach ($apres as $k => $v) {
+        $out[] = ['meeting_key' => $mk, 'session_key' => $mk * 10 + 4, $cle => $type === 'teams' ? (string)$k : (int)$k,
+                  'position_start' => $rAvant[(string)$k] + 1, 'position_current' => $rApres[(string)$k] + 1,
+                  'points_start' => $avant[$k], 'points_current' => $v];
+    }
+    return $out;
+};
+
 $pilotesDuMeeting = static fn($mk) => array_map(static fn($p) => $p + ['meeting_key' => (int)$mk, 'session_key' => (int)$mk * 10], $pilotesFictifs);
 
 echo json_encode(match ($path) {
     '/v1/meetings' => $filtrer($meetings),
     '/v1/sessions' => $filtrer($sessions),
     '/v1/session_result' => array_values(array_filter($resultats, static fn($r) => !isset($q['meeting_key']) || (string)$r['meeting_key'] === (string)$q['meeting_key'])),
+    '/v1/championship_drivers' => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'drivers') : [],
+    '/v1/championship_teams'   => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'teams') : [],
     '/v1/drivers'  => isset($q['meeting_key']) ? $pilotesDuMeeting($q['meeting_key']) : [],
     '/v1/weather'  => [['date' => gmdate('Y-m-d\TH:i:s+00:00', time() - 60), 'track_temp' => 31.4, 'air_temp' => 26.1, 'humidity' => 58, 'wind_speed' => 3.1]],
     default        => [],

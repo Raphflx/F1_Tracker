@@ -84,7 +84,7 @@ function circuit_image_path(string $slug): ?string
 
 /**
  * Icône (trait 1,5 px, 16 px) en SVG inline : pas de dépendance externe (CSP 'self').
- * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon' | 'home' | 'calendar' | 'timer' | 'info' | 'refresh' | 'list'
+ * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon' | 'home' | 'calendar' | 'trophy' | 'timer' | 'info' | 'refresh' | 'list'
  */
 function icon(string $name): string
 {
@@ -96,6 +96,7 @@ function icon(string $name): string
         'moon'          => '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z"/>',
         'home'          => '<path d="M2.5 7 8 2.5 13.5 7v6a.5.5 0 0 1-.5.5H10v-4H6v4H3a.5.5 0 0 1-.5-.5Z"/>',
         'calendar'      => '<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+        'trophy'        => '<path d="M5 2.5h6v3.5a3 3 0 0 1-6 0Z"/><path d="M5 4H3a2 2 0 0 0 2 3M11 4h2a2 2 0 0 1-2 3M8 9v3M5.5 13.5h5"/>',
         'timer'         => '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 1.5h3"/>',
         'info'          => '<circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5h.01"/>',
         'refresh'       => '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2v3h-3"/>',
@@ -113,4 +114,29 @@ function format_points(?float $points): string
         return '';
     }
     return rtrim(rtrim(number_format($points, 1, ',', ''), '0'), ',');
+}
+
+/**
+ * Points marqués sur un week-end : 25 → "+25", 0 → "".
+ */
+function format_points_gained(float $points): string
+{
+    return $points > 0 ? '+' . format_points($points) : '';
+}
+
+/**
+ * Places gagnées ou perdues au championnat, en HTML : flèche + nombre, avec un texte
+ * pour les lecteurs d'écran (l'information ne repose jamais sur la couleur seule).
+ */
+function format_positions_gained_html(?int $n): string
+{
+    if ($n === null || $n === 0) {
+        return '<span class="ch-move ch-move--same"><span aria-hidden="true">=</span><span class="visually-hidden">Même place</span></span>';
+    }
+    $gain = $n > 0;
+    $abs  = abs($n);
+    return sprintf(
+        '<span class="ch-move ch-move--%s"><span aria-hidden="true">%s%d</span><span class="visually-hidden">%s %d %s</span></span>',
+        $gain ? 'up' : 'down', $gain ? '▲' : '▼', $abs, $gain ? 'Gagne' : 'Perd', $abs, $abs > 1 ? 'places' : 'place'
+    );
 }

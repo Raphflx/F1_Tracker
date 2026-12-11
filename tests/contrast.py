@@ -20,7 +20,7 @@ def cr(a,b):
 pairs=[(t,b,4.5) for t in ('ink','ink-2','ink-3') for b in ('surface','page','sunken')]
 pairs+=[('kerb-text','surface',4.5),('kerb-text','page',4.5),('on-kerb','kerb',4.5),('on-kerb','kerb-hover',4.5),
  ('on-flag','flag-green',4.5),('on-flag','flag-red',4.5),('on-flag-yellow','flag-yellow',4.5),
- ('kerb','page',3),('kerb','surface',3),('control-border','surface',3),('ink-3','sunken',4.5)]+[(t,'surface',3) for t in ('tyre-soft','tyre-medium','tyre-hard','tyre-inter','tyre-wet')]+[(t,'page',3) for t in ('tyre-soft','tyre-medium','tyre-hard','tyre-inter','tyre-wet')]
+ ('kerb','page',3),('kerb','surface',3),('control-border','surface',3),('ink-3','sunken',4.5)]+[(t,'surface',3) for t in ('tyre-soft','tyre-medium','tyre-hard','tyre-inter','tyre-wet')]+[('gain-text','surface',4.5),('gain-text','page',4.5)]+[(t,'page',3) for t in ('tyre-soft','tyre-medium','tyre-hard','tyre-inter','tyre-wet')]
 # Texte principal sur le fond de pulsation (pulsation au plus fort, posée sur la surface)
 pairs_pulse=[('ink','pulse'),('ink','pulse-best'),('ink-2','pulse')]
 bad=0

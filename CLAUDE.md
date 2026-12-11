@@ -18,6 +18,7 @@ F1_Tracker/
 ├── grandprix.php       # Détail d'un week-end de GP (résultats des sessions terminées, horaires)
 ├── calendar.php        # Calendrier des courses
 ├── calendar_year.php   # Vue calendrier par saison
+├── championship.php    # Championnats pilotes et constructeurs (?year=, ?apres=meeting_key)
 ├── livetiming.php      # Page live timing
 ├── credits.php         # Crédits
 ├── style.css           # Feuille de style globale
@@ -44,7 +45,7 @@ F1_Tracker/
 │   ├── countdown.js      # Compte à rebours live timing (chargé par livetiming.php)
 │   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
 │   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
-│   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — grandprix.php, livetiming.php
+│   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — grandprix.php, championship.php, livetiming.php
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
@@ -88,6 +89,7 @@ F1_Tracker/
 | Calendrier des GP (mise à jour automatique après chaque course) | ✅ Terminé |
 | Détail d'un week-end (sessions, horaires) | ✅ Terminé |
 | Résultats des sessions terminées (essais, qualifications, sprint, course) | ✅ Terminé |
+| Championnats pilotes et constructeurs (après chaque Grand Prix, depuis 2023) | ✅ Terminé |
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
@@ -109,7 +111,7 @@ F1_Tracker/
 
 ### Thème clair / sombre
 - Jetons dans `style.css` : `:root` (clair, par défaut), `@media (prefers-color-scheme: dark) :root:not([data-theme="light"])` et `:root[data-theme="dark"]` (mêmes valeurs sombres, à garder synchronisées).
-- Rôles : `--page`, `--surface`, `--sunken`, `--line`, `--line-strong`, `--control-border` (bord des champs, ≥ 3:1) ; texte `--ink`, `--ink-2`, `--ink-3` ; accent `--kerb` (remplissage) / `--kerb-text` (texte rouge) / `--on-kerb` ; drapeaux `--flag-*` + `--on-flag`, `--on-flag-yellow` ; pneus `--tyre-*` (anneau ≥ 3:1) ; `--map-bg` (plans de circuit, toujours clair) ; `--pulse`, `--pulse-best` ; `--overlay`, `--shadow-float` ; `--tick-done`.
+- Rôles : `--page`, `--surface`, `--sunken`, `--line`, `--line-strong`, `--control-border` (bord des champs, ≥ 3:1) ; texte `--ink`, `--ink-2`, `--ink-3` ; accent `--kerb` (remplissage) / `--kerb-text` (texte rouge) / `--on-kerb` ; `--gain-text` (vert des places gagnées) ; drapeaux `--flag-*` + `--on-flag`, `--on-flag-yellow` ; pneus `--tyre-*` (anneau ≥ 3:1) ; `--map-bg` (plans de circuit, toujours clair) ; `--pulse`, `--pulse-best` ; `--overlay`, `--shadow-float` ; `--tick-done`.
 - `script/theme.js` est chargé de façon synchrone dans le `<head>` : il pose `data-theme` depuis `localStorage` (`f1-theme`) avant l'affichage (pas de flash, pas de script en ligne). Choisir le thème du système efface le choix mémorisé.
 - Contraste WCAG AA vérifié dans les deux thèmes (texte 4,5:1, éléments graphiques 3:1). Les couleurs d'écuries viennent des données : `script/classement.js` les ajuste au thème actif jusqu'à 3:1.
 
@@ -132,6 +134,12 @@ F1_Tracker/
 - Trois formes : course et sprint (temps du vainqueur, écarts, « +1 tour », points), qualifications (Q1/Q2/Q3), essais (meilleur tour, écart). Non classés en fin de tableau : « Abandon », « Non partant », « Disqualifié ».
 - Affichage : une session par `<details>`, la dernière terminée ouverte ; en mobile, seulement position, pilote, temps (et points). Formatage : `format_lap_time()`, `format_race_duration()`, `format_gap()` (`lib/datetime.php`), `format_points()` (`lib/text.php`).
 - Couleurs d'écuries : attribut `data-team-colour`, appliqué par `script/team-colours.js` (pas de style en ligne, CSP).
+
+### Championnat (`championship.php`)
+- Service `f1_get_championship($annee, $meetingKey)` : `championship_drivers` et `championship_teams` du Grand Prix choisi (par défaut le dernier couru ; s'il n'est pas encore publié, le précédent), plus `drivers?meeting_key=` pour les noms et couleurs. Les pilotes classés mais absents de ce week-end sont retrouvés par `drivers?driver_number=&meeting_key>=&meeting_key<=` (dernière apparition dans la saison). Cache : 30 j une fois le week-end fini depuis plus de 6 h, sinon 10 min.
+- `championship_standings()` (fonction pure) : un week-end avec sprint a deux sessions ; le départ vient de la première, l'état actuel de la dernière. Les « points ce GP » comptent donc le sprint.
+- Affichage : pilotes (7/12) et constructeurs (5/12) côte à côte, empilés sous 1024 px ; places gagnées ou perdues en flèche + nombre + texte pour les lecteurs d'écran ; points en fine barre `<progress>` proportionnelle au leader (gris, rouge pour le leader, pas de style en ligne) ; « Champion : … » quand la saison est terminée et que la dernière manche est affichée. Données OpenF1 disponibles depuis 2023.
+- Navigation : 5e onglet « Championnat » ; liens depuis le calendrier et depuis les résultats d'un Grand Prix (`?apres=`).
 
 ### Tests
 - `bash tests/run.sh` (et `--reel` pour l'API réelle) : plan détaillé et résultats attendus dans `tests/README.md`. Toute correction de bug ajoute un test qui échouait avant la correction.

@@ -814,3 +814,159 @@ function f1_get_meeting_results(int $meetingKey, ?array $sessions = null): array
 
     return $out;
 }
+
+/**
+ * Classement d'un championnat à partir des lignes OpenF1 (championship_drivers ou
+ * championship_teams) d'un week-end. Un week-end avec sprint a deux sessions :
+ * le départ vient de la première, l'état actuel de la dernière.
+ * $cle : 'driver_number' ou 'team_name'. Fonction pure (testée dans tests/unit.php).
+ *
+ * @return array<int, array{key: int|string, position: ?int, points: float,
+ *   points_gained: float, positions_gained: ?int, gap_to_leader: float}>
+ */
+function championship_standings(array $lignes, string $cle): array
+{
+    $parCle = [];
+    foreach ($lignes as $l) {
+        if (!isset($l[$cle])) continue;
+        $parCle[(string)$l[$cle]][] = $l;
+    }
+
+    $classement = [];
+    foreach ($parCle as $k => $liste) {
+        usort($liste, static fn($a, $b) => (int)($a['session_key'] ?? 0) <=> (int)($b['session_key'] ?? 0));
+        $debut = $liste[0];
+        $fin   = $liste[count($liste) - 1];
+
+        $points      = (float)($fin['points_current'] ?? 0);
+        $pointsAvant = (float)($debut['points_start'] ?? $points);
+        $posAvant    = isset($debut['position_start']) ? (int)$debut['position_start'] : null;
+        $pos         = isset($fin['position_current']) ? (int)$fin['position_current'] : null;
+
+        $classement[] = [
+            'key'              => $cle === 'driver_number' ? (int)$k : (string)$k,
+            'position'         => $pos,
+            'points'           => $points,
+            'points_gained'    => round($points - $pointsAvant, 1),
+            'positions_gained' => $pos !== null && $posAvant !== null ? $posAvant - $pos : null,
+            'gap_to_leader'    => 0.0,
+        ];
+    }
+
+    usort($classement, static fn($a, $b) =>
+        [$a['position'] === null, $a['position'], -$a['points']] <=> [$b['position'] === null, $b['position'], -$b['points']]
+    );
+
+    $tete = $classement[0]['points'] ?? 0.0;
+    foreach ($classement as &$c) {
+        $c['gap_to_leader'] = round($tete - $c['points'], 1);
+    }
+    unset($c);
+
+    return $classement;
+}
+
+/**
+ * Championnats pilotes et constructeurs d'une saison, après un Grand Prix donné
+ * ($meetingKey, sinon le dernier couru). Renvoie :
+ *   year, meetings (GP courus : meeting_key, meeting_name, round), meeting (GP affiché),
+ *   rounds_total, complete (saison terminée et GP affiché = dernière manche),
+ *   drivers[] (classement + acronym, name, team, team_colour), teams[] (+ team_colour).
+ */
+function f1_get_championship(int $year, ?int $meetingKey = null): array
+{
+    $saison = f1_get_season_overview($year);
+    $courus = array_values(array_filter($saison['meetings'], static fn($m) =>
+        $m['state'] === 'past' && $m['round'] !== null
+    ));
+
+    $vide = [
+        'year' => $year, 'meetings' => [], 'meeting' => null, 'rounds_total' => $saison['rounds_total'],
+        'complete' => false, 'drivers' => [], 'teams' => [],
+    ];
+    if (!$courus) {
+        return $vide;
+    }
+
+    $options = array_map(static fn($m) => [
+        'meeting_key'  => (int)$m['meeting_key'],
+        'meeting_name' => (string)$m['meeting_name'],
+        'round'        => (int)$m['round'],
+    ], $courus);
+
+    // GP demandé s'il a été couru cette saison, sinon le dernier couru
+    $indexes = array_column($options, 'meeting_key');
+    $index   = $meetingKey !== null && in_array($meetingKey, $indexes, true)
+        ? array_search($meetingKey, $indexes, true)
+        : count($courus) - 1;
+
+    // Classement pas encore publié pour le dernier GP : on remonte d'un Grand Prix
+    $pilotesBruts = $equipesBrutes = [];
+    for ($essai = 0; $essai < 2 && $index >= 0; $essai++, $index--) {
+        $m   = $courus[$index];
+        $fin = $m['weekend_end'] ? strtotime($m['weekend_end']) : time();
+        $ttl = $fin < time() - 6 * 3600 ? CACHE_TTL_FINISHED : 600;
+
+        $pilotesBruts = openf1_get('championship_drivers?meeting_key=' . (int)$m['meeting_key'], $ttl);
+        if ($pilotesBruts) {
+            $equipesBrutes = openf1_get('championship_teams?meeting_key=' . (int)$m['meeting_key'], $ttl);
+            break;
+        }
+        if ($meetingKey !== null) break; // GP choisi explicitement : pas de repli
+    }
+    if (!$pilotesBruts) {
+        return ['meetings' => $options] + $vide;
+    }
+
+    // Noms, écuries et couleurs des pilotes de ce week-end
+    $infos = [];
+    $couleurEcurie = [];
+    foreach (openf1_get('drivers?meeting_key=' . (int)$m['meeting_key'], $ttl) as $d) {
+        $n = (int)($d['driver_number'] ?? 0);
+        if ($n <= 0) continue;
+        if (!isset($infos[$n]) || (int)($d['session_key'] ?? 0) >= (int)($infos[$n]['session_key'] ?? 0)) {
+            $infos[$n] = $d;
+        }
+        if (!empty($d['team_name']) && ($c = team_colour_hex($d['team_colour'] ?? null))) {
+            $couleurEcurie[(string)$d['team_name']] = $c;
+        }
+    }
+
+    // Pilotes classés mais absents de ce week-end (remplacés, blessés…) : leur dernière
+    // apparition dans la saison, jusqu'au Grand Prix affiché
+    $premierGp = (int)$options[0]['meeting_key'];
+    foreach (array_column($pilotesBruts, 'driver_number') as $n) {
+        $n = (int)$n;
+        if ($n <= 0 || isset($infos[$n])) continue;
+        $historique = openf1_get(sprintf('drivers?driver_number=%d&meeting_key>=%d&meeting_key<=%d',
+            $n, $premierGp, (int)$m['meeting_key']), $ttl);
+        usort($historique, static fn($a, $b) => (int)($a['session_key'] ?? 0) <=> (int)($b['session_key'] ?? 0));
+        if ($historique) {
+            $infos[$n] = $historique[count($historique) - 1];
+        }
+    }
+
+    $pilotes = array_map(static function ($c) use ($infos) {
+        $d = $infos[$c['key']] ?? [];
+        return $c + [
+            'acronym'     => (string)($d['name_acronym'] ?? $c['key']),
+            'name'        => trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: (string)($d['full_name'] ?? ('Pilote ' . $c['key'])),
+            'team'        => (string)($d['team_name'] ?? ''),
+            'team_colour' => team_colour_hex($d['team_colour'] ?? null),
+        ];
+    }, championship_standings($pilotesBruts, 'driver_number'));
+
+    $equipes = array_map(static fn($c) => $c + [
+        'team_colour' => $couleurEcurie[$c['key']] ?? null,
+    ], championship_standings($equipesBrutes, 'team_name'));
+
+    return [
+        'year'         => $year,
+        'meetings'     => $options,
+        'meeting'      => $options[$index],
+        'rounds_total' => $saison['rounds_total'],
+        'complete'     => $saison['rounds_done'] >= $saison['rounds_total'] && $index === count($options) - 1,
+        'drivers'      => $pilotes,
+        'teams'        => $equipes,
+    ];
+}
