@@ -15,7 +15,7 @@ Fichier d'instructions pour Claude. À placer à la racine du projet.
 ```
 F1_Tracker/
 ├── index.php           # Page d'accueil / point d'entrée
-├── grandprix.php       # Détail d'un week-end de GP (sessions, horaires)
+├── grandprix.php       # Détail d'un week-end de GP (résultats des sessions terminées, horaires)
 ├── calendar.php        # Calendrier des courses
 ├── calendar_year.php   # Vue calendrier par saison
 ├── livetiming.php      # Page live timing
@@ -44,6 +44,7 @@ F1_Tracker/
 │   ├── countdown.js      # Compte à rebours live timing (chargé par livetiming.php)
 │   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
 │   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
+│   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — grandprix.php, livetiming.php
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
@@ -86,6 +87,7 @@ F1_Tracker/
 | Sélection de saison | ✅ Terminé |
 | Calendrier des GP (mise à jour automatique après chaque course) | ✅ Terminé |
 | Détail d'un week-end (sessions, horaires) | ✅ Terminé |
+| Résultats des sessions terminées (essais, qualifications, sprint, course) | ✅ Terminé |
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
@@ -124,6 +126,12 @@ F1_Tracker/
 - OpenF1 signale `is_cancelled` sur le meeting et sur ses sessions. `f1_get_meetings()` le renvoie (meeting annulé, ou toutes ses sessions annulées).
 - `f1_get_season_overview()` : état `cancelled`, `round = null` (non numéroté, absent de la bande de saison, jamais « prochain »).
 - `f1_get_meeting()` : `is_cancelled` sur le meeting et sur chaque session. La page affiche un avis et « Annulée » sur chaque session. La navigation en cascade les montre sans permettre de les choisir, et `pick_focus_session()` les ignore.
+
+### Résultats d'un Grand Prix
+- Service `f1_get_meeting_results()` : `session_result?meeting_key=` et `drivers?meeting_key=` (2 appels pour tout le week-end), uniquement pour les sessions terminées et non annulées. Durée de vie imposée par le service : 30 j si le week-end est fini depuis plus de 6 h, sinon 10 min (résultats encore provisoires) — `openf1_get($chemin, $ttl)`.
+- Trois formes : course et sprint (temps du vainqueur, écarts, « +1 tour », points), qualifications (Q1/Q2/Q3), essais (meilleur tour, écart). Non classés en fin de tableau : « Abandon », « Non partant », « Disqualifié ».
+- Affichage : une session par `<details>`, la dernière terminée ouverte ; en mobile, seulement position, pilote, temps (et points). Formatage : `format_lap_time()`, `format_race_duration()`, `format_gap()` (`lib/datetime.php`), `format_points()` (`lib/text.php`).
+- Couleurs d'écuries : attribut `data-team-colour`, appliqué par `script/team-colours.js` (pas de style en ligne, CSP).
 
 ### Tests
 - `bash tests/run.sh` (et `--reel` pour l'API réelle) : plan détaillé et résultats attendus dans `tests/README.md`. Toute correction de bug ajoute un test qui échouait avant la correction.

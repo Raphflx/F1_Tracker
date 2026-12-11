@@ -31,6 +31,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas_marina.png`, inconnu → `null` |
 | U7 | Drapeaux | `ITA` → `it.png`, `UAE` → `ae.png`, `XXX` ou `../../etc` → `null` |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
+| U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
 | U10 | Session suivie | En cours, sinon la prochaine, sinon la dernière |
 | U10b | Session suivie | Une session annulée n'est jamais choisie |
@@ -51,11 +52,14 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 
 | Id | Vérification | Résultat attendu |
 |---|---|---|
-| H1 | Les 8 pages principales | 200 |
+| H1 | Les 9 pages principales | 200 |
 | H2 | Grand Prix sans clé ou avec une clé invalide | 400 |
 | H3 | Grand Prix inconnu | 200 et message « Aucun Grand Prix ne correspond » |
 | H3b | Grand Prix annulé dans le calendrier | Ligne « Annulé », sans numéro, absent de la bande de saison |
 | H3c | Page d'un Grand Prix annulé | Avis « Ce Grand Prix est annulé », 5 sessions « Annulée » |
+| H3d | Page d'un GP passé | 5 sessions de résultats, la course ouverte, « Vainqueur : … » |
+| H3e | Résultats de la course et des qualifications | 25 points au vainqueur, abandon et « +1 tour » affichés, colonnes Q1/Q2/Q3 |
+| H3f | GP à venir ou annulé | Aucune section « Résultats » |
 | H4 | API statut sans `session_key` | 400 et `{"data":null,"error":"…"}` |
 | H5–H6 | API classement | 404 hors démo, 20 pilotes en démo |
 | H7 | API saisons | JSON contenant l'année en cours |
@@ -76,7 +80,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | Id | Vérification | Résultat attendu |
 |---|---|---|
 | E1 | Thème | Système sombre → fond sombre au 1er rendu ; clic → clair mémorisé, appliqué dès le 1er rendu suivant ; 2e clic → retour au système (stockage vidé) |
-| E2 | 8 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
+| E2 | 9 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
 | E3 | 375 px | Aucun débordement horizontal |
 | E4 | 375 px | Toute cible isolée fait au moins 44 × 44 px |
 | E5 | Pulsation | Dépassement (▲/▼), arrêt au stand et meilleur tour pulsent |
@@ -85,6 +89,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E8 | Cascade | Saison précédente > Italian Grand Prix : 5 sessions, la course est affichée |
 | E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), Échap ferme (focus rendu au plan) |
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
+| E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
 
 ### Contrastes (`contrast.py`)
 
@@ -100,5 +105,7 @@ Chaque couple texte/fond et chaque élément graphique, dans les deux thèmes : 
 | R4 | Plans de circuit | Un circuit sans plan affiche « Plan du circuit non disponible ». La liste des plans à fournir est affichée pour information |
 | R5 | Programmes | Sessions triées, aucun Grand Prix passé sans session |
 | R6 | Annulations (`is_cancelled`) | Grand Prix « Annulé », non numéroté, jamais « prochain », sessions marquées |
+| R7 | Résultats de la saison en cours | Chaque GP couru (non annulé) a sa course : vainqueur, 25 points |
+| R8 | São Paulo 2023 (saison ancienne, sprint) | 5 sessions (essais, 2 qualifications, sprint, course), pilotes à un tour |
 
 Le live timing réel n'est pas testé : il est mis de côté pour l'instant.

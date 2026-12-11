@@ -103,3 +103,14 @@ function icon(string $name): string
     ];
     return '<svg class="icon icon--' . htmlspecialchars($name, ENT_QUOTES) . '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' . ($paths[$name] ?? '') . '</svg>';
 }
+
+/**
+ * Points : 25.0 → "25", 0.5 → "0,5", null → "".
+ */
+function format_points(?float $points): string
+{
+    if ($points === null) {
+        return '';
+    }
+    return rtrim(rtrim(number_format($points, 1, ',', ''), '0'), ',');
+}

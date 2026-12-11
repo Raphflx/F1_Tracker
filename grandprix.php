@@ -7,7 +7,8 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 | - Lit meeting_key depuis l’URL
 | - Charge les infos du meeting + les sessions via OpenF1
-| - Affiche : infos circuit + plan + programme du week-end
+| - Affiche : résultats des sessions terminées (essais, qualifications,
+|   sprint, course), infos circuit + plan + programme du week-end
 |   groupé par jour (heure locale du circuit et heure de France)
 */
 
@@ -45,6 +46,18 @@ try {
 } catch (Throwable $e) {
     error_log('[F1Tracker] grandprix.php : ' . $e->getMessage());
     $errorMessage = 'Le Grand Prix n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
+}
+
+// Résultats des sessions terminées (n'empêchent pas l'affichage du reste de la page)
+$results = [];
+$resultsError = false;
+if ($meeting) {
+    try {
+        $results = f1_get_meeting_results($meetingKey, $sessions);
+    } catch (Throwable $e) {
+        error_log('[F1Tracker] grandprix.php (résultats) : ' . $e->getMessage());
+        $resultsError = true;
+    }
 }
 
 // ----------------------
@@ -137,6 +150,100 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     <p class="notice" role="status">Ce Grand Prix est annulé. Le programme est conservé pour mémoire.</p>
   <?php endif; ?>
 
+<?php if ($results): ?>
+    <?php
+      // Session ouverte par défaut : la dernière terminée (la course quand le week-end est fini)
+      $ouverte = $results[count($results) - 1]['session_key'];
+      $gagnant = ['race' => 'Vainqueur', 'qualifying' => 'Pole', 'practice' => 'Meilleur temps'];
+      $statuts = ['dnf' => 'Abandon', 'dns' => 'Non partant', 'dsq' => 'Disqualifié'];
+    ?>
+    <!-- Résultats : une session par bloc dépliable, la plus récente ouverte -->
+    <section class="results" aria-labelledby="titre-resultats">
+      <h2 id="titre-resultats" class="results-title">Résultats</h2>
+
+      <?php foreach ($results as $res): ?>
+        <?php $kind = $res['kind']; ?>
+        <details class="result-session"<?= $res['session_key'] === $ouverte ? ' open' : '' ?>>
+          <summary>
+            <span class="rs-name"><?= htmlspecialchars($res['session_name'], ENT_QUOTES) ?></span>
+            <?php if ($res['winner']): ?>
+              <span class="rs-winner"><?= $gagnant[$kind] ?> : <?= htmlspecialchars($res['winner'], ENT_QUOTES) ?></span>
+            <?php endif; ?>
+            <?= icon('chevron-right') ?>
+          </summary>
+
+          <div class="results-scroll">
+            <table class="results-table results-table--<?= $kind ?>">
+              <caption class="visually-hidden">Résultats, <?= htmlspecialchars($res['session_name'], ENT_QUOTES) ?></caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="rt-pos">Pos.</th>
+                  <th scope="col">Pilote</th>
+                  <th scope="col" class="rt-team">Écurie</th>
+                  <?php if ($kind === 'race'): ?>
+                    <th scope="col" class="rt-num rt-laps">Tours</th>
+                    <th scope="col" class="rt-num">Temps / écart</th>
+                    <th scope="col" class="rt-num">Pts</th>
+                  <?php elseif ($kind === 'qualifying'): ?>
+                    <th scope="col" class="rt-num rt-q">Q1</th>
+                    <th scope="col" class="rt-num rt-q">Q2</th>
+                    <th scope="col" class="rt-num rt-q">Q3</th>
+                    <th scope="col" class="rt-num rt-best">Meilleur</th>
+                  <?php else: ?>
+                    <th scope="col" class="rt-num">Meilleur tour</th>
+                    <th scope="col" class="rt-num rt-gap">Écart</th>
+                    <th scope="col" class="rt-num rt-laps">Tours</th>
+                  <?php endif; ?>
+                </tr>
+              </thead>
+              <tbody>
+                <?php foreach ($res['rows'] as $r): ?>
+                  <?php
+                    $classe = $r['status'] !== 'classified' ? ' class="is-out"' : ($r['position'] === 1 ? ' class="is-first"' : '');
+                    if ($r['status'] !== 'classified') {
+                        $tempsTexte = $statuts[$r['status']];
+                    } elseif ($r['position'] === 1) {
+                        $tempsTexte = $kind === 'race' ? format_race_duration($r['duration']) : format_lap_time($r['duration']);
+                    } else {
+                        $tempsTexte = format_gap($r['gap_to_leader']);
+                    }
+                  ?>
+                  <tr<?= $classe ?><?= $r['team_colour'] ? ' data-team-colour="' . htmlspecialchars($r['team_colour'], ENT_QUOTES) . '"' : '' ?>>
+                    <td class="rt-pos"><?= $r['position'] !== null ? (int)$r['position'] : '—' ?></td>
+                    <th scope="row" class="rt-driver">
+                      <span class="rt-driver-in">
+                        <span class="st-team-bar" aria-hidden="true"></span>
+                        <strong><?= htmlspecialchars($r['acronym'], ENT_QUOTES) ?></strong>
+                        <span class="rt-name"><?= htmlspecialchars($r['name'], ENT_QUOTES) ?></span>
+                      </span>
+                    </th>
+                    <td class="rt-team"><?= htmlspecialchars($r['team'] ?: '—', ENT_QUOTES) ?></td>
+                    <?php if ($kind === 'race'): ?>
+                      <td class="rt-num rt-laps"><?= $r['laps'] ?? '—' ?></td>
+                      <td class="rt-num"><?= htmlspecialchars($tempsTexte, ENT_QUOTES) ?></td>
+                      <td class="rt-num rt-points"><?= htmlspecialchars(format_points($r['points'] ?: null), ENT_QUOTES) ?></td>
+                    <?php elseif ($kind === 'qualifying'): ?>
+                      <?php foreach ($r['q'] as $qi): ?>
+                        <td class="rt-num rt-q"><?= htmlspecialchars($qi !== null ? format_lap_time($qi) : '', ENT_QUOTES) ?></td>
+                      <?php endforeach; ?>
+                      <td class="rt-num rt-best"><?= htmlspecialchars($r['status'] !== 'classified' ? $statuts[$r['status']] : format_lap_time($r['duration']), ENT_QUOTES) ?></td>
+                    <?php else: ?>
+                      <td class="rt-num"><?= htmlspecialchars($r['status'] !== 'classified' ? $statuts[$r['status']] : format_lap_time($r['duration']), ENT_QUOTES) ?></td>
+                      <td class="rt-num rt-gap"><?= htmlspecialchars($r['position'] === 1 || $r['status'] !== 'classified' ? '' : format_gap($r['gap_to_leader']), ENT_QUOTES) ?></td>
+                      <td class="rt-num rt-laps"><?= $r['laps'] ?? '—' ?></td>
+                    <?php endif; ?>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      <?php endforeach; ?>
+    </section>
+  <?php elseif ($resultsError): ?>
+    <p class="notice" role="status">Les résultats n’ont pas pu être chargés depuis OpenF1. Réessayez dans quelques minutes.</p>
+  <?php endif; ?>
+
   <div class="gp-layout">
 
     <!-- Plan du circuit (agrandissable, cf. script/script.js) -->
@@ -204,6 +311,10 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     </section>
   </div>
 
+<?php endif; ?>
+
+<?php if ($results): ?>
+<script src="script/team-colours.js"></script>
 <?php endif; ?>
 
 <?php

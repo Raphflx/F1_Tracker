@@ -33,11 +33,12 @@ const CACHE_TIMEOUT_BACKGROUND = 8;
 
 /**
  * Renvoie les données d'une URL via le cache.
+ * $ttl : durée de vie imposée par l'appelant (sinon déduite de la donnée, cf. cache_ttl_for()).
  * $fetch(int $timeout): array fait l'appel réseau réel (lève une exception en cas d'échec).
  *
  * @throws RuntimeException si OpenF1 échoue et qu'aucune copie n'existe
  */
-function cache_remember(string $key, callable $fetch): array
+function cache_remember(string $key, callable $fetch, ?int $ttl = null): array
 {
     $entry = cache_read($key);
     $now   = time();
@@ -50,7 +51,7 @@ function cache_remember(string $key, callable $fetch): array
         }
 
         // Périmé : on sert la copie et on rafraîchit après la réponse
-        cache_schedule_refresh($key, $fetch);
+        cache_schedule_refresh($key, $fetch, $ttl);
         if (!empty($entry['failed_at']) && (int)$entry['failed_at'] >= (int)$entry['fetched_at']) {
             cache_mark_degraded((int)$entry['fetched_at']); // le dernier rafraîchissement a échoué
         }
@@ -59,7 +60,7 @@ function cache_remember(string $key, callable $fetch): array
 
     // Première fois : appel synchrone
     $data = $fetch(CACHE_TIMEOUT_SYNC);
-    cache_write($key, $data);
+    cache_write($key, $data, null, $ttl);
     return $data;
 }
 
@@ -124,7 +125,7 @@ function cache_read(string $key): ?array
         : null;
 }
 
-function cache_write(string $key, array $data, ?int $failedAt = null): void
+function cache_write(string $key, array $data, ?int $failedAt = null, ?int $ttl = null): void
 {
     if (!cache_ensure_dir()) {
         return; // cache indisponible : le site fonctionne sans
@@ -133,7 +134,7 @@ function cache_write(string $key, array $data, ?int $failedAt = null): void
     $entry = [
         'key'        => $key,
         'fetched_at' => time(),
-        'ttl'        => cache_ttl_for($key, $data),
+        'ttl'        => $ttl ?? cache_ttl_for($key, $data),
         'failed_at'  => $failedAt,
         'data'       => $data,
     ];
@@ -195,7 +196,7 @@ function cache_ensure_dir(): bool
  * Un verrou (flock non bloquant) évite que plusieurs visiteurs rafraîchissent
  * la même URL en même temps.
  */
-function cache_schedule_refresh(string $key, callable $fetch): void
+function cache_schedule_refresh(string $key, callable $fetch, ?int $ttl = null): void
 {
     static $queue = null;
 
@@ -230,13 +231,13 @@ function cache_schedule_refresh(string $key, callable $fetch): void
                 flush();
             }
 
-            foreach ($queue as [$k, $f]) {
-                cache_refresh_now($k, $f);
+            foreach ($queue as [$k, $f, $t]) {
+                cache_refresh_now($k, $f, $t);
             }
         });
     }
 
-    $queue[$key] = [$key, $fetch];
+    $queue[$key] = [$key, $fetch, $ttl];
 }
 
 function cache_can_finish_request(): bool
@@ -244,7 +245,7 @@ function cache_can_finish_request(): bool
     return function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
 }
 
-function cache_refresh_now(string $key, callable $fetch): void
+function cache_refresh_now(string $key, callable $fetch, ?int $ttl = null): void
 {
     if (!cache_ensure_dir()) {
         return;
@@ -256,7 +257,7 @@ function cache_refresh_now(string $key, callable $fetch): void
     }
 
     try {
-        cache_write($key, $fetch(CACHE_TIMEOUT_BACKGROUND));
+        cache_write($key, $fetch(CACHE_TIMEOUT_BACKGROUND), null, $ttl);
     } catch (Throwable $e) {
         error_log('[F1Tracker] cache : rafraîchissement impossible (' . $key . ') : ' . $e->getMessage());
         cache_mark_failed($key);

@@ -34,6 +34,7 @@ function verifier(id, libelle, attendu, obtenu) {
 }
 
 const PAGES = ['index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+  `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(18, 20, 23)';
 const CLAIR = 'rgb(241, 242, 243)';
@@ -108,7 +109,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (8 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (9 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
 
@@ -180,6 +181,31 @@ const CLAIR = 'rgb(241, 242, 243)';
         document.activeElement.classList.contains('circuit-zoom')]);
       verifier('E9', 'Zoom du plan : Entrée ouvre (focus sur Fermer), Échap ferme (focus rendu)', [[true, true], [false, true]], [ouvert, ferme]);
       await p.close();
+    }
+
+    // --- E11 Résultats d'un GP passé : couleurs d'écuries, ouverture d'une session ---
+    {
+      const resultats = [];
+      for (const colorScheme of ['light', 'dark']) {
+        const p = await navigateur.newPage({ colorScheme });
+        await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, { waitUntil: 'networkidle' });
+        const avant = await p.locator('.result-session[open]').count();
+        await p.click('.result-session:first-of-type summary');
+        const apres = await p.locator('.result-session[open]').count();
+        // Barre d'écurie colorée et au moins 3:1 sur la surface du tableau
+        const contrasteMin = await p.evaluate(() => {
+          const lum = (c) => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          const fond = lum(getComputedStyle(document.querySelector('.result-session')).backgroundColor);
+          return Math.min(...[...document.querySelectorAll('.result-session[open] .st-team-bar')].map((b) => {
+            const l = lum(getComputedStyle(b).backgroundColor);
+            return (Math.max(l, fond) + 0.05) / (Math.min(l, fond) + 0.05);
+          }));
+        });
+        resultats.push([avant, apres, contrasteMin >= 3]);
+        await p.close();
+      }
+      verifier('E11', 'Résultats : course ouverte, une 2e session s\'ouvre au clic, couleurs d\'écuries ≥ 3:1 (clair, sombre)',
+        [[1, 2, true], [1, 2, true]], resultats);
     }
 
     // --- E10 Lien d'évitement visible au clavier -------------------------------------

@@ -1793,6 +1793,149 @@ h3 {
   }
 }
 
+/* Résultats d'un Grand Prix : une session par bloc dépliable */
+.results {
+  margin-bottom: 32px;
+}
+
+.results-title {
+  margin-bottom: 12px;
+  font-stretch: 112%;
+  font-size: 22px;
+}
+
+.result-session {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+
+.result-session + .result-session {
+  margin-top: 8px;
+}
+
+.result-session summary {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 8px 20px;
+  border-radius: var(--r-card);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.result-session summary::-webkit-details-marker {
+  display: none;
+}
+
+.result-session summary:hover {
+  background: var(--page);
+}
+
+.result-session summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.rs-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rs-winner {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.result-session summary .icon {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+  transition: transform var(--fast) var(--ease);
+}
+
+.result-session[open] summary .icon {
+  transform: rotate(90deg);
+}
+
+.results-scroll {
+  overflow-x: auto;
+  padding: 0 12px 12px;
+}
+
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.results-table th,
+.results-table td {
+  height: 44px;
+  padding: 0 8px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.results-table thead th {
+  height: 36px;
+  border-top: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.results-table .rt-pos {
+  width: 48px;
+  font-stretch: 112%;
+  font-weight: 600;
+}
+
+.results-table thead .rt-pos {
+  font-stretch: 100%;
+  font-weight: 400;
+}
+
+.rt-driver-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rt-driver strong {
+  font-stretch: 112%;
+  font-weight: 600;
+}
+
+.rt-name,
+.results-table .rt-team {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.results-table .rt-num {
+  text-align: right;
+}
+
+.results-table .rt-points {
+  font-weight: 600;
+}
+
+/* Meilleur temps : colonne réservée au mobile (Q1/Q2/Q3 sur grand écran) */
+.results-table .rt-best {
+  display: none;
+}
+
+.results-table tr.is-out td,
+.results-table tr.is-out .rt-driver {
+  color: var(--ink-3);
+}
+
 /* ---------------------------------------------------------
    14) Messages
    --------------------------------------------------------- */
@@ -2209,6 +2352,53 @@ h3 {
   .session-picker label:nth-child(3),
   .session-picker button {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .result-session summary {
+    flex-wrap: wrap;
+    padding: 8px 16px;
+  }
+
+  .rs-winner {
+    order: 3;
+    flex-basis: 100%;
+    margin-top: -4px;
+  }
+
+  .result-session summary .icon {
+    order: 2;
+  }
+
+  .results-scroll {
+    padding: 0 4px 8px;
+  }
+
+  .results-table {
+    font-size: 14px;
+  }
+
+  .results-table th,
+  .results-table td {
+    padding: 0 6px;
+  }
+
+  .results-table .rt-pos {
+    width: 36px;
+  }
+
+  /* Vue essentielle : position, pilote, temps ; le détail reste sur grand écran */
+  .results-table .rt-team,
+  .results-table .rt-name,
+  .results-table .rt-laps,
+  .results-table .rt-q,
+  .results-table .rt-gap {
+    display: none;
+  }
+
+  .results-table .rt-best {
+    display: table-cell;
   }
 }
 

@@ -313,6 +313,7 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
 <script src="script/session-picker.js"></script>
 <?php endif; ?>
 <?php if ($demoPhase && $focusSession): ?>
+<script src="script/team-colours.js"></script>
 <script src="script/classement.js"></script>
 <?php endif; ?>
 <?php if ($phase !== 'finished' && $focusSession): ?>
