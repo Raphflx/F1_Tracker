@@ -23,27 +23,59 @@
 /* ---------------------------------------------------------
    2) Jetons
    --------------------------------------------------------- */
+/* Thème clair (par défaut). Toutes les couleurs du site passent par ces jetons. */
 :root {
+  color-scheme: light;
+
   /* Neutres (asphalte clair) */
   --surface: #ffffff;
   --page: #f1f2f3;
   --sunken: #e6e8ea;
   --line: rgba(24, 27, 31, 0.1);
   --line-strong: rgba(24, 27, 31, 0.18);
+  /* Bord des champs de formulaire : au moins 3:1 sur la surface (WCAG 1.4.11) */
+  --control-border: #868c93;
 
   /* Encre : trois rôles de texte */
   --ink: #181b1f;
   --ink-2: #4f555c;
-  --ink-3: #686e75;
+  --ink-3: #61676e;
 
-  /* Accent unique : rouge vibreur */
+  /* Accent unique : rouge vibreur.
+     --kerb : remplissage (bouton, encoche, soulignement) ; --kerb-text : texte rouge */
   --kerb: #c8241b;
   --kerb-hover: #a81d15;
+  --kerb-text: #b8211a;
+  --on-kerb: #ffffff;
 
-  /* Drapeaux de piste (sens uniquement) */
+  /* Drapeaux de piste (sens uniquement) et texte posé dessus */
   --flag-green: #1e7f46;
   --flag-yellow: #f2c21b;
   --flag-red: #c8241b;
+  --on-flag: #ffffff;
+  --on-flag-yellow: #181b1f;
+
+  /* Fond des plans de circuit : reste clair dans les deux thèmes,
+     car les tracés ont un contour noir */
+  --map-bg: #f1f2f3;
+
+  /* Encoche de manche courue (bande de saison) */
+  --tick-done: #181b1f;
+
+  /* Voile derrière le zoom du plan, ombre des éléments flottants */
+  --overlay: rgba(24, 27, 31, 0.72);
+  --shadow-float: 0 4px 16px rgba(24, 27, 31, 0.12);
+
+  /* Pneus : anneau coloré autour de la lettre (≥ 3:1 sur la surface) */
+  --tyre-soft: #d1291f;
+  --tyre-medium: #a87c00;
+  --tyre-hard: #6b7178;
+  --tyre-inter: #1f8a3c;
+  --tyre-wet: #1d6fd6;
+
+  /* Pulsation sur changement (phase 4) : fond bref, texte toujours lisible */
+  --pulse: rgba(242, 194, 27, 0.4);
+  --pulse-best: rgba(124, 77, 214, 0.22);
 
   /* Rayons imbriqués */
   --r-control: 8px;
@@ -51,6 +83,7 @@
   --r-panel: 18px;
 
   /* Mise en page */
+  --tabbar-h: 64px;
   --maxw: 1200px;
   --gutter: 32px;
 
@@ -61,6 +94,88 @@
 
   /* Typo */
   --font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Thème sombre : suit le système, sauf si l'utilisateur a choisi le clair
+   (attribut data-theme posé par script/theme.js avant l'affichage). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --surface: #1b1e22;
+    --page: #121417;
+    --sunken: #262a2f;
+    --line: rgba(236, 238, 240, 0.1);
+    --line-strong: rgba(236, 238, 240, 0.2);
+    --control-border: #6f767e;
+
+    --ink: #eceef0;
+    --ink-2: #b4bac1;
+    --ink-3: #959ca4;
+
+    --kerb: #d42b21;
+    --kerb-hover: #b51f17;
+    --kerb-text: #ff7d72;
+    --on-kerb: #ffffff;
+
+    --flag-green: #1e7f46;
+    --flag-yellow: #f2c21b;
+    --flag-red: #c8241b;
+    --on-flag: #ffffff;
+    --on-flag-yellow: #181b1f;
+
+    --map-bg: #dfe2e5;
+    --tick-done: #959ca4;
+    --tyre-soft: #ff5a4f;
+    --tyre-medium: #f2c21b;
+    --tyre-hard: #f1f2f3;
+    --tyre-inter: #3dbb5f;
+    --tyre-wet: #4d9bff;
+    --pulse: rgba(242, 194, 27, 0.26);
+    --pulse-best: rgba(177, 136, 255, 0.3);
+    --overlay: rgba(0, 0, 0, 0.78);
+  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Thème sombre choisi manuellement (mêmes valeurs que ci-dessus) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #1b1e22;
+  --page: #121417;
+  --sunken: #262a2f;
+  --line: rgba(236, 238, 240, 0.1);
+  --line-strong: rgba(236, 238, 240, 0.2);
+  --control-border: #6f767e;
+
+  --ink: #eceef0;
+  --ink-2: #b4bac1;
+  --ink-3: #959ca4;
+
+  --kerb: #d42b21;
+  --kerb-hover: #b51f17;
+  --kerb-text: #ff7d72;
+  --on-kerb: #ffffff;
+
+  --flag-green: #1e7f46;
+  --flag-yellow: #f2c21b;
+  --flag-red: #c8241b;
+  --on-flag: #ffffff;
+  --on-flag-yellow: #181b1f;
+
+  --map-bg: #dfe2e5;
+  --tick-done: #959ca4;
+  --tyre-soft: #ff5a4f;
+  --tyre-medium: #f2c21b;
+  --tyre-hard: #f1f2f3;
+  --tyre-inter: #3dbb5f;
+  --tyre-wet: #4d9bff;
+  --pulse: rgba(242, 194, 27, 0.26);
+  --pulse-best: rgba(177, 136, 255, 0.3);
+  --overlay: rgba(0, 0, 0, 0.78);
+  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
 /* ---------------------------------------------------------
@@ -203,6 +318,12 @@ h3 {
   gap: 40px;
 }
 
+.site-header .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .brand {
   font-stretch: 125%;
   font-weight: 650;
@@ -235,6 +356,11 @@ h3 {
   color: var(--ink);
 }
 
+/* Icônes des onglets : visibles seulement dans la barre du bas (mobile) */
+.site-nav a .icon {
+  display: none;
+}
+
 .site-nav a[aria-current="page"] {
   color: var(--ink);
 }
@@ -253,8 +379,17 @@ h3 {
   outline-offset: -4px;
 }
 
-.home-link {
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+}
+
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink-3);
   font-size: 14px;
   text-decoration: none;
@@ -264,6 +399,46 @@ h3 {
 .home-link:hover {
   color: var(--ink);
   text-decoration: underline;
+}
+
+/* Bascule clair / sombre : cible tactile de 44 px.
+   L'icône montre le thème vers lequel on bascule. */
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.theme-toggle[hidden] {
+  display: none;
+}
+
+.theme-toggle:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.theme-toggle .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.theme-toggle .icon--sun,
+.theme-toggle[aria-pressed="true"] .icon--moon {
+  display: none;
+}
+
+.theme-toggle[aria-pressed="true"] .icon--sun {
+  display: block;
 }
 
 /* ---------------------------------------------------------
@@ -293,7 +468,7 @@ h3 {
 
 .btn--primary {
   background: var(--kerb);
-  color: #fff;
+  color: var(--on-kerb);
 }
 
 .btn--primary:hover {
@@ -328,7 +503,8 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 24px;
+  min-height: 44px;
+  margin: -10px 0 14px;
   color: var(--ink-2);
   font-size: 14px;
   text-decoration: none;
@@ -361,7 +537,7 @@ h3 {
 }
 
 .season-strip .is-past {
-  background: var(--ink);
+  background: var(--tick-done);
   box-shadow: none;
 }
 
@@ -426,7 +602,7 @@ h3 {
   aspect-ratio: 1080 / 608;
   display: grid;
   place-items: center;
-  background: var(--page);
+  background: var(--map-bg);
   border-radius: calc(var(--r-panel) - 12px);
   overflow: hidden;
 }
@@ -445,7 +621,7 @@ h3 {
 }
 
 .gp-plate-state {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -474,53 +650,9 @@ h3 {
   justify-items: start;
 }
 
-/* Liste des rubriques */
-.entry-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.entry-list li {
-  border-bottom: 1px solid var(--line);
-}
-
-.entry-list a {
-  display: grid;
-  grid-template-columns: minmax(0, 320px) minmax(0, 1fr) 16px;
-  align-items: baseline;
-  gap: 32px;
-  padding: 24px 12px;
-  margin: 0 -12px;
-  border-radius: var(--r-control);
-  text-decoration: none;
-  transition: background-color var(--fast) var(--ease);
-}
-
-.entry-list a:hover {
-  background: var(--sunken);
-}
-
-.entry-list strong {
-  font-stretch: 112%;
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.entry-list p {
-  max-width: 36em;
-  color: var(--ink-2);
-}
-
-.entry-list .icon {
-  align-self: center;
-  color: var(--ink-3);
-}
-
 .home-about {
   max-width: 40em;
-  margin-top: 56px;
+  margin-top: 16px;
   color: var(--ink-2);
 }
 
@@ -594,7 +726,7 @@ h3 {
 }
 
 .year-grid .is-current .meta {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-weight: 500;
 }
 
@@ -622,7 +754,7 @@ h3 {
 .calendar-row {
   position: relative;
   display: grid;
-  grid-template-columns: 48px 28px minmax(0, 1fr) minmax(0, 200px) 168px 96px;
+  grid-template-columns: 48px 28px minmax(0, 1fr) 168px 96px;
   align-items: center;
   gap: 16px;
   min-height: 64px;
@@ -678,15 +810,6 @@ h3 {
   font-weight: 600;
 }
 
-.calendar-name span,
-.calendar-circuit {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
 .calendar-dates {
   font-size: 15px;
 }
@@ -702,6 +825,26 @@ h3 {
 .calendar-row.is-past .calendar-dates {
   color: var(--ink-2);
   font-weight: 500;
+}
+
+/* Grand Prix annulé : en retrait, état écrit en toutes lettres */
+.calendar-row.is-cancelled .calendar-name strong,
+.calendar-row.is-cancelled .calendar-dates {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.calendar-row.is-cancelled .flag {
+  opacity: 0.5;
+}
+
+.schedule-row.is-cancelled {
+  color: var(--ink-3);
+}
+
+.schedule-row.is-cancelled .schedule-name strong,
+.schedule-row.is-cancelled .schedule-time--fr {
+  font-weight: 400;
 }
 
 /* Prochain GP / en cours : marqué par le rouge */
@@ -724,7 +867,7 @@ h3 {
 
 .calendar-row.is-next .calendar-state,
 .calendar-row.is-live .calendar-state {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-weight: 600;
 }
 
@@ -776,8 +919,27 @@ h3 {
   padding: 0;
   border: 0;
   border-radius: calc(var(--r-panel) - 16px);
-  background: var(--page);
+  background: var(--map-bg);
   cursor: zoom-in;
+}
+
+.circuit-zoom {
+  position: relative;
+}
+
+/* Indique que le plan s'agrandit (souris comme toucher) */
+.circuit-zoom-icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
 }
 
 .circuit-zoom img {
@@ -908,7 +1070,7 @@ h3 {
 }
 
 .schedule-row.is-next .schedule-name span {
-  color: var(--kerb);
+  color: var(--kerb-text);
   font-weight: 500;
 }
 
@@ -939,7 +1101,7 @@ h3 {
 .image-modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(24, 27, 31, 0.72);
+  background: var(--overlay);
 }
 
 .image-modal-content {
@@ -951,6 +1113,8 @@ h3 {
 }
 
 .image-modal-content img {
+  background: var(--map-bg);
+  border-radius: calc(var(--r-panel) - 16px);
   width: 100%;
   max-height: calc(100vh - 120px);
   object-fit: contain;
@@ -962,8 +1126,8 @@ h3 {
   right: 12px;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
   background: var(--surface);
@@ -1104,7 +1268,7 @@ h3 {
   align-content: space-between;
   gap: 24px;
   min-height: 248px;
-  color: #fff;
+  color: var(--on-flag);
   border: 0;
   transition: background-color var(--slow) var(--ease), color var(--slow) var(--ease);
 }
@@ -1127,7 +1291,7 @@ h3 {
 
 .flag-panel.track-status--yellow {
   background: var(--flag-yellow);
-  color: var(--ink);
+  color: var(--on-flag-yellow);
 }
 
 .flag-panel.track-status--red {
@@ -1232,6 +1396,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
@@ -1270,7 +1435,7 @@ h3 {
   width: 100%;
   height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--r-control);
   background: var(--surface);
   color: var(--ink);
@@ -1291,12 +1456,341 @@ h3 {
 }
 
 .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink-2);
   font-size: 14px;
 }
 
 .text-link:hover {
   color: var(--ink);
+}
+
+/* Navigation en cascade saison > Grand Prix > session */
+.session-picker {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.session-picker label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.session-picker select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.session-picker select:disabled {
+  opacity: 0.6;
+}
+
+/* Classement */
+.standings-panel {
+  margin-top: 16px;
+  padding: 24px 24px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+
+.standings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.standings-head h2 {
+  font-stretch: 112%;
+  font-size: 20px;
+}
+
+.standings-cols,
+.standing summary {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 104px 72px;
+  align-items: center;
+  gap: 12px;
+}
+
+.standings-cols {
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.standings-cols span:nth-child(3),
+.standings-cols span:nth-child(4) {
+  text-align: right;
+}
+
+.standings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.standing {
+  border-bottom: 1px solid var(--line);
+}
+
+.standing summary {
+  min-height: 48px;
+  padding: 4px 12px;
+  border-radius: var(--r-control);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.standing summary::-webkit-details-marker {
+  display: none;
+}
+
+.standing summary:hover,
+.standing details[open] summary {
+  background: var(--page);
+}
+
+.standing summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.standing--skeleton {
+  display: flex;
+  align-items: center;
+  height: 49px;
+  padding: 0 12px;
+}
+
+.standing--skeleton .skeleton--line {
+  width: 100%;
+  height: 20px;
+}
+
+.st-pos {
+  font-stretch: 112%;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.st-driver {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-team-bar {
+  flex: none;
+  width: 4px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--team, var(--ink-3));
+}
+
+.st-acronym {
+  font-stretch: 112%;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.st-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.st-gap {
+  text-align: right;
+  font-size: 15px;
+}
+
+.st-tyre {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.st-tyre-age {
+  min-width: 2ch;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: right;
+}
+
+/* Pastille de pneu : anneau à la couleur du composé, lettre à l'encre */
+.tyre {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--ink-3);
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.tyre--soft { border-color: var(--tyre-soft); }
+.tyre--medium { border-color: var(--tyre-medium); }
+.tyre--hard { border-color: var(--tyre-hard); }
+.tyre--intermediate { border-color: var(--tyre-inter); }
+.tyre--wet { border-color: var(--tyre-wet); }
+
+/* Détails d'une ligne */
+.st-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding: 12px 12px 20px 64px;
+}
+
+.st-details div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.st-details dt {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.st-details dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.st-best-flag {
+  color: var(--kerb-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.st-stint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.standings-hint {
+  margin-top: 12px;
+}
+
+.standings-error {
+  margin-top: 12px;
+  color: var(--ink-2);
+}
+
+/* Pulsation sur changement (script/classement.js, script/livetiming.js).
+   ≈ 600 ms, une seule fois ; supprimée par prefers-reduced-motion (cf. fin du fichier). */
+.pulse {
+  animation: pulse var(--pulse-duration, 600ms) var(--ease);
+}
+
+.pulse--best {
+  --pulse-colour: var(--pulse-best);
+}
+
+.flag-panel.pulse {
+  animation-name: pulse-panel;
+}
+
+@keyframes pulse {
+  from {
+    background-color: var(--pulse-colour, var(--pulse));
+  }
+}
+
+/* Le panneau de drapeau a déjà un fond coloré : il « respire » à la place */
+@keyframes pulse-panel {
+  40% {
+    transform: scale(1.015);
+  }
+}
+
+/* Sens du changement de position, en plus de la couleur */
+.standing summary.pulse--up .st-pos::after,
+.standing summary.pulse--down .st-pos::after {
+  margin-left: 2px;
+  font-size: 11px;
+  animation: pulse-fade var(--pulse-duration, 600ms) var(--ease) forwards;
+}
+
+.standing summary.pulse--up .st-pos::after {
+  content: "▲";
+  color: var(--flag-green);
+}
+
+.standing summary.pulse--down .st-pos::after {
+  content: "▼";
+  color: var(--kerb-text);
+}
+
+@keyframes pulse-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Actions fréquentes du live (Actualiser, Changer de session) :
+   barre collante en bas de l'écran, à portée de pouce */
+.live-actions {
+  position: sticky;
+  z-index: 30;
+  bottom: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: fit-content;
+  margin: 16px 0 0 auto;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
+}
+
+.live-actions .btn .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.btn[aria-busy="true"] .icon {
+  animation: tourne 0.8s linear infinite;
+}
+
+@keyframes tourne {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ---------------------------------------------------------
@@ -1319,6 +1813,46 @@ h3 {
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
   color: var(--ink-2);
+}
+
+/* Données de secours : OpenF1 indisponible, copie en cache affichée */
+.notice--stale {
+  border-left-color: var(--flag-yellow);
+}
+
+.live-stale {
+  margin-top: 16px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* Emplacements gris pendant un chargement asynchrone (squelettes) */
+.skeleton {
+  position: relative;
+  color: transparent;
+  border-radius: var(--r-control);
+  background: var(--sunken);
+  animation: skeleton-pulse 1.4s var(--ease) infinite alternate;
+}
+
+.countdown-value.skeleton {
+  width: min(100%, 420px);
+  height: 1em;
+}
+
+.skeleton--line {
+  width: 160px;
+  height: 1.2em;
+  border-radius: 4px;
+}
+
+@keyframes skeleton-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
 }
 
 /* ---------------------------------------------------------
@@ -1419,10 +1953,6 @@ h3 {
   .calendar-row {
     grid-template-columns: 40px 28px minmax(0, 1fr) 152px 88px;
   }
-
-  .calendar-circuit {
-    display: none;
-  }
 }
 
 @media (max-width: 900px) {
@@ -1455,20 +1985,6 @@ h3 {
     gap: 16px 24px;
   }
 
-  .entry-list a {
-    grid-template-columns: minmax(0, 1fr) 16px;
-    gap: 4px 16px;
-  }
-
-  .entry-list p {
-    grid-column: 1;
-  }
-
-  .entry-list .icon {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-
   .site-footer-inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
@@ -1481,25 +1997,76 @@ h3 {
 }
 
 @media (max-width: 640px) {
+  /* Barre d'onglets en bas d'écran, à portée de pouce (loi de Fitts) */
+  body {
+    padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  }
+
   .site-header-inner {
-    flex-wrap: wrap;
-    height: auto;
-    gap: 0 16px;
-    padding-top: 14px;
+    height: 56px;
   }
 
   .site-nav {
-    order: 3;
-    width: calc(100% + 2 * var(--gutter));
-    height: 44px;
-    margin: 8px calc(-1 * var(--gutter)) 0;
-    padding: 0 calc(var(--gutter) - 12px);
-    overflow-x: auto;
-    scrollbar-width: none;
+    position: fixed;
+    z-index: 40;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
   }
 
   .site-nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: 12px;
     white-space: nowrap;
+  }
+
+  .site-nav a .icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .site-nav a[aria-current="page"]::after {
+    top: -1px;
+    bottom: auto;
+    left: 28%;
+    right: 28%;
+  }
+
+  /* Cibles tactiles : 44 px minimum */
+  .btn--small,
+  .demo-form select,
+  .demo-form input {
+    height: 44px;
+  }
+
+  .hide-mobile {
+    display: none;
+  }
+
+  .schedule-head span::first-letter {
+    text-transform: uppercase;
+  }
+
+  /* Actions du live : pleine largeur, au-dessus des onglets */
+  .live-actions {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
+    width: 100%;
+  }
+
+  .live-actions .btn {
+    flex: 1 1 0;
   }
 
   .lead {
@@ -1520,10 +2087,6 @@ h3 {
 
   .calendar-round {
     font-size: 17px;
-  }
-
-  .calendar-name span {
-    display: none;
   }
 
   .calendar-round,
@@ -1599,6 +2162,53 @@ h3 {
 
   .countdown-value {
     column-gap: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .standings-panel {
+    padding: 20px 12px 12px;
+  }
+
+  .standings-head {
+    flex-wrap: wrap;
+    padding: 0 8px;
+  }
+
+  .standings-cols,
+  .standing summary {
+    grid-template-columns: 28px minmax(0, 1fr) 88px 60px;
+    gap: 8px;
+  }
+
+  .standings-cols {
+    padding: 0 8px 8px;
+  }
+
+  .standings-hint {
+    padding: 0 8px;
+  }
+
+  .standing summary {
+    padding: 4px 8px;
+  }
+
+  .st-name {
+    display: none;
+  }
+
+  .st-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px 8px 16px 44px;
+  }
+
+  .session-picker {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .session-picker label:nth-child(3),
+  .session-picker button {
+    grid-column: 1 / -1;
   }
 }
 

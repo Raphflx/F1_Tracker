@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Tests HTTP : pages, API, sécurité, cache et pannes d'OpenF1.
+#   bash tests/http.sh
+# Lance une fausse API OpenF1 (tests/mock-openf1.php) et le site avec le serveur
+# intégré de PHP (pas de fastcgi_finish_request : teste le repli « mod_php »).
+set -u
+cd "$(dirname "$0")/.."
+
+MOCK_PORT=${MOCK_PORT:-18081}
+APP_PORT=${APP_PORT:-18090}
+export MOCK_CTRL=$(mktemp -d)
+export F1_CACHE_DIR=$(mktemp -d)/openf1
+export F1_OPENF1_BASE_URL="http://127.0.0.1:$MOCK_PORT/v1"
+APP="http://127.0.0.1:$APP_PORT"
+ANNEE=$(date -u +%Y)
+DERNIER_GP=$((ANNEE * 100 + 9))
+
+PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:$MOCK_PORT tests/mock-openf1.php >/dev/null 2>&1 & MOCK_PID=$!
+PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:$APP_PORT >/dev/null 2>&1 & APP_PID=$!
+trap 'kill $MOCK_PID $APP_PID 2>/dev/null; rm -rf "$MOCK_CTRL" "$(dirname "$F1_CACHE_DIR")"' EXIT
+sleep 1
+# Un port déjà pris (ancien serveur) fausserait tous les tests : on s'arrête
+if ! kill -0 $MOCK_PID 2>/dev/null || ! kill -0 $APP_PID 2>/dev/null; then
+  echo "Port $MOCK_PORT ou $APP_PORT déjà utilisé : arrêtez l'ancien serveur (ou changez MOCK_PORT / APP_PORT)." >&2
+  exit 2
+fi
+
+TOTAL=0; ECHECS=0
+verifier() { # id, libellé, attendu, obtenu
+  TOTAL=$((TOTAL + 1))
+  if [ "$3" = "$4" ]; then printf 'OK    %-4s %s\n' "$1" "$2"
+  else ECHECS=$((ECHECS + 1)); printf 'ÉCHEC %-4s %s\n       attendu : %s\n       obtenu  : %s\n' "$1" "$2" "$3" "$4"; fi
+}
+code()  { curl -s -o /dev/null -m 20 -w '%{http_code}' "$APP/$1"; }
+temps() { curl -s -o /dev/null -m 20 -w '%{time_total}' "$APP/$1" | awk '{printf "%d", $1 * 1000}'; }
+page()  { curl -s -m 20 "$APP/$1"; }
+# Attend qu'une condition soit vraie pour toutes les entrées du cache (15 s max).
+# $1 : expression PHP sur $e (entrée décodée), ex. '$e["failed_at"] !== null'
+attendre_cache() {
+  for _ in $(seq 1 50); do
+    ok=$(for f in "$F1_CACHE_DIR"/*.php; do php -r '$g="<?php exit; ?>\n"; $e=json_decode(substr(file_get_contents($argv[1]),strlen($g)),true); echo ('"$1"') ? 1 : 0;' "$f"; done | grep -c 0)
+    [ "$ok" = "0" ] && return 0; sleep 0.3
+  done
+  echo "       (attente dépassée : $1)"
+}
+# Attend qu'aucun rafraîchissement ne tienne de verrou (deux contrôles espacés)
+attendre_verrous() {
+  for _ in $(seq 1 50); do
+    libres=1; for l in "$F1_CACHE_DIR"/*.lock; do [ -e "$l" ] && ! flock -n "$l" true && libres=0; done
+    if [ $libres = 1 ]; then sleep 0.5; libres=1; for l in "$F1_CACHE_DIR"/*.lock; do [ -e "$l" ] && ! flock -n "$l" true && libres=0; done; [ $libres = 1 ] && return 0; fi
+    sleep 0.3
+  done
+}
+vieillir_cache() { for f in "$F1_CACHE_DIR"/*.php; do php -r '$g="<?php exit; ?>\n"; $r=file_get_contents($argv[1]); $e=json_decode(substr($r,strlen($g)),true); $e["fetched_at"]-=40*86400; $e["failed_at"]=null; file_put_contents($argv[1],$g.json_encode($e));' "$f"; done; }
+
+PAGES="index.php calendar_year.php calendar.php?year=$ANNEE grandprix.php?meeting_key=$DERNIER_GP livetiming.php livetiming.php?demo=live livetiming.php?demo=finished credits.php"
+
+# --- Pages ---------------------------------------------------------------
+res=""; for p in $PAGES; do res="$res $(code "$p")"; done
+verifier H1 "Toutes les pages répondent 200" " 200 200 200 200 200 200 200 200" "$res"
+verifier H2 "Grand Prix sans clé ou clé invalide : 400" "400 400" "$(code grandprix.php) $(code 'grandprix.php?meeting_key=abc')"
+verifier H3 "Grand Prix inconnu : 200 + message clair" "1" "$(page 'grandprix.php?meeting_key=999999' | grep -c 'Aucun Grand Prix ne correspond')"
+
+ANNULE=$((ANNEE * 100 + 2))
+cal=$(page "calendar.php?year=$ANNEE")
+verifier H3b "GP annulé : ligne « Annulé », non numéroté, hors bande de saison (8 manches)" "1 8" \
+  "$(echo "$cal" | grep -A12 "meeting_key=$ANNULE" | grep -c '>Annulé<') $(echo "$cal" | grep -c '<li class="is-\(past\|next\|live\|upcoming\)"')"
+verifier H3c "GP annulé : avis sur sa page et sessions « Annulée »" "1 5" \
+  "$(page "grandprix.php?meeting_key=$ANNULE" | grep -c 'Ce Grand Prix est annulé') $(page "grandprix.php?meeting_key=$ANNULE" | grep -c '<span>Annulée</span>')"
+
+# --- API ---------------------------------------------------------------
+verifier H4 "API statut sans session_key : 400 JSON" '400 {"data":null,"error":"session_key manquant ou invalide."}' \
+  "$(code api/livetiming_status.php) $(page api/livetiming_status.php)"
+verifier H5 "API classement hors démo : refusée (404)" "404" "$(code 'api/livetiming_classification.php?session_key=1')"
+verifier H6 "API classement en démo : 20 pilotes" "20" \
+  "$(page 'api/livetiming_classification.php?session_key=1&demo=live' | php -r 'echo count(json_decode(stream_get_contents(STDIN),true)["data"]);')"
+verifier H7 "API saisons : JSON avec l'année en cours" "1" "$(page api/years.php | grep -c "$ANNEE")"
+
+# --- Sécurité ------------------------------------------------------------
+x=$(page 'calendar.php?year=<script>alert(1)</script>' ; page 'livetiming.php?demo=<script>x</script>&piste=<b>&tour=<i>'; page 'grandprix.php?meeting_key=1<script>')
+verifier H8 "Paramètres malveillants jamais renvoyés tels quels" "0" "$(echo "$x" | grep -ci '<script>\(alert\|x\)\|<b>\|<i>')"
+inline=0; for p in $PAGES; do
+  n=$(page "$p" | grep -cE '<script>|<script [^>]*>[^<]+</script>| style="| on[a-z]+="'); inline=$((inline + n)); done
+verifier H9 "Aucun script ni style en ligne (CSP 'self')" "0" "$inline"
+verifier H10 ".htaccess bloque cache/ et tests/" "2" "$(grep -cE 'RedirectMatch 404 "\^/\(\.\*/\)\?(cache|tests)/"' .htaccess)"
+
+# --- Cache ---------------------------------------------------------------
+fichiers=$(ls "$F1_CACHE_DIR" | grep -vE '\.lock$' | grep -c '\.php$'); json=$(ls "$F1_CACHE_DIR" | grep -c '\.json$')
+verifier H11 "Cache rempli en fichiers .php gardés, aucun .json" "oui 0" "$([ "$fichiers" -gt 0 ] && echo oui) $json"
+un=$(ls "$F1_CACHE_DIR" | grep '\.php$' | head -1)
+mkdir -p cache/openf1 && cp "$F1_CACHE_DIR/$un" cache/openf1/test-web.php
+verifier H12 "Fichier de cache demandé par le web : corps vide" "0" "$(curl -s "$APP/cache/openf1/test-web.php" | wc -c | tr -d ' ')"
+rm -f cache/openf1/test-web.php; rmdir cache/openf1 cache 2>/dev/null
+
+verifier H13 "Cache frais : réponse < 100 ms" "1" "$([ "$(temps "calendar.php?year=$ANNEE")" -lt 100 ] && echo 1 || echo "$(temps "calendar.php?year=$ANNEE") ms")"
+
+echo 2000 > "$MOCK_CTRL/delay_ms"; vieillir_cache
+t=$(temps "calendar.php?year=$ANNEE")
+verifier H14 "Cache périmé, OpenF1 lente (2 s) : page servie < 300 ms (repli Content-Length)" "1" "$([ "$t" -lt 300 ] && echo 1 || echo "$t ms")"
+# Seules les deux entrées du calendrier sont rafraîchies par cette visite
+CAL_FRAIS='!in_array($e["key"], ["meetings?year='$ANNEE'", "sessions?year='$ANNEE'"], true) || time() - $e["fetched_at"] < 600'
+verifier H14b "… puis le cache est bien rafraîchi en arrière-plan" "ok" "$(attendre_cache "$CAL_FRAIS" && echo ok)"
+echo 0 > "$MOCK_CTRL/delay_ms"
+
+touch "$MOCK_CTRL/down"; vieillir_cache
+page "calendar.php?year=$ANNEE" >/dev/null   # 1re visite : le rafraîchissement échoue en arrière-plan
+attendre_cache '!in_array($e["key"], ["meetings?year='$ANNEE'", "sessions?year='$ANNEE'"], true) || $e["failed_at"] !== null'
+t=$(temps "calendar.php?year=$ANNEE"); n=$(page "calendar.php?year=$ANNEE" | grep -c 'OpenF1 ne répond pas pour le moment. Affichage des données du')
+verifier H15 "OpenF1 en panne avec cache : page < 300 ms + mention datée" "1 1" "$([ "$t" -lt 300 ] && echo 1 || echo "$t ms") $n"
+
+attendre_verrous
+rm -rf "$F1_CACHE_DIR"
+echo 5000 > "$MOCK_CTRL/delay_ms"; rm -f "$MOCK_CTRL/down"
+t=$(temps "calendar.php?year=$ANNEE"); n=$(page "calendar.php?year=$ANNEE" | grep -c 'n’a pas pu être chargé')
+verifier H16 "OpenF1 muette sans cache : abandon en ~3 s + message d'erreur" "1 1" "$([ "$t" -ge 2900 ] && [ "$t" -lt 3600 ] && echo 1 || echo "$t ms") $n"
+echo 0 > "$MOCK_CTRL/delay_ms"
+
+# --- Dépôt ---------------------------------------------------------------
+verifier H17 "cache/ ignoré par git" "cache/x.php" "$(git check-ignore cache/x.php)"
+verifier H18 "Aucun secret dans le code suivi" "0" \
+  "$(git ls-files -z | xargs -0 grep -IlE '(api[_-]?key|secret|password|bearer|token)\s*[:=]' -- 2>/dev/null | grep -v '^tests/' | wc -l | tr -d ' ')"
+
+printf '\n%d tests, %d échec(s)\n' "$TOTAL" "$ECHECS"
+[ "$ECHECS" -eq 0 ]

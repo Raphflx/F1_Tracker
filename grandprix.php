@@ -54,8 +54,6 @@ $pageTitle = ($meeting['meeting_name'] ?? 'Grand Prix') . ' – F1 Tracker';
 require __DIR__ . '/includes/header.php';
 
 $circuit  = (string)($meeting['circuit'] ?? '') ?: 'Circuit inconnu';
-$country  = (string)($meeting['country_name'] ?? '');
-$location = (string)($meeting['location'] ?? '');
 
 $circuitImage = $meeting ? circuit_image_path((string)($meeting['circuit_slug'] ?? slugify($circuit))) : null;
 
@@ -78,7 +76,9 @@ foreach ($sessions as $session) {
     $endTs      = !empty($session['date_end']) ? strtotime((string)$session['date_end']) : null;
     $startTs    = $frStart->getTimestamp();
 
-    if ($endTs !== null && $endTs < $now) {
+    if (!empty($session['is_cancelled'])) {
+        $state = 'cancelled'; // jamais « prochaine session »
+    } elseif ($endTs !== null && $endTs < $now) {
         $state = 'past';
     } elseif (!$nextMarked) {
         $state      = $startTs <= $now ? 'live' : 'next';
@@ -102,7 +102,7 @@ foreach ($sessions as $session) {
 }
 
 $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications', 'Race' => 'Course'];
-$stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session'];
+$stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session', 'cancelled' => 'Annulée'];
 
 $backHref  = $seasonYear ? 'calendar.php?year=' . $seasonYear : 'calendar_year.php';
 $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
@@ -126,8 +126,6 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
   <header class="page-head">
     <h1 class="display display--l"><?= htmlspecialchars((string)($meeting['meeting_name'] ?? 'Grand Prix'), ENT_QUOTES) ?></h1>
     <dl class="gp-facts">
-      <div><dt>Pays</dt><dd><?= htmlspecialchars($country ?: '—', ENT_QUOTES) ?></dd></div>
-      <div><dt>Lieu</dt><dd><?= htmlspecialchars($location ?: '—', ENT_QUOTES) ?></dd></div>
       <div><dt>Circuit</dt><dd><?= htmlspecialchars($circuit, ENT_QUOTES) ?></dd></div>
       <?php if ($weekendText): ?>
         <div><dt>Week-end</dt><dd><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></dd></div>
@@ -135,12 +133,17 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     </dl>
   </header>
 
+  <?php if (!empty($meeting['is_cancelled'])): ?>
+    <p class="notice" role="status">Ce Grand Prix est annulé. Le programme est conservé pour mémoire.</p>
+  <?php endif; ?>
+
   <div class="gp-layout">
 
     <!-- Plan du circuit (agrandissable, cf. script/script.js) -->
     <?php if ($circuitImage): ?>
       <figure class="circuit-plate">
         <button type="button" class="circuit-zoom" aria-label="Agrandir le plan du circuit">
+          <span class="circuit-zoom-icon" aria-hidden="true"><?= icon('expand') ?></span>
           <img
             src="<?= htmlspecialchars($circuitImage, ENT_QUOTES) ?>"
             alt="Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?>"
@@ -148,10 +151,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
             width="1080" height="608"
           >
         </button>
-        <figcaption>
-          <span>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></span>
-          <span>Cliquez pour agrandir</span>
-        </figcaption>
+        <figcaption>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></figcaption>
       </figure>
     <?php else: ?>
       <div class="circuit-plate circuit-plate--empty">
@@ -163,8 +163,8 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     <section class="schedule" aria-labelledby="titre-programme">
       <div class="schedule-head">
         <h2 id="titre-programme">Programme</h2>
-        <span>Heure locale</span>
-        <span>Heure de France</span>
+        <span><span class="hide-mobile">Heure </span>locale</span>
+        <span><span class="hide-mobile">Heure de </span>France</span>
       </div>
 
       <?php if (empty($days)): ?>

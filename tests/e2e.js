@@ -1,0 +1,203 @@
+// Tests navigateur (Playwright + Chromium) : thème, accessibilité, mobile, démo.
+//   node tests/e2e.js
+// Lance la fausse API OpenF1 et le site (serveur intégré de PHP), puis exécute
+// chaque test avec son résultat attendu (cf. tests/README.md).
+// Prérequis : Playwright installé (npm i -D playwright && npx playwright install chromium).
+
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const RACINE = path.join(__dirname, '..');
+const MOCK_PORT = process.env.MOCK_PORT || 18181;
+const APP_PORT = process.env.APP_PORT || 18190;
+const BASE = `http://127.0.0.1:${APP_PORT}/`;
+const ANNEE = new Date().getUTCFullYear();
+const env = {
+  ...process.env,
+  PHP_CLI_SERVER_WORKERS: '4',
+  MOCK_CTRL: fs.mkdtempSync(path.join(os.tmpdir(), 'f1-mock-')),
+  F1_CACHE_DIR: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'f1-cache-')), 'openf1'),
+  F1_OPENF1_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/v1`,
+};
+
+let total = 0;
+let echecs = 0;
+function verifier(id, libelle, attendu, obtenu) {
+  total++;
+  const ok = JSON.stringify(attendu) === JSON.stringify(obtenu);
+  if (!ok) echecs++;
+  console.log(`${ok ? 'OK   ' : 'ÉCHEC'} ${id.padEnd(4)} ${libelle}` +
+    (ok ? '' : `\n       attendu : ${JSON.stringify(attendu)}\n       obtenu  : ${JSON.stringify(obtenu)}`));
+}
+
+const PAGES = ['index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+  'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
+const SOMBRE = 'rgb(18, 20, 23)';
+const CLAIR = 'rgb(241, 242, 243)';
+
+(async () => {
+  const serveurs = [
+    spawn('php', ['-S', `127.0.0.1:${MOCK_PORT}`, 'tests/mock-openf1.php'], { cwd: RACINE, env, stdio: 'ignore' }),
+    spawn('php', ['-S', `127.0.0.1:${APP_PORT}`], { cwd: RACINE, env, stdio: 'ignore' }),
+  ];
+  await new Promise((r) => setTimeout(r, 1000));
+  // Un port déjà pris (ancien serveur) fausserait tous les tests : on s'arrête
+  if (serveurs.some((s) => s.exitCode !== null)) {
+    console.error(`Port ${MOCK_PORT} ou ${APP_PORT} déjà utilisé : arrêtez l'ancien serveur (ou changez MOCK_PORT / APP_PORT).`);
+    serveurs.forEach((s) => s.kill());
+    process.exit(2);
+  }
+  const navigateur = await chromium.launch();
+
+  try {
+    // --- E1 Thème : premier rendu, bascule, mémorisation, retour au système -----
+    {
+      const ctx = await navigateur.newContext({ colorScheme: 'dark' });
+      const p = await ctx.newPage();
+      await p.addInitScript(() => {
+        document.addEventListener('readystatechange', () => {
+          if (document.readyState === 'interactive') window.__fond = getComputedStyle(document.body).backgroundColor;
+        });
+      });
+      const etat = () => p.evaluate(() => [window.__fond, localStorage.getItem('f1-theme'),
+        document.querySelector('[data-theme-toggle]').getAttribute('aria-pressed')]);
+      await p.goto(BASE + 'index.php');
+      const e0 = await etat();
+      await p.click('[data-theme-toggle]');
+      await p.reload();
+      const e1 = await etat();
+      await p.click('[data-theme-toggle]');
+      await p.reload();
+      const e2 = await etat();
+      verifier('E1', 'Thème : sombre (système) → clair mémorisé au 1er rendu → retour au système',
+        [[SOMBRE, null, 'true'], [CLAIR, 'light', 'false'], [SOMBRE, null, 'true']], [e0, e1, e2]);
+      await ctx.close();
+    }
+
+    // --- E2 à E4 : toutes les pages, deux thèmes, deux largeurs ------------------
+    const erreurs = [];
+    const debordements = [];
+    const petitesCibles = [];
+    for (const colorScheme of ['light', 'dark']) {
+      for (const largeur of [1440, 375]) {
+        const ctx = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, colorScheme,
+          ...(largeur === 375 ? { isMobile: true, hasTouch: true } : {}) });
+        const p = await ctx.newPage();
+        p.on('pageerror', (e) => erreurs.push(e.message));
+        p.on('console', (m) => m.type() === 'error' && erreurs.push(m.text()));
+        for (const page of PAGES) {
+          await p.goto(BASE + page, { waitUntil: 'networkidle' });
+          if (largeur !== 375) continue;
+          if (await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) {
+            debordements.push(page);
+          }
+          const petites = await p.evaluate(() => {
+            const sel = 'a[href], button, select, input, summary';
+            const dansPhrase = (el) => el.tagName === 'A' && getComputedStyle(el).display === 'inline' && el.closest('p, li, dd');
+            return [...document.querySelectorAll(sel)]
+              .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
+              .filter((el) => !el.classList.contains('visually-hidden') && !dansPhrase(el))
+              .filter((el) => { const r = el.getBoundingClientRect(); return r.width < 44 || r.height < 44; })
+              .map((el) => `${el.tagName.toLowerCase()} « ${el.textContent.trim().slice(0, 20)} »`);
+          });
+          petites.forEach((c) => petitesCibles.push(`${page} : ${c}`));
+        }
+        await ctx.close();
+      }
+    }
+    verifier('E2', 'Aucune erreur JS (8 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
+    verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
+
+    // --- E5 / E6 Pulsation sur changement (données modifiées au 2e chargement) ----
+    for (const [id, reducedMotion, attendu] of [['E5', 'no-preference', ['up', 'down', 'pit', 'best']], ['E6', 'reduce', []]]) {
+      const p = await navigateur.newPage({ reducedMotion });
+      let n = 0;
+      await p.route('**/api/livetiming_classification.php*', async (route) => {
+        const res = await route.fetch();
+        const json = await res.json();
+        if (n++ > 0) {
+          const d = json.data;
+          [d[0], d[1]] = [d[1], d[0]]; d[0].position = 1; d[1].position = 2;
+          d[2].pit_count += 1; d[2].compound = 'MEDIUM';
+          d.forEach((r) => { r.has_overall_best = false; }); d[4].has_overall_best = true;
+        }
+        await route.fulfill({ response: res, json });
+      });
+      await p.goto(BASE + 'livetiming.php?demo=live&tour=30', { waitUntil: 'networkidle' });
+      await p.click('[data-refresh]');
+      await p.waitForTimeout(400);
+      const anims = await p.evaluate(() => document.getAnimations()
+        .filter((a) => a.animationName === 'pulse')
+        .map((a) => ['up', 'down', 'pit', 'best'].find((v) => a.effect.target.classList.contains('pulse--' + v))));
+      verifier(id, `Pulsation (${reducedMotion}) : dépassement, arrêt, meilleur tour`, attendu, [...new Set(anims)].sort((a, b) => attendu.indexOf(a) - attendu.indexOf(b)));
+      await p.close();
+    }
+
+    // --- E7 Détails dépliés conservés après « Actualiser » ------------------------
+    {
+      const p = await navigateur.newPage();
+      await p.goto(BASE + 'livetiming.php?demo=live&tour=20', { waitUntil: 'networkidle' });
+      await p.click('.standing:nth-child(3) summary');
+      await p.click('[data-refresh]');
+      await p.waitForTimeout(600);
+      verifier('E7', 'Ligne dépliée conservée après « Actualiser »', [1, true],
+        [await p.locator('.standing details[open]').count(), await p.locator('.standing:nth-child(3) details').evaluate((d) => d.open)]);
+      await p.close();
+    }
+
+    // --- E8 Navigation en cascade --------------------------------------------------
+    {
+      const p = await navigateur.newPage();
+      await p.goto(BASE + 'livetiming.php', { waitUntil: 'networkidle' });
+      await p.selectOption('[data-picker=year]', String(ANNEE - 1));
+      await p.waitForResponse((r) => r.url().includes('api/meeting.php'));
+      await p.waitForTimeout(200);
+      await p.selectOption('[data-picker=meeting]', String((ANNEE - 1) * 100 + 6));
+      await p.waitForResponse((r) => r.url().includes('api/meeting.php'));
+      await p.waitForTimeout(200);
+      const sessions = await p.$$eval('[data-picker=session] option', (o) => o.length);
+      await p.click('.session-picker button');
+      await p.waitForLoadState('networkidle');
+      verifier('E8', 'Cascade : saison précédente > Italian Grand Prix > session affichée', [5, 'Italian Grand Prix', 'Race'],
+        [sessions, (await p.textContent('.live-gp')).trim(), (await p.textContent('.live-head h1')).trim()]);
+      await p.close();
+    }
+
+    // --- E9 Zoom du plan au clavier -----------------------------------------------
+    {
+      const p = await navigateur.newPage();
+      await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 9}`, { waitUntil: 'networkidle' });
+      await p.focus('.circuit-zoom');
+      await p.keyboard.press('Enter');
+      const ouvert = await p.evaluate(() => [document.querySelector('.image-modal').classList.contains('open'),
+        document.activeElement.classList.contains('image-modal-close')]);
+      await p.keyboard.press('Escape');
+      const ferme = await p.evaluate(() => [document.querySelector('.image-modal').classList.contains('open'),
+        document.activeElement.classList.contains('circuit-zoom')]);
+      verifier('E9', 'Zoom du plan : Entrée ouvre (focus sur Fermer), Échap ferme (focus rendu)', [[true, true], [false, true]], [ouvert, ferme]);
+      await p.close();
+    }
+
+    // --- E10 Lien d'évitement visible au clavier -------------------------------------
+    {
+      const p = await navigateur.newPage();
+      await p.goto(BASE + 'index.php');
+      await p.keyboard.press('Tab');
+      const lien = await p.evaluate(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); return [a.getAttribute('href'), r.width > 40]; });
+      verifier('E10', '1re tabulation : lien « Aller au contenu » visible', ['#contenu', true], lien);
+      await p.close();
+    }
+  } finally {
+    await navigateur.close();
+    serveurs.forEach((s) => s.kill());
+    fs.rmSync(env.MOCK_CTRL, { recursive: true, force: true });
+    fs.rmSync(path.dirname(env.F1_CACHE_DIR), { recursive: true, force: true });
+  }
+
+  console.log(`\n${total} tests, ${echecs} échec(s)`);
+  process.exit(echecs ? 1 : 0);
+})();

@@ -13,7 +13,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/openf1.php';
 
 $pageTitle = 'F1 Tracker – Calendrier et live timing de la Formule 1';
-require __DIR__ . '/includes/header.php';
 
 // Saison en cours : prochain GP + avancement. En cas d'échec, la page reste utilisable.
 $season = null;
@@ -44,6 +43,8 @@ if ($season) {
     }
 }
 
+// En-tête après le chargement des données : il peut signaler des données de secours
+require __DIR__ . '/includes/header.php';
 $seasonYear = $season['year'] ?? (int)date('Y');
 ?>
 
@@ -125,30 +126,6 @@ $seasonYear = $season['year'] ?? (int)date('Y');
     </p>
   </section>
 <?php endif; ?>
-
-<ul class="entry-list">
-  <li>
-    <a href="calendar_year.php">
-      <strong>Calendrier</strong>
-      <p>Tous les Grands Prix, saison par saison, avec les horaires de chaque session du week-end.</p>
-      <?= icon('chevron-right') ?>
-    </a>
-  </li>
-  <li>
-    <a href="livetiming.php">
-      <strong>Live timing</strong>
-      <p>Compte à rebours de la session, état de piste, tours et météo, mis à jour pendant la session.</p>
-      <?= icon('chevron-right') ?>
-    </a>
-  </li>
-  <li>
-    <a href="credits.php">
-      <strong>Crédits et mentions</strong>
-      <p>Source des données, propriété intellectuelle et licence du site.</p>
-      <?= icon('chevron-right') ?>
-    </a>
-  </li>
-</ul>
 
 <section class="home-about" aria-labelledby="titre-apropos">
   <h2 id="titre-apropos">À propos</h2>

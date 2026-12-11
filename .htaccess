@@ -18,6 +18,10 @@ Options -Indexes
 <IfModule mod_alias.c>
     RedirectMatch 404 "/\.(?!well-known/)"
     RedirectMatch 404 "\.md$"
+    # Cache des réponses OpenF1 (lib/cache.php) : jamais servi directement
+    RedirectMatch 404 "^/(.*/)?cache/"
+    # Tests (fausse API, scripts) : jamais exposés
+    RedirectMatch 404 "^/(.*/)?tests/"
 </IfModule>
 
 # Type MIME du manifest (favicons Android / PWA)

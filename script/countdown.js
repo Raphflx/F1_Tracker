@@ -56,7 +56,14 @@
     labelEl.textContent = label;
   }
 
+  // Premier calcul fait : on retire les emplacements gris (squelettes)
+  function finChargement() {
+    [labelEl, valueEl].forEach((n) => n.classList.remove('skeleton', 'skeleton--line'));
+    valueEl.removeAttribute('aria-busy');
+  }
+
   function tick() {
+    finChargement();
     if (!startTs || !endTs) {
       setPhase('finished', 'Aucune session', '');
       renderText('Horaires indisponibles');

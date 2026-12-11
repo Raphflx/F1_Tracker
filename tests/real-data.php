@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+
+/*
+| Vérification avec les VRAIES données OpenF1 (réseau requis, lancement à la demande) :
+|   php tests/real-data.php
+| Contrôle que les données réelles s'affichent correctement : saisons, calendrier,
+| drapeaux et plans de circuit, programmes des week-ends. Le live timing n'est pas testé.
+| Cache dans un dossier temporaire (aucune écriture dans le projet).
+*/
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+$dossierCache = sys_get_temp_dir() . '/f1-tests-reel-' . getmypid();
+putenv('F1_CACHE_DIR=' . $dossierCache . '/openf1');
+putenv('F1_OPENF1_BASE_URL'); // toujours l'API réelle
+require_once __DIR__ . '/../lib/openf1.php';
+register_shutdown_function(static fn() => exec('rm -rf ' . escapeshellarg($dossierCache)));
+
+$total = 0;
+$echecs = 0;
+function verifier(string $id, string $libelle, mixed $attendu, mixed $obtenu): void
+{
+    global $total, $echecs;
+    $total++;
+    $ok = $attendu === $obtenu;
+    if (!$ok) $echecs++;
+    printf("%s %-4s %s%s\n", $ok ? 'OK  ' : 'ÉCHEC', $id, $libelle,
+        $ok ? '' : "\n       attendu : " . var_export($attendu, true) . "\n       obtenu  : " . var_export($obtenu, true));
+}
+
+$annee = (int)date('Y');
+$t0 = microtime(true);
+
+$annees = f1_get_years();
+verifier('R1', "Saisons : de 2023 à $annee au moins", [true, true], [in_array(2023, $annees, true), in_array($annee, $annees, true)]);
+
+$saison = f1_get_season_overview($annee);
+$etats  = array_count_values(array_column($saison['meetings'], 'state'));
+verifier('R2', "Saison $annee : au moins 20 manches, toutes datées, au plus un « prochain »", [true, true, true],
+    [$saison['rounds_total'] >= 20,
+     count(array_filter($saison['meetings'], static fn($m) => $m['weekend_start'] && $m['weekend_end'])) === count($saison['meetings']),
+     ($etats['next'] ?? 0) + ($etats['live'] ?? 0) <= 1]);
+
+$sansDrapeau = $sansPlan = [];
+foreach ([$annee - 1, $annee] as $a) {
+    foreach (f1_get_meetings($a) as $m) {
+        if (!country_flag_path($m['country_code'] ?? null)) $sansDrapeau[] = "{$m['country_code']} ({$m['country_name']})";
+        if (!circuit_image_path((string)$m['circuit_slug'])) $sansPlan[$m['meeting_key']] = "{$m['circuit']} (img/circuits/{$m['circuit_slug']}.png)";
+    }
+}
+verifier('R3', 'Chaque pays des deux dernières saisons a son drapeau', [], array_values(array_unique($sansDrapeau)));
+
+// Plan manquant : la page du GP doit afficher le remplacement prévu (les plans sont
+// des images à fournir, pas à générer). La liste est affichée pour information.
+$remplacementOk = true;
+if ($sansPlan) {
+    // Le site, servi par le serveur intégré de PHP sur l'API réelle (même cache temporaire)
+    $port = 18290;
+    $serveur = proc_open(['php', '-S', "127.0.0.1:$port"], [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
+        $tubes, __DIR__ . '/..', getenv() + ['F1_CACHE_DIR' => $dossierCache . '/openf1']);
+    usleep(800000);
+    foreach (array_keys($sansPlan) as $mk) {
+        $html = (string)@file_get_contents("http://127.0.0.1:$port/grandprix.php?meeting_key=" . (int)$mk);
+        if (!str_contains($html, 'Plan du circuit non disponible')) $remplacementOk = false;
+    }
+    proc_terminate($serveur);
+}
+verifier('R4', 'Circuit sans plan : la page affiche « Plan du circuit non disponible »', true, $remplacementOk);
+if ($sansPlan) {
+    echo "       (info) plans à fournir : " . implode(', ', array_unique($sansPlan)) . "\n";
+}
+
+$mauvaisOrdre = $sansSession = [];
+$annulees = 0;
+foreach ($saison['meetings'] as $m) {
+    $detail = f1_get_meeting((int)$m['meeting_key']);
+    $debuts = array_column($detail['sessions'] ?? [], 'date_start');
+    $tri = $debuts; sort($tri);
+    if ($tri !== $debuts) $mauvaisOrdre[] = $m['meeting_name'];
+    if ($m['state'] === 'past' && !$debuts) $sansSession[] = $m['meeting_name'];
+}
+foreach (openf1_get("sessions?year={$annee}") as $s) {
+    if (!empty($s['is_cancelled'])) $annulees++;
+}
+verifier('R5', 'Programmes : sessions triées, aucun GP passé sans session', [[], []], [$mauvaisOrdre, $sansSession]);
+
+// GP annulés (is_cancelled d'OpenF1) : état « cancelled », sans numéro, jamais « prochain »,
+// et toutes leurs sessions marquées annulées
+$annulesMalTraites = [];
+$sessionsAnnuleesVues = 0;
+foreach ($saison['meetings'] as $i => $m) {
+    if (!$m['is_cancelled']) continue;
+    if ($m['state'] !== 'cancelled' || $m['round'] !== null || $saison['next_index'] === $i) $annulesMalTraites[] = $m['meeting_name'];
+    $sessionsAnnuleesVues += count(array_filter(f1_get_meeting((int)$m['meeting_key'])['sessions'], static fn($s) => $s['is_cancelled']));
+}
+verifier('R6', 'GP annulés : état « Annulé », non numérotés, sessions marquées', [[], $annulees],
+    [$annulesMalTraites, $sessionsAnnuleesVues]);
+printf("       (info) %d session(s) annulée(s) en %d\n", $annulees, $annee);
+
+printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
+printf("%d tests, %d échec(s)\n", $total, $echecs);
+exit($echecs > 0 ? 1 : 0);

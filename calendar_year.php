@@ -13,7 +13,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/openf1.php';
 
 $pageTitle = 'Choisir une saison – F1 Tracker';
-require __DIR__ . '/includes/header.php';
 
 $errorMessage = null;
 $years = [];
@@ -32,6 +31,8 @@ try {
     $years = [(int)date('Y')];
 }
 
+// En-tête après le chargement des données : il peut signaler des données de secours
+require __DIR__ . '/includes/header.php';
 $currentYear = (int)date('Y');
 ?>
 

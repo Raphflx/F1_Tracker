@@ -19,9 +19,22 @@
   const elAirTemp    = document.getElementById('lt-air-temp');
   const elHumidity   = document.getElementById('lt-humidity');
   const elWind       = document.getElementById('lt-wind');
+  const elStale      = document.getElementById('lt-stale');
 
   // Classes d'état de piste connues (renvoyées par l'API)
   const TRACK_CLASSES = ['track-status--green', 'track-status--yellow', 'track-status--red'];
+
+  // Pulsation (≈ 600 ms) sur une valeur qui vient de changer — cf. .pulse dans style.css
+  function pulser(node) {
+    node.classList.remove('pulse');
+    void node.offsetWidth;
+    node.classList.add('pulse');
+  }
+  function ecrire(node, texte) {
+    if (!node || node.textContent === texte) return;
+    node.textContent = texte;
+    pulser(node);
+  }
 
   function fmt(val, unit) {
     return val !== null && val !== undefined ? val + unit : '—';
@@ -36,20 +49,35 @@
 
       const d = json.data;
 
-      if (elTrackTemp) elTrackTemp.textContent = fmt(d.track_temp, ' °C');
-      if (elAirTemp)   elAirTemp.textContent   = fmt(d.air_temp, ' °C');
-      if (elHumidity)  elHumidity.textContent  = fmt(d.humidity, ' %');
-      if (elWind)      elWind.textContent      = fmt(d.wind_speed, ' km/h');
+      ecrire(elTrackTemp, fmt(d.track_temp, ' °C'));
+      ecrire(elAirTemp,   fmt(d.air_temp, ' °C'));
+      ecrire(elHumidity,  fmt(d.humidity, ' %'));
+      ecrire(elWind,      fmt(d.wind_speed, ' km/h'));
 
-      if (elTrackState) elTrackState.textContent = d.track_status;
+      if (elTrackState && elTrackState.textContent.trim() !== d.track_status) {
+        elTrackState.textContent = d.track_status;
+        if (elFlagPanel) pulser(elFlagPanel);
+      }
       if (elFlagPanel && TRACK_CLASSES.includes(d.track_status_class)) {
         elFlagPanel.classList.remove(...TRACK_CLASSES);
         elFlagPanel.classList.add(d.track_status_class);
       }
 
-      if (elLaps) {
-        elLaps.textContent = (d.current_lap ?? '—') + ' / ' + (d.total_laps ?? '—');
+      ecrire(elLaps, (d.current_lap ?? '—') + ' / ' + (d.total_laps ?? '—'));
+      // OpenF1 ne répond plus : le serveur renvoie sa dernière copie, datée
+      if (elStale) {
+        if (d.stale_since) {
+          const date = new Date(d.stale_since);
+          const pad = (n) => String(n).padStart(2, '0');
+          elStale.textContent = 'OpenF1 ne répond pas pour le moment. Affichage des données du ' +
+            pad(date.getDate()) + '/' + pad(date.getMonth() + 1) + ' à ' +
+            pad(date.getHours()) + ':' + pad(date.getMinutes()) + '.';
+          elStale.hidden = false;
+        } else {
+          elStale.hidden = true;
+        }
       }
+
       if (elLapsBar && d.total_laps) {
         elLapsBar.max   = d.total_laps;
         elLapsBar.value = d.current_lap || 0;
@@ -60,4 +88,19 @@
   }
 
   setInterval(refresh, 30_000);
+
+  // Bouton « Actualiser » : rafraîchit tout de suite le statut, et le classement
+  // (script/classement.js écoute l'événement f1:refresh)
+  const bouton = document.querySelector('[data-refresh]');
+  if (bouton) {
+    bouton.hidden = false;
+    bouton.addEventListener('click', async () => {
+      bouton.disabled = true;
+      bouton.setAttribute('aria-busy', 'true');
+      document.dispatchEvent(new CustomEvent('f1:refresh'));
+      await refresh();
+      bouton.disabled = false;
+      bouton.removeAttribute('aria-busy');
+    });
+  }
 })();

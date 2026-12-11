@@ -19,7 +19,6 @@ if (!$year || $year < 1950 || $year > 2100) {
 }
 
 $pageTitle = 'Calendrier ' . $year . ' – F1 Tracker';
-require __DIR__ . '/includes/header.php';
 
 $errorMessage = null;
 $season = ['meetings' => [], 'rounds_total' => 0, 'rounds_done' => 0, 'next_index' => null];
@@ -31,6 +30,8 @@ try {
     $errorMessage = 'Le calendrier n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
 }
 
+// En-tête après le chargement des données : il peut signaler des données de secours
+require __DIR__ . '/includes/header.php';
 $meetings = $season['meetings'];
 
 // Libellé de l'avancement, selon que la saison est à venir, en cours ou terminée
@@ -45,7 +46,7 @@ if ($season['rounds_total'] > 0) {
     }
 }
 
-$stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain', 'upcoming' => ''];
+$stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain', 'upcoming' => '', 'cancelled' => 'Annulé'];
 ?>
 
 <a class="back-link" href="calendar_year.php"><?= icon('chevron-left') ?>Toutes les saisons</a>
@@ -101,23 +102,23 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
       <li>
         <a class="calendar-row is-<?= htmlspecialchars($state, ENT_QUOTES) ?>" href="<?= htmlspecialchars($href, ENT_QUOTES) ?>"
            <?= $state === 'next' || $state === 'live' ? 'aria-current="date"' : '' ?>>
-          <?php if ($meeting['round'] === null): ?>
+          <?php if ($state === 'cancelled'): ?>
+            <span class="calendar-round calendar-round--testing" aria-hidden="true">—</span>
+          <?php elseif ($meeting['round'] === null): ?>
             <span class="calendar-round calendar-round--testing">Essais</span>
           <?php else: ?>
             <span class="calendar-round"><span class="visually-hidden">Manche </span><?= (int)$meeting['round'] ?></span>
           <?php endif; ?>
 
           <?php if ($flagPath): ?>
-            <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="" width="28" height="28" loading="lazy">
+            <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="<?= htmlspecialchars($country, ENT_QUOTES) ?>" width="28" height="28" loading="lazy">
           <?php else: ?>
-            <span class="flag flag--empty" aria-hidden="true"></span>
+            <span class="flag flag--empty"><span class="visually-hidden"><?= htmlspecialchars($country, ENT_QUOTES) ?></span></span>
           <?php endif; ?>
 
           <span class="calendar-name">
             <strong><?= htmlspecialchars($name, ENT_QUOTES) ?></strong>
-            <span><?= htmlspecialchars($country, ENT_QUOTES) ?></span>
           </span>
-          <span class="calendar-circuit"><?= htmlspecialchars($circuit, ENT_QUOTES) ?></span>
           <span class="calendar-dates"><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></span>
           <span class="calendar-state"><?= htmlspecialchars($stateLabels[$state] ?? '', ENT_QUOTES) ?></span>
         </a>
