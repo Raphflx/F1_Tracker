@@ -100,6 +100,35 @@ verifier('U9c', 'Championnat : affichage des points marqués et des places',
      preg_match('/ch-move--down.*▼2.*Perd 2 places</', format_positions_gained_html(-2)) ? 'down' : 'non',
      str_contains(format_positions_gained_html(0), 'Même place') ? 'same' : 'non']);
 
+// iCalendar
+verifier('U9d', 'iCalendar : échappement (virgule, point-virgule, antislash, retour à la ligne)',
+    'Yas Marina\\, Abu Dhabi\\; a\\\\b\\nligne 2', ics_escape("Yas Marina, Abu Dhabi; a\\b\nligne 2"));
+$longue = 'DESCRIPTION:' . str_repeat('é', 80);
+$repliee = ics_fold($longue);
+$segments = explode("\r\n", $repliee);
+verifier('U9e', 'iCalendar : lignes repliées à 75 octets max, sans couper un caractère UTF-8, texte intact',
+    [true, true, $longue],
+    [max(array_map('strlen', $segments)) <= 75,
+     array_filter($segments, static fn($l) => !mb_check_encoding($l, 'UTF-8')) === [],
+     implode('', array_map(static fn($l, $i) => $i === 0 ? $l : substr($l, 1), $segments, array_keys($segments)))]);
+$ics = ics_build_calendar('F1 test', [
+    ['uid' => 'session-1@f1-tracker', 'start' => '2026-12-06T13:00:00+00:00', 'end' => '2026-12-06T15:00:00+00:00',
+     'summary' => 'Race – Abu Dhabi Grand Prix', 'location' => 'Yas Marina', 'description' => '', 'url' => '', 'cancelled' => false],
+    ['uid' => 'session-2@f1-tracker', 'start' => '2026-04-12T18:00:00+03:00', 'end' => '2026-04-12T20:00:00+03:00',
+     'summary' => 'Race – Bahrain Grand Prix', 'location' => '', 'description' => '', 'url' => '', 'cancelled' => true],
+]);
+verifier('U9f', 'iCalendar : structure, heures en UTC, session annulée marquée, fins de ligne CRLF',
+    [2, true, true, true, true, 0],
+    [substr_count($ics, "BEGIN:VEVENT\r\n"), str_contains($ics, "DTSTART:20261206T130000Z\r\n"),
+     str_contains($ics, "DTSTART:20260412T150000Z\r\n"), str_contains($ics, "SUMMARY:Annulée : Race – Bahrain Grand Prix\r\n") && substr_count($ics, "STATUS:CANCELLED\r\n") === 1,
+     str_starts_with($ics, "BEGIN:VCALENDAR\r\n") && str_ends_with($ics, "END:VCALENDAR\r\n"),
+     preg_match_all("/(?<!\r)\n/", $ics)]);
+$_SERVER['HTTP_HOST'] = "evil.test\r\nSet-Cookie: x";
+$_SERVER['SCRIPT_NAME'] = '/f1/api/agenda.php';
+verifier('U9g', 'URL du site : hôte invalide remplacé, dossier api/ retiré', 'http://localhost/f1/grandprix.php?meeting_key=1',
+    site_url('grandprix.php?meeting_key=1'));
+unset($_SERVER['HTTP_HOST'], $_SERVER['SCRIPT_NAME']);
+
 // ---------------------------------------------------------------------------
 // Cache : durées de vie
 // ---------------------------------------------------------------------------

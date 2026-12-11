@@ -114,6 +114,14 @@ foreach ($sessions as $session) {
     ];
 }
 
+// Au moins une session à venir : l'ajout à l'agenda a un sens
+$aVenir = false;
+foreach ($days as $day) {
+    foreach ($day['sessions'] as $sDay) {
+        if (in_array($sDay['state'], ['next', 'live', 'upcoming'], true)) $aVenir = true;
+    }
+}
+
 $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications', 'Race' => 'Course'];
 $stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session', 'cancelled' => 'Annulée'];
 
@@ -278,6 +286,15 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
         <span><span class="hide-mobile">Heure </span>locale</span>
         <span><span class="hide-mobile">Heure de </span>France</span>
       </div>
+
+      <?php if ($aVenir): ?>
+        <!-- Toutes les sessions du week-end dans l'agenda de l'utilisateur (fichier .ics) -->
+        <p class="schedule-agenda">
+          <a class="btn btn--secondary btn--small" href="api/agenda.php?meeting_key=<?= (int)$meetingKey ?>" download>
+            <?= icon('calendar') ?>Ajouter à mon agenda
+          </a>
+        </p>
+      <?php endif; ?>
 
       <?php if (empty($days)): ?>
         <p class="schedule-empty">Les sessions de ce Grand Prix ne sont pas encore publiées.</p>

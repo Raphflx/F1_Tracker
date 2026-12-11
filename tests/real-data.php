@@ -135,6 +135,16 @@ $ver = array_values(array_filter($ch23['drivers'], static fn($d) => $d['acronym'
 verifier('R10', 'Championnat 2023 après São Paulo : Verstappen 1er, +33 points (sprint + course)',
     [1, 33.0], [$ver['position'] ?? null, $ver['points_gained'] ?? null]);
 
+// Agenda : la saison réelle exportée en iCalendar valide (une entrée par session,
+// annulations marquées, lignes ≤ 75 octets)
+[$nomIcs, $evenements] = f1_get_agenda($annee, null);
+$icsReel = ics_build_calendar((string)$nomIcs, $evenements);
+$nbSessions = count(array_filter(openf1_get("sessions?year={$annee}"), static fn($s) => !empty($s['date_start']) && !empty($s['date_end'])));
+verifier('R11', "Agenda $annee : une entrée par session, annulations marquées, lignes ≤ 75 octets",
+    [$nbSessions, $annulees, true],
+    [substr_count($icsReel, "BEGIN:VEVENT\r\n"), substr_count($icsReel, "STATUS:CANCELLED\r\n"),
+     max(array_map('strlen', explode("\r\n", $icsReel))) <= 75]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);

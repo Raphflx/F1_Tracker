@@ -2071,6 +2071,66 @@ h3 {
   margin-top: 16px;
 }
 
+/* Ajout à l'agenda (.ics) */
+.schedule-agenda {
+  padding-top: 16px;
+}
+
+.schedule-agenda .icon,
+.agenda summary .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.agenda {
+  max-width: 40em;
+}
+
+.agenda summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.agenda summary::-webkit-details-marker {
+  display: none;
+}
+
+.agenda-body {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+
+.agenda-url {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.agenda-url input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-control);
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
 /* ---------------------------------------------------------
    14) Messages
    --------------------------------------------------------- */

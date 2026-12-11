@@ -85,6 +85,21 @@ verifier H3h "Championnat : le pilote 2 prend la tête au dernier GP (▲1 / ▼
 verifier H3i "Championnat : saison précédente complète (champion), GP inconnu ignoré, saison vide" "2 1 1" \
   "$(page "championship.php?year=$((ANNEE - 1))" | grep -c 'Champion :') $(page "championship.php?year=$ANNEE&apres=999" | grep -c 'après la manche 7 sur 8') $(page 'championship.php?year=2030' | grep -c 'Aucun classement publié')"
 
+# --- Agenda (.ics) --------------------------------------------------------
+hdr=$(curl -s -D - -o /dev/null "$APP/api/agenda.php?meeting_key=$DERNIER_GP")
+ics1=$(page "api/agenda.php?meeting_key=$DERNIER_GP"); ics2=$(page "api/agenda.php?meeting_key=$DERNIER_GP")
+verifier H19 "Agenda d'un GP : text/calendar en pièce jointe, 5 sessions, UID stables" "1 1 5 oui" \
+  "$(echo "$hdr" | grep -ci '^content-type: text/calendar') $(echo "$hdr" | grep -ci '^content-disposition: attachment') $(echo "$ics1" | grep -c '^BEGIN:VEVENT') $([ "$(echo "$ics1" | grep '^UID')" = "$(echo "$ics2" | grep '^UID')" ] && echo oui)"
+saison=$(page "api/agenda.php?year=$ANNEE"); courses=$(page "api/agenda.php?year=$ANNEE&type=courses")
+verifier H20 "Abonnement saison : 48 sessions dont 5 annulées ; courses seulement : 9" "48 5 9" \
+  "$(echo "$saison" | grep -c '^BEGIN:VEVENT') $(echo "$saison" | grep -c '^STATUS:CANCELLED') $(echo "$courses" | grep -c '^BEGIN:VEVENT')"
+verifier H21 "Agenda : paramètres absents → 400, GP inconnu → 404, en texte simple" "400 404 text/plain" \
+  "$(code api/agenda.php) $(code 'api/agenda.php?meeting_key=999999') $(curl -s -D - -o /dev/null "$APP/api/agenda.php" | grep -i '^content-type' | grep -o 'text/plain')"
+verifier H22 "Agenda : en-tête Host malveillant jamais recopié dans les liens" "0" \
+  "$(curl -s -H 'Host: evil.test"><script>' "$APP/api/agenda.php?meeting_key=$DERNIER_GP" | grep -c 'evil')"
+verifier H23 "Boutons agenda : GP à venir oui, GP passé non ; calendrier avec abonnements webcal" "1 0 2" \
+  "$(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c 'api/agenda.php?meeting_key=') $(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'api/agenda.php?meeting_key=') $(page "calendar.php?year=$ANNEE" | grep -c 'href="webcal://')"
+
 # --- API ---------------------------------------------------------------
 verifier H4 "API statut sans session_key : 400 JSON" '400 {"data":null,"error":"session_key manquant ou invalide."}' \
   "$(code api/livetiming_status.php) $(page api/livetiming_status.php)"

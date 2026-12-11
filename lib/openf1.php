@@ -970,3 +970,64 @@ function f1_get_championship(int $year, ?int $meetingKey = null): array
         'teams'        => $equipes,
     ];
 }
+
+/**
+ * Sessions à exporter vers un agenda (.ics) : tout un Grand Prix ($meetingKey) ou toute
+ * une saison ($year). $coursesSeules : uniquement les courses et les sprints.
+ * Les sessions annulées restent présentes (STATUS:CANCELLED) pour que les agendas abonnés
+ * les retirent ou les barrent.
+ * Renvoie [nom du calendrier, événements, nom de fichier] — cf. ics_build_calendar().
+ */
+function f1_get_agenda(?int $year, ?int $meetingKey, bool $coursesSeules = false): array
+{
+    if ($meetingKey !== null) {
+        $detail = f1_get_meeting($meetingKey);
+        if (!$detail) {
+            return [null, [], null];
+        }
+        $meetings = [$detail['meeting']];
+        // Les sessions de f1_get_meeting() ne portent pas leur meeting_key
+        $sessions = array_map(static fn($s) => $s + ['meeting_key' => $meetingKey], $detail['sessions']);
+        $annee    = $detail['meeting']['weekend_start'] ? (int)substr($detail['meeting']['weekend_start'], 0, 4) : (int)date('Y');
+        $base     = $detail['meeting']['meeting_name'] . ' ' . $annee;
+        $nom      = $base . ' – F1 Tracker';
+    } else {
+        $meetings = f1_get_meetings((int)$year);
+        $sessions = openf1_get("sessions?year=" . (int)$year);
+        $base     = 'F1 ' . (int)$year . ($coursesSeules ? ' courses' : '');
+        $nom      = 'F1 ' . (int)$year . ($coursesSeules ? ' (courses)' : '') . ' – F1 Tracker';
+    }
+
+    $parCle = [];
+    foreach ($meetings as $m) {
+        $parCle[(int)$m['meeting_key']] = $m;
+    }
+
+    $evenements = [];
+    foreach ($sessions as $s) {
+        $m = $parCle[(int)($s['meeting_key'] ?? 0)] ?? null;
+        if (!$m || empty($s['date_start']) || empty($s['date_end'])) continue;
+        if ($coursesSeules && ($s['session_type'] ?? '') !== 'Race') continue;
+
+        $local = utc_to_local_with_offset(
+            new DateTime((string)$s['date_start'], new DateTimeZone('UTC')),
+            parse_gmt_offset_to_minutes($s['gmt_offset'] ?? null)
+        );
+        $annule = !empty($s['is_cancelled']) || !empty($m['is_cancelled']);
+
+        $evenements[] = [
+            'uid'         => 'session-' . (int)$s['session_key'] . '@f1-tracker',
+            'start'       => (string)$s['date_start'],
+            'end'         => (string)$s['date_end'],
+            'summary'     => trim((string)($s['session_name'] ?? 'Session') . ' – ' . (string)($m['meeting_name'] ?? 'Grand Prix')),
+            'location'    => trim(($m['circuit'] ?? '') . ', ' . ($m['country_name'] ?? ''), ', '),
+            'description' => 'Heure locale du circuit : ' . format_day_long_fr($local) . ' à ' . $local->format('H:i') . '.'
+                . ($annule ? "\nSession annulée." : ''),
+            'meeting_key' => (int)$m['meeting_key'],
+            'cancelled'   => $annule,
+        ];
+    }
+
+    usort($evenements, static fn($a, $b) => strtotime($a['start']) <=> strtotime($b['start']));
+    return [$nom, $evenements, slugify($base) . '.ics'];
+}

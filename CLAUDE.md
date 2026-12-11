@@ -31,7 +31,8 @@ F1_Tracker/
 │   ├── meeting.php           # ?meeting_key= — détail d'un GP + sessions
 │   ├── livetiming_focus.php  # ?year= (optionnel) — session focus + statut
 │   ├── livetiming_status.php # ?session_key= — météo, état piste, tours (+ stale_since)
-│   └── livetiming_classification.php # ?session_key=&demo= — classement (mode démo uniquement)
+│   ├── livetiming_classification.php # ?session_key=&demo= — classement (mode démo uniquement)
+│   └── agenda.php            # ?meeting_key= | ?year=[&type=courses] — export iCalendar (.ics), seule réponse non JSON
 ├── lib/
 │   ├── openf1.php      # ← Tous les appels à l'API F1 (OpenF1) + services métier (f1_get_*)
 │   ├── cache.php       # Cache fichier des réponses OpenF1 (durées par type + stale-while-revalidate)
@@ -69,7 +70,7 @@ F1_Tracker/
 
 - Les appels API sont **exclusivement** centralisés dans `lib/openf1.php`. Ne jamais appeler l'API directement depuis une page PHP ou un script JS.
 - **Séparation back / front** : la logique métier (appels OpenF1 + calculs) est écrite une seule fois, sous forme de services `f1_get_*()` dans `lib/openf1.php`. Les pages PHP (rendu serveur) et les endpoints `api/*.php` (JSON) ne font qu'appeler ces services ; les pages ne gardent que le formatage d'affichage.
-- Les endpoints `api/` valident leurs paramètres, appellent un service puis répondent via `api_response()` (`{ "data": ..., "error": null|"message" }`, clés en `snake_case`, dates en ISO 8601). Le JS ne parle qu'à `api/`, jamais à OpenF1.
+- Les endpoints `api/` valident leurs paramètres, appellent un service puis répondent via `api_response()` (`{ "data": ..., "error": null|"message" }`, clés en `snake_case`, dates en ISO 8601). Le JS ne parle qu'à `api/`, jamais à OpenF1. Seule exception au JSON : `api/agenda.php` (iCalendar, erreurs en texte simple).
 - **Mode démo** : `livetiming.php` et ses endpoints acceptent `?demo=1|live|upcoming|finished`. `f1_set_demo_phase()` fait alors répondre `openf1_get()` par le simulateur `lib/simulation.php` (mêmes champs qu'OpenF1, aucun appel réseau, données fictives). Toute nouvelle donnée live (positions, pilotes…) doit avoir son équivalent simulé dans `demo_openf1_get()`, et le JS doit propager le paramètre `demo` à `api/`.
 - Les fichiers de `lib/` sont inclus avec `require_once` (`lib/openf1.php` inclut déjà `datetime.php` et `text.php`).
 - Les fonctions utilitaires de date/heure vont dans `lib/datetime.php`, celles de texte dans `lib/text.php`.
@@ -90,6 +91,7 @@ F1_Tracker/
 | Détail d'un week-end (sessions, horaires) | ✅ Terminé |
 | Résultats des sessions terminées (essais, qualifications, sprint, course) | ✅ Terminé |
 | Championnats pilotes et constructeurs (après chaque Grand Prix, depuis 2023) | ✅ Terminé |
+| Ajout à l'agenda (.ics par Grand Prix, abonnement à la saison) | ✅ Terminé |
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
@@ -140,6 +142,12 @@ F1_Tracker/
 - `championship_standings()` (fonction pure) : un week-end avec sprint a deux sessions ; le départ vient de la première, l'état actuel de la dernière. Les « points ce GP » comptent donc le sprint.
 - Affichage : pilotes (7/12) et constructeurs (5/12) côte à côte, empilés sous 1024 px ; places gagnées ou perdues en flèche + nombre + texte pour les lecteurs d'écran ; points en fine barre `<progress>` proportionnelle au leader (gris, rouge pour le leader, pas de style en ligne) ; « Champion : … » quand la saison est terminée et que la dernière manche est affichée. Données OpenF1 disponibles depuis 2023.
 - Navigation : 5e onglet « Championnat » ; liens depuis le calendrier et depuis les résultats d'un Grand Prix (`?apres=`).
+
+### Ajout à l'agenda (`api/agenda.php`)
+- Service `f1_get_agenda($annee, $meetingKey, $coursesSeules)` : sessions d'un Grand Prix ou de toute une saison (option « courses et sprints seulement »). Mise en forme par `ics_build_calendar()`, `ics_escape()` et `ics_fold()` (`lib/text.php`, RFC 5545 : CRLF, lignes ≤ 75 octets sans couper l'UTF-8).
+- Heures en UTC : l'agenda les affiche dans le fuseau de l'utilisateur. UID stable par session (`session-<session_key>@f1-tracker`), donc un abonnement se met à jour sans doublon. Sessions annulées gardées avec `STATUS:CANCELLED` et « Annulée : » dans le titre. `REFRESH-INTERVAL` de 6 h, `TRANSP:TRANSPARENT`.
+- Un Grand Prix : fichier en pièce jointe (bouton « Ajouter à mon agenda » sur sa page, s'il reste une session à venir). Une saison : flux d'abonnement (`webcal://` + adresse à coller dans Google Agenda), proposé dans un `<details>` sur le calendrier.
+- `site_url()` (`lib/text.php`) construit les liens absolus ; l'hôte de la requête est validé (pas d'injection d'en-tête `Host`).
 
 ### Tests
 - `bash tests/run.sh` (et `--reel` pour l'API réelle) : plan détaillé et résultats attendus dans `tests/README.md`. Toute correction de bug ajoute un test qui échouait avant la correction.

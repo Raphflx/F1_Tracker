@@ -34,6 +34,10 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
 | U9b | Championnat (week-end avec sprint) | Points du sprint et de la course cumulés (+33), places gagnées ou perdues, écart au leader |
+| U9d | iCalendar : échappement | `,` `;` `\` et retour à la ligne échappés |
+| U9e | iCalendar : repli des lignes | 75 octets maximum, aucun caractère UTF-8 coupé, texte reconstitué à l'identique |
+| U9f | iCalendar : fichier complet | 2 événements, heures converties en UTC, « Annulée : » + `STATUS:CANCELLED`, fins de ligne CRLF uniquement |
+| U9g | URL du site | Hôte invalide (injection d'en-tête) remplacé par `localhost`, dossier `api/` retiré |
 | U9c | Affichage du championnat | `+33`, rien pour 0 point ; ▲1 « Gagne 1 place », ▼2 « Perd 2 places », « Même place » |
 | U10 | Session suivie | En cours, sinon la prochaine, sinon la dernière |
 | U10b | Session suivie | Une session annulée n'est jamais choisie |
@@ -65,6 +69,11 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H3g | Championnat | 20 pilotes, 10 écuries, « après la manche 7 sur 8 », pas encore de champion |
 | H3h | Championnat après le dernier GP | Le pilote 2 prend la tête : ▲1 et ▼1, +25 points |
 | H3i | Championnat, autres cas | Saison précédente : deux champions (pilotes, constructeurs) ; GP inconnu → dernier GP couru ; saison sans course → message |
+| H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
+| H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
+| H21 | Agenda, erreurs | Sans paramètre → 400, GP inconnu → 404, en texte simple |
+| H22 | Agenda, en-tête `Host` malveillant | Jamais recopié dans les liens |
+| H23 | Boutons agenda | Présent sur un GP à venir, absent d'un GP passé ; calendrier avec deux abonnements `webcal://` |
 | H4 | API statut sans `session_key` | 400 et `{"data":null,"error":"…"}` |
 | H5–H6 | API classement | 404 hors démo, 20 pilotes en démo |
 | H7 | API saisons | JSON contenant l'année en cours |
@@ -114,5 +123,6 @@ Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément 
 | R8 | São Paulo 2023 (saison ancienne, sprint) | 5 sessions (essais, 2 qualifications, sprint, course), pilotes à un tour |
 | R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
 | R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
+| R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |
 
 Le live timing réel n'est pas testé : il est mis de côté pour l'instant.
