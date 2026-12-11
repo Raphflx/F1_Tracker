@@ -54,6 +54,30 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
 <header class="page-head">
   <h1 class="display display--l">Calendrier <?= (int)$year ?></h1>
   <p class="lead">Les horaires sont affichés en heure locale du circuit. Ouvrez un Grand Prix pour voir chaque session en heure de France.</p>
+  <p><a class="text-link" href="championship.php?year=<?= (int)$year ?>">Classements du championnat <?= (int)$year ?></a></p>
+
+  <?php if ($season['rounds_total'] > 0): ?>
+    <?php
+      // Abonnement : l'agenda récupère les mises à jour (horaires déplacés, annulations)
+      $fluxSaison  = site_url('api/agenda.php?year=' . (int)$year);
+      $fluxCourses = site_url('api/agenda.php?year=' . (int)$year . '&type=courses');
+      $webcal = static fn(string $url): string => preg_replace('#^https?://#', 'webcal://', $url);
+    ?>
+    <details class="agenda">
+      <summary><?= icon('calendar') ?>Ajouter la saison à mon agenda</summary>
+      <div class="agenda-body">
+        <p class="meta">Abonnez-vous : les horaires s’affichent dans le fuseau de votre appareil et se mettent à jour si une session est déplacée ou annulée.</p>
+        <div class="actions">
+          <a class="btn btn--primary btn--small" href="<?= htmlspecialchars($webcal($fluxSaison), ENT_QUOTES) ?>">Toutes les sessions</a>
+          <a class="btn btn--secondary btn--small" href="<?= htmlspecialchars($webcal($fluxCourses), ENT_QUOTES) ?>">Courses et sprints seulement</a>
+        </div>
+        <label class="agenda-url">
+          Google Agenda ou autre : ajoutez un agenda « à partir de l’URL » avec cette adresse
+          <input type="text" readonly value="<?= htmlspecialchars($fluxSaison, ENT_QUOTES) ?>">
+        </label>
+      </div>
+    </details>
+  <?php endif; ?>
 </header>
 
 <?php if ($errorMessage): ?>

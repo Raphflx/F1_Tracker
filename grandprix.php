@@ -114,6 +114,14 @@ foreach ($sessions as $session) {
     ];
 }
 
+// Au moins une session à venir : l'ajout à l'agenda a un sens
+$aVenir = false;
+foreach ($days as $day) {
+    foreach ($day['sessions'] as $sDay) {
+        if (in_array($sDay['state'], ['next', 'live', 'upcoming'], true)) $aVenir = true;
+    }
+}
+
 $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications', 'Race' => 'Course'];
 $stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session', 'cancelled' => 'Annulée'];
 
@@ -159,7 +167,12 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
     ?>
     <!-- Résultats : une session par bloc dépliable, la plus récente ouverte -->
     <section class="results" aria-labelledby="titre-resultats">
-      <h2 id="titre-resultats" class="results-title">Résultats</h2>
+      <div class="results-head">
+        <h2 id="titre-resultats" class="results-title">Résultats</h2>
+        <?php if ($seasonYear && array_filter($results, static fn($r) => $r['kind'] === 'race')): ?>
+          <a class="text-link" href="championship.php?year=<?= (int)$seasonYear ?>&amp;apres=<?= (int)$meetingKey ?>">Championnat après ce Grand Prix</a>
+        <?php endif; ?>
+      </div>
 
       <?php foreach ($results as $res): ?>
         <?php $kind = $res['kind']; ?>
@@ -171,6 +184,25 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
             <?php endif; ?>
             <?= icon('chevron-right') ?>
           </summary>
+
+          <?php if ($kind === 'race' && $res['session_name'] === 'Race'): ?>
+            <!-- Faits marquants : chargés en asynchrone par script/highlights.js (données lourdes côté OpenF1) -->
+            <section class="highlights" aria-labelledby="titre-faits-<?= (int)$res['session_key'] ?>"
+                     data-highlights data-session-key="<?= (int)$res['session_key'] ?>">
+              <h3 id="titre-faits-<?= (int)$res['session_key'] ?>" class="visually-hidden">Faits marquants de la course</h3>
+              <dl class="highlights-grid" aria-busy="true">
+                <?php foreach (['fastest_lap' => 'Meilleur tour', 'top_speed' => 'Vitesse de pointe', 'fastest_stop' => 'Arrêt le plus rapide', 'overtakes' => 'Dépassements'] as $cle => $libelle): ?>
+                  <div class="highlight" data-fait="<?= $cle ?>">
+                    <dt><?= $libelle ?></dt>
+                    <dd class="hl-value"><span class="skeleton skeleton--line"></span></dd>
+                    <dd class="hl-detail"><span class="skeleton skeleton--line"></span></dd>
+                  </div>
+                <?php endforeach; ?>
+              </dl>
+              <p class="highlights-error meta" role="status" hidden></p>
+              <noscript><p class="meta">Les faits marquants s’affichent avec JavaScript activé.</p></noscript>
+            </section>
+          <?php endif; ?>
 
           <div class="results-scroll">
             <table class="results-table results-table--<?= $kind ?>">
@@ -211,11 +243,15 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
                   <tr<?= $classe ?><?= $r['team_colour'] ? ' data-team-colour="' . htmlspecialchars($r['team_colour'], ENT_QUOTES) . '"' : '' ?>>
                     <td class="rt-pos"><?= $r['position'] !== null ? (int)$r['position'] : '—' ?></td>
                     <th scope="row" class="rt-driver">
-                      <span class="rt-driver-in">
+                      <?php if ($seasonYear && $seasonYear >= 2023): ?>
+                        <a class="rt-driver-in driver-link" href="driver.php?year=<?= (int)$seasonYear ?>&amp;number=<?= (int)$r['driver_number'] ?>">
+                      <?php else: ?>
+                        <span class="rt-driver-in">
+                      <?php endif; ?>
                         <span class="st-team-bar" aria-hidden="true"></span>
                         <strong><?= htmlspecialchars($r['acronym'], ENT_QUOTES) ?></strong>
                         <span class="rt-name"><?= htmlspecialchars($r['name'], ENT_QUOTES) ?></span>
-                      </span>
+                      <?= $seasonYear && $seasonYear >= 2023 ? '</a>' : '</span>' ?>
                     </th>
                     <td class="rt-team"><?= htmlspecialchars($r['team'] ?: '—', ENT_QUOTES) ?></td>
                     <?php if ($kind === 'race'): ?>
@@ -274,6 +310,15 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
         <span><span class="hide-mobile">Heure de </span>France</span>
       </div>
 
+      <?php if ($aVenir): ?>
+        <!-- Toutes les sessions du week-end dans l'agenda de l'utilisateur (fichier .ics) -->
+        <p class="schedule-agenda">
+          <a class="btn btn--secondary btn--small" href="api/agenda.php?meeting_key=<?= (int)$meetingKey ?>" download>
+            <?= icon('calendar') ?>Ajouter à mon agenda
+          </a>
+        </p>
+      <?php endif; ?>
+
       <?php if (empty($days)): ?>
         <p class="schedule-empty">Les sessions de ce Grand Prix ne sont pas encore publiées.</p>
       <?php else: ?>
@@ -315,6 +360,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
 
 <?php if ($results): ?>
 <script src="script/team-colours.js"></script>
+<script src="script/highlights.js"></script>
 <?php endif; ?>
 
 <?php

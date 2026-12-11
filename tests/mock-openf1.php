@@ -8,9 +8,12 @@ declare(strict_types=1);
 | Données fictives, datées par rapport à maintenant : saison en cours terminée
 | sauf la dernière manche (dans 1 jour) et saison précédente complète.
 | Sessions terminées : résultats et pilotes fictifs (session_result, drivers ;
-| course : 3 pilotes à un tour, 1 abandon).
+| course : 3 pilotes à un tour, 1 abandon ; à partir du 6e GP, le pilote 2 gagne et
+| prend la tête au dernier GP couru) et championnats cumulés (championship_drivers / _teams).
 | Saison en cours : le Japanese Grand Prix est annulé (comme OpenF1 : is_cancelled
 | sur le meeting et sur chacune de ses sessions).
+|
+| Filtres comme OpenF1 (égalité, bornes >= / <=) ; aucune ligne → 404 « No results found ».
 |
 | Pilotage (dossier $MOCK_CTRL, /tmp/f1-mock par défaut) :
 |   delay_ms : latence ajoutée à chaque réponse (ms)
@@ -86,12 +89,6 @@ foreach ([$anneeCourante - 1, $anneeCourante] as $annee) {
     }
 }
 
-$filtrer = static fn(array $liste): array => array_values(array_filter($liste, static function ($r) use ($q) {
-    foreach (['year', 'meeting_key', 'session_key'] as $k) {
-        if (isset($q[$k]) && (string)$r[$k] !== (string)$q[$k]) return false;
-    }
-    return true;
-}));
 
 // Pilotes et résultats fictifs (aucun nom réel) pour les sessions terminées
 $pilotesFictifs = [];
@@ -103,7 +100,13 @@ foreach (range(1, 20) as $i) {
 $resultats = [];
 foreach ($sessions as $s) {
     if (strtotime($s['date_end']) > time() || $s['is_cancelled']) continue;
-    foreach ($pilotesFictifs as $k => $p) {
+    // Courses à partir du 6e GP : le pilote 2 gagne, le pilote 1 finit 3e. Le pilote 2
+    // prend la tête du championnat au dernier GP couru (index 8) : ▲1 / ▼1.
+    $ordre = $pilotesFictifs;
+    if ($s['session_type'] === 'Race' && ($s['meeting_key'] % 100) >= 6) {
+        [$ordre[0], $ordre[1], $ordre[2]] = [$pilotesFictifs[1], $pilotesFictifs[2], $pilotesFictifs[0]];
+    }
+    foreach ($ordre as $k => $p) {
         $r = ['meeting_key' => $s['meeting_key'], 'session_key' => $s['session_key'], 'driver_number' => $p['driver_number'],
               'position' => $k + 1, 'dnf' => false, 'dns' => false, 'dsq' => false];
         if ($s['session_type'] === 'Race') {
@@ -119,14 +122,119 @@ foreach ($sessions as $s) {
         $resultats[] = $r;
     }
 }
+// Championnats : points cumulés des courses terminées de la saison, jusqu'au GP demandé
+$championnat = static function (int $mk, string $type) use ($resultats, $sessions, $pilotesFictifs): array {
+    $annee = intdiv($mk, 100);
+    $courses = [];
+    foreach ($sessions as $s) {
+        if ($s['session_type'] === 'Race' && $s['year'] === $annee && $s['meeting_key'] <= $mk) $courses[$s['session_key']] = $s['meeting_key'];
+    }
+    $avant = $apres = [];
+    foreach ($pilotesFictifs as $p) { $avant[$p['driver_number']] = $apres[$p['driver_number']] = 0.0; }
+    $courueIci = false;
+    foreach ($resultats as $r) {
+        if (!isset($courses[$r['session_key']])) continue;
+        $apres[$r['driver_number']] += $r['points'];
+        if ($courses[$r['session_key']] < $mk) $avant[$r['driver_number']] += $r['points'];
+        else $courueIci = true;
+    }
+    if (!$courueIci) return [];
+    $equipe = array_column($pilotesFictifs, 'team_name', 'driver_number');
+    if ($type === 'teams') {
+        $somme = static function (array $pts) use ($equipe): array { $t = []; foreach ($pts as $n => $v) { $t[$equipe[$n]] = ($t[$equipe[$n]] ?? 0) + $v; } return $t; };
+        [$avant, $apres] = [$somme($avant), $somme($apres)];
+    }
+    $rang = static function (array $pts): array { arsort($pts); return array_flip(array_map('strval', array_keys($pts))); };
+    [$rAvant, $rApres] = [$rang($avant), $rang($apres)];
+    $cle = $type === 'teams' ? 'team_name' : 'driver_number';
+    $out = [];
+    foreach ($apres as $k => $v) {
+        $out[] = ['meeting_key' => $mk, 'session_key' => $mk * 10 + 4, $cle => $type === 'teams' ? (string)$k : (int)$k,
+                  'position_start' => $rAvant[(string)$k] + 1, 'position_current' => $rApres[(string)$k] + 1,
+                  'points_start' => $avant[$k], 'points_current' => $v];
+    }
+    return $out;
+};
+
+// Faits marquants des courses terminées : 3 tours par pilote, arrêts et dépassements.
+// Attendus : meilleur tour P03 (79.5 s, tour 2), vitesse P05 (335 km/h), arrêt le plus
+// rapide P07 (2.1 s, tour 2 ; 1.2 s de P08 ignoré), 12 dépassements dont 5 par P04.
+$courseTerminee = static function (int $sk) use ($sessions): bool {
+    foreach ($sessions as $s) {
+        if ($s['session_key'] === $sk) return $s['session_type'] === 'Race' && !$s['is_cancelled'] && strtotime($s['date_end']) < time();
+    }
+    return false;
+};
+$faitsCourse = static function (string $type, int $sk) use ($pilotesFictifs): array {
+    $out = [];
+    foreach ($pilotesFictifs as $k => $p) {
+        $n = $p['driver_number'];
+        if ($type === 'laps') {
+            foreach ([1, 2, 3] as $tour) {
+                $out[] = ['session_key' => $sk, 'driver_number' => $n, 'lap_number' => $tour,
+                          'lap_duration' => $k === 2 && $tour === 2 ? 79.5 : 81 + $k * 0.1 + $tour * 0.01,
+                          'st_speed' => $k === 4 && $tour === 3 ? 335 : 310 + $k];
+            }
+        } elseif ($type === 'pit' && $k < 10) {
+            $out[] = ['session_key' => $sk, 'driver_number' => $n, 'lap_number' => 2,
+                      'stop_duration' => [6 => 2.1, 7 => 1.2][$k] ?? 3.0, 'pit_duration' => 22.0, 'lane_duration' => 22.0];
+        }
+    }
+    if ($type === 'overtakes') {
+        foreach ([14, 14, 14, 14, 14, 11, 12, 13, 15, 16, 17, 18] as $i => $n) {
+            $out[] = ['session_key' => $sk, 'overtaking_driver_number' => $n, 'overtaken_driver_number' => 20, 'position' => $i + 1];
+        }
+    }
+    return $out;
+};
+
 $pilotesDuMeeting = static fn($mk) => array_map(static fn($p) => $p + ['meeting_key' => (int)$mk, 'session_key' => (int)$mk * 10], $pilotesFictifs);
 
-echo json_encode(match ($path) {
-    '/v1/meetings' => $filtrer($meetings),
-    '/v1/sessions' => $filtrer($sessions),
-    '/v1/session_result' => array_values(array_filter($resultats, static fn($r) => !isset($q['meeting_key']) || (string)$r['meeting_key'] === (string)$q['meeting_key'])),
-    '/v1/drivers'  => isset($q['meeting_key']) ? $pilotesDuMeeting($q['meeting_key']) : [],
+// Pilotes de toute la saison (une entrée par course terminée), pour drivers?driver_number=
+$pilotesSaison = [];
+foreach ($sessions as $s) {
+    if ($s['session_type'] !== 'Race') continue;
+    foreach ($pilotesFictifs as $p) {
+        $pilotesSaison[] = $p + ['meeting_key' => $s['meeting_key'], 'session_key' => $s['session_key']];
+    }
+}
+
+$reponse = match ($path) {
+    '/v1/meetings' => $meetings,
+    '/v1/sessions' => $sessions,
+    '/v1/session_result' => $resultats,
+    '/v1/championship_drivers' => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'drivers') : [],
+    '/v1/championship_teams'   => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'teams') : [],
+    '/v1/laps', '/v1/pit', '/v1/overtakes' => isset($q['session_key']) && $courseTerminee((int)$q['session_key'])
+        ? $faitsCourse(substr($path, 4), (int)$q['session_key']) : [],
+    '/v1/drivers'  => isset($q['meeting_key']) && !isset($q['driver_number']) ? $pilotesDuMeeting($q['meeting_key']) : $pilotesSaison,
     '/v1/weather'  => [['date' => gmdate('Y-m-d\TH:i:s+00:00', time() - 60), 'track_temp' => 31.4, 'air_temp' => 26.1, 'humidity' => 58, 'wind_speed' => 3.1]],
     default        => [],
-});
+};
+
+// Filtres comme OpenF1 : égalité sur tout champ présent (year, meeting_key, driver_number…)
+// et bornes « champ>=valeur » / « champ<=valeur » (parse_str donne « champ> » / « champ< »)
+$reponse = array_values(array_filter($reponse, static function ($r) use ($q) {
+    foreach ($q as $cle => $valeur) {
+        $valeur = (string)$valeur;
+        if (str_ends_with($cle, '>')) {
+            $champ = substr($cle, 0, -1);
+            if (isset($r[$champ]) && $r[$champ] < ltrim($valeur, '=')) return false;
+        } elseif (str_ends_with($cle, '<')) {
+            $champ = substr($cle, 0, -1);
+            if (isset($r[$champ]) && $r[$champ] > ltrim($valeur, '=')) return false;
+        } elseif (array_key_exists($cle, $r) && (string)$r[$cle] !== $valeur) {
+            return false;
+        }
+    }
+    return true;
+}));
+
+// Comme OpenF1 : aucune ligne → 404 {"detail":"No results found."}
+if ($reponse === []) {
+    http_response_code(404);
+    echo '{"detail":"No results found."}';
+    return true;
+}
+echo json_encode($reponse);
 return true;

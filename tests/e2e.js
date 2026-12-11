@@ -33,7 +33,7 @@ function verifier(id, libelle, attendu, obtenu) {
     (ok ? '' : `\n       attendu : ${JSON.stringify(attendu)}\n       obtenu  : ${JSON.stringify(obtenu)}`));
 }
 
-const PAGES = ['index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'championship.php', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
   `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(18, 20, 23)';
@@ -109,7 +109,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (9 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (11 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
 
@@ -206,6 +206,21 @@ const CLAIR = 'rgb(241, 242, 243)';
       }
       verifier('E11', 'Résultats : course ouverte, une 2e session s\'ouvre au clic, couleurs d\'écuries ≥ 3:1 (clair, sombre)',
         [[1, 2, true], [1, 2, true]], resultats);
+    }
+
+    // --- E12 Faits marquants : chargés en asynchrone, emplacements gris remplacés ------
+    {
+      const p = await navigateur.newPage();
+      await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, { waitUntil: 'networkidle' });
+      await p.waitForSelector('.highlights-grid:not([aria-busy])', { timeout: 10000 }).catch(() => {});
+      const etat = await p.evaluate(() => ({
+        valeurs: [...document.querySelectorAll('.hl-value')].map((n) => n.textContent.trim()),
+        gris: document.querySelectorAll('.highlights .skeleton').length,
+        couleurs: [...document.querySelectorAll('.hl-driver')].every((n) => n.style.getPropertyValue('--team') !== ''),
+      }));
+      verifier('E12', 'Faits marquants : 4 valeurs affichées, plus d\'emplacement gris, pilotes colorés',
+        { valeurs: ['1:19.500', '335 km/h', '2,1 s', '12'], gris: 0, couleurs: true }, etat);
+      await p.close();
     }
 
     // --- E10 Lien d'évitement visible au clavier -------------------------------------
