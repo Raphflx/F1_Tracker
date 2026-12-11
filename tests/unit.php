@@ -100,6 +100,35 @@ verifier('U9c', 'Championnat : affichage des points marqués et des places',
      preg_match('/ch-move--down.*▼2.*Perd 2 places</', format_positions_gained_html(-2)) ? 'down' : 'non',
      str_contains(format_positions_gained_html(0), 'Même place') ? 'same' : 'non']);
 
+// Faits marquants d'une course
+$tours = [
+    ['driver_number' => 1, 'lap_number' => 1, 'lap_duration' => 95.0, 'st_speed' => 300],
+    ['driver_number' => 1, 'lap_number' => 2, 'lap_duration' => 81.2, 'st_speed' => 318],
+    ['driver_number' => 4, 'lap_number' => 2, 'lap_duration' => 80.9, 'st_speed' => null],
+    ['driver_number' => 4, 'lap_number' => 3, 'lap_duration' => null, 'st_speed' => 331],
+];
+$arrets = [
+    ['driver_number' => 1, 'lap_number' => 10, 'stop_duration' => 2.4, 'pit_duration' => 21.0],
+    ['driver_number' => 4, 'lap_number' => 12, 'stop_duration' => 1.1, 'pit_duration' => 20.0], // valeur aberrante ignorée
+    ['driver_number' => 7, 'lap_number' => 14, 'stop_duration' => 2.2, 'pit_duration' => 22.5],
+];
+$depassements = [['overtaking_driver_number' => 4], ['overtaking_driver_number' => 1], ['overtaking_driver_number' => 4]];
+$faits = race_highlights_compute($tours, $arrets, $depassements);
+verifier('U9h', 'Faits marquants : meilleur tour, vitesse de pointe, arrêt (aberrant ignoré), dépassements',
+    [[4, 80.9, 2], [4, 331], [7, 2.2, 14, 'stop'], [3, 4, 2]],
+    [[$faits['fastest_lap']['driver_number'], $faits['fastest_lap']['time'], $faits['fastest_lap']['lap']],
+     [$faits['top_speed']['driver_number'], $faits['top_speed']['speed']],
+     [$faits['fastest_stop']['driver_number'], $faits['fastest_stop']['duration'], $faits['fastest_stop']['lap'], $faits['fastest_stop']['kind']],
+     [$faits['overtakes']['count'], $faits['overtakes']['driver_number'], $faits['overtakes']['driver_count']]]);
+$sansArret = race_highlights_compute([], [
+    ['driver_number' => 1, 'lap_number' => 1, 'stop_duration' => null, 'pit_duration' => 17.0], // drapeau rouge au 1er tour : ignoré
+    ['driver_number' => 9, 'lap_number' => 20, 'stop_duration' => null, 'pit_duration' => 22.9],
+], []);
+verifier('U9i', 'Faits marquants avant 2025 : temps dans la voie (1er tour ignoré), données absentes → null',
+    [[9, 22.9, 'lane'], null, null, null],
+    [[$sansArret['fastest_stop']['driver_number'], $sansArret['fastest_stop']['duration'], $sansArret['fastest_stop']['kind']],
+     $sansArret['fastest_lap'], $sansArret['top_speed'], $sansArret['overtakes']]);
+
 // iCalendar
 verifier('U9d', 'iCalendar : échappement (virgule, point-virgule, antislash, retour à la ligne)',
     'Yas Marina\\, Abu Dhabi\\; a\\\\b\\nligne 2', ics_escape("Yas Marina, Abu Dhabi; a\\b\nligne 2"));

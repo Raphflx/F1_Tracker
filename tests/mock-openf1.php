@@ -160,6 +160,38 @@ $championnat = static function (int $mk, string $type) use ($resultats, $session
     return $out;
 };
 
+// Faits marquants des courses terminées : 3 tours par pilote, arrêts et dépassements.
+// Attendus : meilleur tour P03 (79.5 s, tour 2), vitesse P05 (335 km/h), arrêt le plus
+// rapide P07 (2.1 s, tour 2 ; 1.2 s de P08 ignoré), 12 dépassements dont 5 par P04.
+$courseTerminee = static function (int $sk) use ($sessions): bool {
+    foreach ($sessions as $s) {
+        if ($s['session_key'] === $sk) return $s['session_type'] === 'Race' && !$s['is_cancelled'] && strtotime($s['date_end']) < time();
+    }
+    return false;
+};
+$faitsCourse = static function (string $type, int $sk) use ($pilotesFictifs): array {
+    $out = [];
+    foreach ($pilotesFictifs as $k => $p) {
+        $n = $p['driver_number'];
+        if ($type === 'laps') {
+            foreach ([1, 2, 3] as $tour) {
+                $out[] = ['session_key' => $sk, 'driver_number' => $n, 'lap_number' => $tour,
+                          'lap_duration' => $k === 2 && $tour === 2 ? 79.5 : 81 + $k * 0.1 + $tour * 0.01,
+                          'st_speed' => $k === 4 && $tour === 3 ? 335 : 310 + $k];
+            }
+        } elseif ($type === 'pit' && $k < 10) {
+            $out[] = ['session_key' => $sk, 'driver_number' => $n, 'lap_number' => 2,
+                      'stop_duration' => [6 => 2.1, 7 => 1.2][$k] ?? 3.0, 'pit_duration' => 22.0, 'lane_duration' => 22.0];
+        }
+    }
+    if ($type === 'overtakes') {
+        foreach ([14, 14, 14, 14, 14, 11, 12, 13, 15, 16, 17, 18] as $i => $n) {
+            $out[] = ['session_key' => $sk, 'overtaking_driver_number' => $n, 'overtaken_driver_number' => 20, 'position' => $i + 1];
+        }
+    }
+    return $out;
+};
+
 $pilotesDuMeeting = static fn($mk) => array_map(static fn($p) => $p + ['meeting_key' => (int)$mk, 'session_key' => (int)$mk * 10], $pilotesFictifs);
 
 echo json_encode(match ($path) {
@@ -168,6 +200,8 @@ echo json_encode(match ($path) {
     '/v1/session_result' => array_values(array_filter($resultats, static fn($r) => !isset($q['meeting_key']) || (string)$r['meeting_key'] === (string)$q['meeting_key'])),
     '/v1/championship_drivers' => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'drivers') : [],
     '/v1/championship_teams'   => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'teams') : [],
+    '/v1/laps', '/v1/pit', '/v1/overtakes' => isset($q['session_key']) && $courseTerminee((int)$q['session_key'])
+        ? $faitsCourse(substr($path, 4), (int)$q['session_key']) : [],
     '/v1/drivers'  => isset($q['meeting_key']) ? $pilotesDuMeeting($q['meeting_key']) : [],
     '/v1/weather'  => [['date' => gmdate('Y-m-d\TH:i:s+00:00', time() - 60), 'track_temp' => 31.4, 'air_temp' => 26.1, 'humidity' => 58, 'wind_speed' => 3.1]],
     default        => [],

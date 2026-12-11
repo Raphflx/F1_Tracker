@@ -85,6 +85,17 @@ verifier H3h "Championnat : le pilote 2 prend la tête au dernier GP (▲1 / ▼
 verifier H3i "Championnat : saison précédente complète (champion), GP inconnu ignoré, saison vide" "2 1 1" \
   "$(page "championship.php?year=$((ANNEE - 1))" | grep -c 'Champion :') $(page "championship.php?year=$ANNEE&apres=999" | grep -c 'après la manche 7 sur 8') $(page 'championship.php?year=2030' | grep -c 'Aucun classement publié')"
 
+# --- Faits marquants -------------------------------------------------------
+COURSE_PASSEE=$((ANNEE * 1000 + 84))
+hl=$(page "api/race_highlights.php?session_key=$COURSE_PASSEE")
+verifier H24 "Faits marquants : meilleur tour P03 79.5 s, vitesse P05 335, arrêt P07 2.1 s, 12 dépassements dont 5 par P04" \
+  "P03 79.5 2 | P05 335 | P07 2.1 stop | 12 P04 5" \
+  "$(echo "$hl" | php -r '$d=json_decode(stream_get_contents(STDIN),true)["data"]; $f=$d["fastest_lap"]; $v=$d["top_speed"]; $a=$d["fastest_stop"]; $o=$d["overtakes"]; echo "{$f["acronym"]} {$f["time"]} {$f["lap"]} | {$v["acronym"]} {$v["speed"]} | {$a["acronym"]} {$a["duration"]} {$a["kind"]} | {$o["count"]} {$o["acronym"]} {$o["driver_count"]}";')"
+verifier H25 "Faits marquants : sans session → 400 ; essais, course à venir ou annulée → 404" "400 404 404 404" \
+  "$(code api/race_highlights.php) $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 80))") $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 94))") $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 24))")"
+verifier H26 "Faits marquants : bloc sur la course d'un GP passé (1, avec 4 tuiles), aucun sur un GP à venir" "1 4 0" \
+  "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'data-highlights ') $(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'class=\"highlight\" data-fait') $(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c 'data-highlights ')"
+
 # --- Agenda (.ics) --------------------------------------------------------
 hdr=$(curl -s -D - -o /dev/null "$APP/api/agenda.php?meeting_key=$DERNIER_GP")
 ics1=$(page "api/agenda.php?meeting_key=$DERNIER_GP"); ics2=$(page "api/agenda.php?meeting_key=$DERNIER_GP")

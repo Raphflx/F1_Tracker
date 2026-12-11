@@ -1031,3 +1031,101 @@ function f1_get_agenda(?int $year, ?int $meetingKey, bool $coursesSeules = false
     usort($evenements, static fn($a, $b) => strtotime($a['start']) <=> strtotime($b['start']));
     return [$nom, $evenements, slugify($base) . '.ics'];
 }
+
+/**
+ * Faits marquants d'une course, à partir des lignes brutes OpenF1 (fonction pure,
+ * testée dans tests/unit.php) :
+ *   fastest_lap  : [driver_number, time, lap]     — tour le plus rapide
+ *   top_speed    : [driver_number, speed]         — vitesse maximale au piège à vitesse (st_speed)
+ *   fastest_stop : [driver_number, duration, lap, kind] — arrêt le plus court : temps à l'arrêt
+ *                  (kind 'stop', depuis 2025) ou, à défaut, temps dans la voie des stands ('lane')
+ *   overtakes    : [count, driver_number, driver_count] — total et pilote qui a le plus dépassé
+ * Chaque entrée vaut null si la donnée manque.
+ */
+function race_highlights_compute(array $tours, array $arrets, array $depassements): array
+{
+    $meilleur = null;
+    $vitesse  = null;
+    foreach ($tours as $t) {
+        $d = isset($t['lap_duration']) && is_numeric($t['lap_duration']) ? (float)$t['lap_duration'] : null;
+        if ($d !== null && $d > 0 && ($meilleur === null || $d < $meilleur['time'])) {
+            $meilleur = ['driver_number' => (int)$t['driver_number'], 'time' => round($d, 3), 'lap' => (int)($t['lap_number'] ?? 0)];
+        }
+        $v = isset($t['st_speed']) && is_numeric($t['st_speed']) ? (int)$t['st_speed'] : null;
+        if ($v !== null && $v > 0 && ($vitesse === null || $v > $vitesse['speed'])) {
+            $vitesse = ['driver_number' => (int)$t['driver_number'], 'speed' => $v];
+        }
+    }
+
+    // Arrêt le plus court : temps à l'arrêt s'il existe (≥ 1,5 s pour écarter les valeurs aberrantes),
+    // sinon temps passé dans la voie des stands
+    $arret = null;
+    $avecArret = array_filter($arrets, static fn($a) => isset($a['stop_duration']) && is_numeric($a['stop_duration']) && (float)$a['stop_duration'] >= 1.5);
+    $source = $avecArret ? 'stop' : 'lane';
+    // Sans temps à l'arrêt, les passages du 1er tour sont ignorés : ce sont souvent des
+    // rentrées au stand sous drapeau rouge, pas des arrêts
+    $candidats = $avecArret ?: array_filter($arrets, static fn($a) => (int)($a['lap_number'] ?? 0) > 1);
+    foreach ($candidats as $a) {
+        $d = $source === 'stop' ? (float)$a['stop_duration'] : (is_numeric($a['pit_duration'] ?? null) ? (float)$a['pit_duration'] : null);
+        if ($d !== null && $d > 0 && ($arret === null || $d < $arret['duration'])) {
+            $arret = ['driver_number' => (int)$a['driver_number'], 'duration' => round($d, 1), 'lap' => (int)($a['lap_number'] ?? 0), 'kind' => $source];
+        }
+    }
+
+    $parPilote = [];
+    foreach ($depassements as $o) {
+        $n = (int)($o['overtaking_driver_number'] ?? 0);
+        if ($n > 0) $parPilote[$n] = ($parPilote[$n] ?? 0) + 1;
+    }
+    arsort($parPilote);
+    $depasse = $depassements ? [
+        'count'         => count($depassements),
+        'driver_number' => $parPilote ? (int)array_key_first($parPilote) : null,
+        'driver_count'  => $parPilote ? (int)reset($parPilote) : null,
+    ] : null;
+
+    return ['fastest_lap' => $meilleur, 'top_speed' => $vitesse, 'fastest_stop' => $arret, 'overtakes' => $depasse];
+}
+
+/**
+ * Faits marquants d'une course terminée (session OpenF1 de type Race), avec le nom,
+ * l'acronyme, l'écurie et la couleur de chaque pilote cité. null si la session n'est
+ * pas une course terminée.
+ */
+function f1_get_race_highlights(int $sessionKey): ?array
+{
+    $session = openf1_get('sessions?session_key=' . $sessionKey)[0] ?? null;
+    $fin = $session ? strtotime((string)($session['date_end'] ?? '')) : false;
+    if (!$session || ($session['session_type'] ?? '') !== 'Race' || !empty($session['is_cancelled']) || !$fin || $fin > time()) {
+        return null;
+    }
+
+    // Course finie depuis plus de 6 h : ces données ne bougent plus
+    $ttl = $fin < time() - 6 * 3600 ? CACHE_TTL_FINISHED : 600;
+    $q   = 'session_key=' . $sessionKey;
+    $faits = race_highlights_compute(
+        openf1_get('laps?' . $q, $ttl),
+        openf1_get('pit?' . $q, $ttl),
+        openf1_get('overtakes?' . $q, $ttl)
+    );
+
+    $pilotes = [];
+    foreach (openf1_get('drivers?meeting_key=' . (int)$session['meeting_key'], $ttl) as $d) {
+        $n = (int)($d['driver_number'] ?? 0);
+        if ($n > 0 && (!isset($pilotes[$n]) || (int)($d['session_key'] ?? 0) >= (int)($pilotes[$n]['session_key'] ?? 0))) {
+            $pilotes[$n] = $d;
+        }
+    }
+
+    foreach ($faits as &$f) {
+        if ($f === null || empty($f['driver_number'])) continue;
+        $d = $pilotes[$f['driver_number']] ?? [];
+        $f['acronym']     = (string)($d['name_acronym'] ?? $f['driver_number']);
+        $f['name']        = trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: ('Pilote ' . $f['driver_number']);
+        $f['team']        = (string)($d['team_name'] ?? '');
+        $f['team_colour'] = team_colour_hex($d['team_colour'] ?? null);
+    }
+    unset($f);
+
+    return $faits;
+}

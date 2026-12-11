@@ -145,6 +145,28 @@ verifier('R11', "Agenda $annee : une entrée par session, annulations marquées,
     [substr_count($icsReel, "BEGIN:VEVENT\r\n"), substr_count($icsReel, "STATUS:CANCELLED\r\n"),
      max(array_map('strlen', explode("\r\n", $icsReel))) <= 75]);
 
+// Faits marquants : course d'Abu Dhabi 2026 (temps à l'arrêt disponible) et São Paulo 2023
+// (temps dans la voie des stands, 1er tour ignoré) — valeurs dans des bornes réalistes
+$borne = static fn(?array $f): bool => $f !== null
+    && $f['fastest_lap']['time'] > 60 && $f['fastest_lap']['time'] < 130
+    && $f['top_speed']['speed'] > 250 && $f['top_speed']['speed'] < 380
+    && $f['overtakes']['count'] > 0 && !str_starts_with($f['fastest_lap']['name'], 'Pilote ');
+$courseDerniere = null;
+foreach (array_reverse($saison['meetings']) as $m) {
+    if ($m['state'] !== 'past' || $m['round'] === null) continue;
+    foreach (f1_get_meeting((int)$m['meeting_key'])['sessions'] as $s) {
+        if ($s['session_name'] === 'Race') { $courseDerniere = (int)$s['session_key']; break 2; }
+    }
+}
+$f26 = $courseDerniere ? f1_get_race_highlights($courseDerniere) : null;
+$sessions23 = $sp2023 ? f1_get_meeting((int)$sp2023[0]['meeting_key'])['sessions'] : [];
+$course23 = array_values(array_filter($sessions23, static fn($s) => $s['session_name'] === 'Race'))[0]['session_key'] ?? null;
+$f23 = $course23 ? f1_get_race_highlights((int)$course23) : null;
+verifier('R12', "Faits marquants : dernière course $annee (arrêt à l'arrêt 1,5–6 s) et São Paulo 2023 (voie des stands, après le 1er tour)",
+    [true, 'stop', true, true, 'lane', true],
+    [$borne($f26), $f26['fastest_stop']['kind'] ?? null, ($f26['fastest_stop']['duration'] ?? 0) >= 1.5 && ($f26['fastest_stop']['duration'] ?? 9) <= 6,
+     $borne($f23), $f23['fastest_stop']['kind'] ?? null, ($f23['fastest_stop']['lap'] ?? 0) > 1]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);

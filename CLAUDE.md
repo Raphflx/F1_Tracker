@@ -32,6 +32,7 @@ F1_Tracker/
 │   ├── livetiming_focus.php  # ?year= (optionnel) — session focus + statut
 │   ├── livetiming_status.php # ?session_key= — météo, état piste, tours (+ stale_since)
 │   ├── livetiming_classification.php # ?session_key=&demo= — classement (mode démo uniquement)
+│   ├── race_highlights.php   # ?session_key= — faits marquants d'une course terminée
 │   └── agenda.php            # ?meeting_key= | ?year=[&type=courses] — export iCalendar (.ics), seule réponse non JSON
 ├── lib/
 │   ├── openf1.php      # ← Tous les appels à l'API F1 (OpenF1) + services métier (f1_get_*)
@@ -47,6 +48,7 @@ F1_Tracker/
 │   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
 │   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
 │   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — grandprix.php, championship.php, livetiming.php
+│   ├── highlights.js     # Faits marquants d'une course, chargés en asynchrone (grandprix.php)
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
@@ -92,6 +94,7 @@ F1_Tracker/
 | Résultats des sessions terminées (essais, qualifications, sprint, course) | ✅ Terminé |
 | Championnats pilotes et constructeurs (après chaque Grand Prix, depuis 2023) | ✅ Terminé |
 | Ajout à l'agenda (.ics par Grand Prix, abonnement à la saison) | ✅ Terminé |
+| Faits marquants d'une course (meilleur tour, vitesse de pointe, arrêt le plus rapide, dépassements) | ✅ Terminé |
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
@@ -136,6 +139,12 @@ F1_Tracker/
 - Trois formes : course et sprint (temps du vainqueur, écarts, « +1 tour », points), qualifications (Q1/Q2/Q3), essais (meilleur tour, écart). Non classés en fin de tableau : « Abandon », « Non partant », « Disqualifié ».
 - Affichage : une session par `<details>`, la dernière terminée ouverte ; en mobile, seulement position, pilote, temps (et points). Formatage : `format_lap_time()`, `format_race_duration()`, `format_gap()` (`lib/datetime.php`), `format_points()` (`lib/text.php`).
 - Couleurs d'écuries : attribut `data-team-colour`, appliqué par `script/team-colours.js` (pas de style en ligne, CSP).
+
+### Faits marquants d'une course
+- `race_highlights_compute()` (fonction pure) sur `laps`, `pit` et `overtakes` d'une session de course : meilleur tour, vitesse maximale au piège à vitesse (`st_speed`), arrêt le plus court, total des dépassements et pilote qui en a fait le plus. Arrêt : `stop_duration` (temps à l'arrêt, ≥ 1,5 s pour écarter les valeurs aberrantes) quand il existe, sinon `pit_duration` (temps dans la voie des stands) hors 1er tour (rentrées sous drapeau rouge).
+- `f1_get_race_highlights()` ajoute nom, acronyme, écurie et couleur des pilotes cités ; `null` si la session n'est pas une course terminée. Cache : 30 j une fois la course finie depuis plus de 6 h, sinon 10 min.
+- Les tours pèsent plusieurs centaines de Ko : chargement **asynchrone** par `script/highlights.js` (`api/race_highlights.php`), dans le bloc de la course principale, quand il est ouvert. Quatre tuiles avec emplacements gris pendant le chargement ; message sans JavaScript.
+- « Dépassements » : nombre fourni par OpenF1 (endpoint `overtakes`), changements de position compris.
 
 ### Championnat (`championship.php`)
 - Service `f1_get_championship($annee, $meetingKey)` : `championship_drivers` et `championship_teams` du Grand Prix choisi (par défaut le dernier couru ; s'il n'est pas encore publié, le précédent), plus `drivers?meeting_key=` pour les noms et couleurs. Les pilotes classés mais absents de ce week-end sont retrouvés par `drivers?driver_number=&meeting_key>=&meeting_key<=` (dernière apparition dans la saison). Cache : 30 j une fois le week-end fini depuis plus de 6 h, sinon 10 min.

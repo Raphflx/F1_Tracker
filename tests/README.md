@@ -34,6 +34,8 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
 | U9b | Championnat (week-end avec sprint) | Points du sprint et de la course cumulés (+33), places gagnées ou perdues, écart au leader |
+| U9h | Faits marquants | Meilleur tour, vitesse de pointe, arrêt le plus court (temps à l'arrêt < 1,5 s ignoré), total des dépassements et pilote qui en a fait le plus |
+| U9i | Faits marquants avant 2025 | Temps dans la voie des stands, passages du 1er tour ignorés (drapeau rouge) ; données absentes → `null` |
 | U9d | iCalendar : échappement | `,` `;` `\` et retour à la ligne échappés |
 | U9e | iCalendar : repli des lignes | 75 octets maximum, aucun caractère UTF-8 coupé, texte reconstitué à l'identique |
 | U9f | iCalendar : fichier complet | 2 événements, heures converties en UTC, « Annulée : » + `STATUS:CANCELLED`, fins de ligne CRLF uniquement |
@@ -69,6 +71,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H3g | Championnat | 20 pilotes, 10 écuries, « après la manche 7 sur 8 », pas encore de champion |
 | H3h | Championnat après le dernier GP | Le pilote 2 prend la tête : ▲1 et ▼1, +25 points |
 | H3i | Championnat, autres cas | Saison précédente : deux champions (pilotes, constructeurs) ; GP inconnu → dernier GP couru ; saison sans course → message |
+| H24 | API faits marquants | Meilleur tour P03 (79,5 s, tour 2), vitesse P05 (335 km/h), arrêt P07 (2,1 s), 12 dépassements dont 5 par P04 |
+| H25 | API faits marquants, erreurs | Sans session → 400 ; essais, course à venir ou annulée → 404 |
+| H26 | Bloc faits marquants | Sur la course d'un GP passé (4 tuiles), absent d'un GP à venir |
 | H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
 | H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
 | H21 | Agenda, erreurs | Sans paramètre → 400, GP inconnu → 404, en texte simple |
@@ -103,6 +108,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E8 | Cascade | Saison précédente > Italian Grand Prix : 5 sessions, la course est affichée |
 | E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), Échap ferme (focus rendu au plan) |
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
+| E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
 
 ### Contrastes (`contrast.py`)
@@ -123,6 +129,7 @@ Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément 
 | R8 | São Paulo 2023 (saison ancienne, sprint) | 5 sessions (essais, 2 qualifications, sprint, course), pilotes à un tour |
 | R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
 | R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
+| R12 | Faits marquants réels | Dernière course de la saison (temps à l'arrêt entre 1,5 et 6 s) et São Paulo 2023 (voie des stands, après le 1er tour) : valeurs réalistes, pilotes nommés |
 | R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |
 
 Le live timing réel n'est pas testé : il est mis de côté pour l'instant.

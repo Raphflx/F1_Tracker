@@ -2071,6 +2071,76 @@ h3 {
   margin-top: 16px;
 }
 
+/* Faits marquants d'une course : quatre chiffres, chacun avec le pilote concerné */
+.highlights {
+  padding: 4px 20px 12px;
+}
+
+.highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.highlight {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--page);
+  border-radius: calc(var(--r-card) - 4px);
+}
+
+.highlight dt {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.highlight dd {
+  margin: 0;
+}
+
+.hl-value {
+  font-stretch: 112%;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.hl-detail {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.hl-value .skeleton--line {
+  display: block;
+  width: 70%;
+  height: 26px;
+}
+
+.hl-detail .skeleton--line {
+  display: block;
+  width: 85%;
+  height: 16px;
+}
+
+.hl-driver {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.hl-driver .st-team-bar {
+  height: 14px;
+  width: 3px;
+}
+
+.highlights-error {
+  padding: 4px 0;
+}
+
 /* Ajout à l'agenda (.ics) */
 .schedule-agenda {
   padding-top: 16px;
@@ -2619,6 +2689,26 @@ h3 {
 
   .site-nav a {
     font-size: 11px;
+  }
+}
+
+@media (max-width: 900px) {
+  .highlights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .highlights {
+    padding: 4px 12px 12px;
+  }
+
+  .highlight {
+    padding: 12px;
+  }
+
+  .hl-value {
+    font-size: 20px;
   }
 }
 

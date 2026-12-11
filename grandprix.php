@@ -185,6 +185,25 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
             <?= icon('chevron-right') ?>
           </summary>
 
+          <?php if ($kind === 'race' && $res['session_name'] === 'Race'): ?>
+            <!-- Faits marquants : chargés en asynchrone par script/highlights.js (données lourdes côté OpenF1) -->
+            <section class="highlights" aria-labelledby="titre-faits-<?= (int)$res['session_key'] ?>"
+                     data-highlights data-session-key="<?= (int)$res['session_key'] ?>">
+              <h3 id="titre-faits-<?= (int)$res['session_key'] ?>" class="visually-hidden">Faits marquants de la course</h3>
+              <dl class="highlights-grid" aria-busy="true">
+                <?php foreach (['fastest_lap' => 'Meilleur tour', 'top_speed' => 'Vitesse de pointe', 'fastest_stop' => 'Arrêt le plus rapide', 'overtakes' => 'Dépassements'] as $cle => $libelle): ?>
+                  <div class="highlight" data-fait="<?= $cle ?>">
+                    <dt><?= $libelle ?></dt>
+                    <dd class="hl-value"><span class="skeleton skeleton--line"></span></dd>
+                    <dd class="hl-detail"><span class="skeleton skeleton--line"></span></dd>
+                  </div>
+                <?php endforeach; ?>
+              </dl>
+              <p class="highlights-error meta" role="status" hidden></p>
+              <noscript><p class="meta">Les faits marquants s’affichent avec JavaScript activé.</p></noscript>
+            </section>
+          <?php endif; ?>
+
           <div class="results-scroll">
             <table class="results-table results-table--<?= $kind ?>">
               <caption class="visually-hidden">Résultats, <?= htmlspecialchars($res['session_name'], ENT_QUOTES) ?></caption>
@@ -337,6 +356,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
 
 <?php if ($results): ?>
 <script src="script/team-colours.js"></script>
+<script src="script/highlights.js"></script>
 <?php endif; ?>
 
 <?php

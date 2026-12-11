@@ -208,6 +208,21 @@ const CLAIR = 'rgb(241, 242, 243)';
         [[1, 2, true], [1, 2, true]], resultats);
     }
 
+    // --- E12 Faits marquants : chargés en asynchrone, emplacements gris remplacés ------
+    {
+      const p = await navigateur.newPage();
+      await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, { waitUntil: 'networkidle' });
+      await p.waitForSelector('.highlights-grid:not([aria-busy])', { timeout: 10000 }).catch(() => {});
+      const etat = await p.evaluate(() => ({
+        valeurs: [...document.querySelectorAll('.hl-value')].map((n) => n.textContent.trim()),
+        gris: document.querySelectorAll('.highlights .skeleton').length,
+        couleurs: [...document.querySelectorAll('.hl-driver')].every((n) => n.style.getPropertyValue('--team') !== ''),
+      }));
+      verifier('E12', 'Faits marquants : 4 valeurs affichées, plus d\'emplacement gris, pilotes colorés',
+        { valeurs: ['1:19.500', '335 km/h', '2,1 s', '12'], gris: 0, couleurs: true }, etat);
+      await p.close();
+    }
+
     // --- E10 Lien d'évitement visible au clavier -------------------------------------
     {
       const p = await navigateur.newPage();
