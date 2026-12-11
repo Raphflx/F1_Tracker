@@ -117,3 +117,46 @@ function format_weekend_range(DateTime $start, DateTime $end): string
         $startDay, month_short_fr($startMonth),
         $endDay, month_short_fr($endMonth), $endYear);
 }
+
+/**
+ * Temps au tour (secondes) : 86.381 → "1:26.381", 59.2 → "59.200".
+ */
+function format_lap_time(?float $seconds): string
+{
+    if ($seconds === null || $seconds <= 0) {
+        return '—';
+    }
+    $minutes = intdiv((int)floor($seconds), 60);
+    $reste   = $seconds - $minutes * 60;
+    return $minutes > 0 ? sprintf('%d:%06.3f', $minutes, $reste) : sprintf('%.3f', $reste);
+}
+
+/**
+ * Durée d'une course (secondes) : 5256.635 → "1:27:36.635".
+ */
+function format_race_duration(?float $seconds): string
+{
+    if ($seconds === null || $seconds <= 0) {
+        return '—';
+    }
+    $heures  = intdiv((int)floor($seconds), 3600);
+    $minutes = intdiv((int)floor($seconds) % 3600, 60);
+    $sec     = $seconds - $heures * 3600 - $minutes * 60;
+    return $heures > 0
+        ? sprintf('%d:%02d:%06.3f', $heures, $minutes, $sec)
+        : sprintf('%d:%06.3f', $minutes, $sec);
+}
+
+/**
+ * Écart au premier : 1.672 → "+1.672" ; "+1 LAP" → "+1 tour" ; "+2 LAPS" → "+2 tours".
+ */
+function format_gap(mixed $gap): string
+{
+    if (is_int($gap) || is_float($gap)) {
+        return sprintf('+%.3f', $gap);
+    }
+    if (is_string($gap) && preg_match('/^\+?(\d+)\s*LAPS?$/i', trim($gap), $m)) {
+        return '+' . $m[1] . ((int)$m[1] > 1 ? ' tours' : ' tour');
+    }
+    return '—';
+}

@@ -36,11 +36,12 @@ function f1_demo_phase(): ?string
 /**
  * Récupère une URL OpenF1 et renvoie un tableau PHP (JSON décodé).
  * Passe par le cache fichier (lib/cache.php) : copie fraîche servie directement,
- * copie périmée servie puis rafraîchie en arrière-plan.
+ * copie périmée servie puis rafraîchie en arrière-plan. $ttl impose une durée de vie
+ * (sinon déduite du type de donnée).
  *
  * @throws RuntimeException si OpenF1 échoue et qu'aucune copie n'est en cache
  */
-function openf1_get(string $pathAndQuery): array
+function openf1_get(string $pathAndQuery, ?int $ttl = null): array
 {
     // Mode démo : réponses simulées, aucun appel réseau ni cache
     if (($demoPhase = f1_demo_phase()) !== null) {
@@ -50,7 +51,8 @@ function openf1_get(string $pathAndQuery): array
     $pathAndQuery = ltrim($pathAndQuery, '/');
     return cache_remember(
         $pathAndQuery,
-        static fn(int $timeoutSeconds): array => openf1_fetch($pathAndQuery, $timeoutSeconds)
+        static fn(int $timeoutSeconds): array => openf1_fetch($pathAndQuery, $timeoutSeconds),
+        $ttl
     );
 }
 
@@ -710,4 +712,105 @@ function f1_get_session_picker(int $year, int $meetingKey): array
             'is_cancelled' => $s['is_cancelled'],
         ], f1_get_meeting($meetingKey)['sessions'] ?? []),
     ];
+}
+
+/**
+ * Résultats des sessions terminées d'un Grand Prix (essais, qualifications, sprint, course).
+ * Une entrée par session ayant des résultats, dans l'ordre chronologique :
+ *   [session_key, session_name, kind ('race' | 'qualifying' | 'practice'), winner, rows[]]
+ * Chaque ligne : position (null si non classé), status ('classified' | 'dnf' | 'dns' | 'dsq'),
+ * pilote (acronym, name, team, team_colour), laps, points, duration, gap_to_leader, q[3].
+ * $sessions : sessions de f1_get_meeting() si déjà chargées (évite un appel).
+ */
+function f1_get_meeting_results(int $meetingKey, ?array $sessions = null): array
+{
+    $sessions ??= f1_get_meeting($meetingKey)['sessions'] ?? [];
+    $now = time();
+
+    $terminees = array_values(array_filter($sessions, static fn($s) =>
+        empty($s['is_cancelled']) && !empty($s['date_end']) && strtotime((string)$s['date_end']) < $now
+    ));
+    if (!$terminees) {
+        return [];
+    }
+
+    // Week-end terminé depuis plus de 6 h : les résultats ne bougent plus (30 j) ;
+    // sinon ils peuvent encore être complétés ou corrigés (10 min)
+    $finWeekend = max(array_map(static fn($s) => strtotime((string)($s['date_end'] ?? '')) ?: 0, $sessions));
+    $ttl = $finWeekend < $now - 6 * 3600 ? CACHE_TTL_FINISHED : 600;
+
+    $resultats = openf1_get('session_result?meeting_key=' . $meetingKey, $ttl);
+    if (!$resultats) {
+        return [];
+    }
+
+    // Pilotes du week-end (une entrée par session côté OpenF1) : la plus récente l'emporte
+    $pilotes = [];
+    foreach (openf1_get('drivers?meeting_key=' . $meetingKey, $ttl) as $d) {
+        $n = (int)($d['driver_number'] ?? 0);
+        if ($n > 0 && (!isset($pilotes[$n]) || (int)($d['session_key'] ?? 0) >= (int)($pilotes[$n]['session_key'] ?? 0))) {
+            $pilotes[$n] = $d;
+        }
+    }
+
+    $parSession = [];
+    foreach ($resultats as $r) {
+        $parSession[(int)($r['session_key'] ?? 0)][] = $r;
+    }
+
+    $num = static fn($v): ?float => is_numeric($v) ? round((float)$v, 3) : null;
+    $out = [];
+
+    foreach ($terminees as $s) {
+        $lignes = $parSession[(int)$s['session_key']] ?? [];
+        if (!$lignes) continue;
+
+        $type = (string)($s['session_type'] ?? '');
+        $kind = $type === 'Race' ? 'race' : ($type === 'Qualifying' ? 'qualifying' : 'practice');
+
+        $rows = [];
+        foreach ($lignes as $r) {
+            $n = (int)($r['driver_number'] ?? 0);
+            $d = $pilotes[$n] ?? [];
+            $nom = trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: (string)($d['full_name'] ?? ('Pilote ' . $n));
+
+            $duree = $r['duration'] ?? null;
+            $ecart = $r['gap_to_leader'] ?? null;
+            $q = [null, null, null];
+            if (is_array($duree)) { // qualifications : [Q1, Q2, Q3]
+                foreach (array_slice(array_values($duree), 0, 3) as $i => $v) $q[$i] = $num($v);
+                $duree = null;
+                foreach (array_reverse($q) as $v) { if ($v !== null) { $duree = $v; break; } }
+                $ecart = is_array($ecart) ? null : $ecart;
+            }
+
+            $rows[] = [
+                'position'      => isset($r['position']) && is_numeric($r['position']) ? (int)$r['position'] : null,
+                'status'        => !empty($r['dsq']) ? 'dsq' : (!empty($r['dns']) ? 'dns' : (!empty($r['dnf']) ? 'dnf' : 'classified')),
+                'driver_number' => $n,
+                'acronym'       => (string)($d['name_acronym'] ?? $n),
+                'name'          => $nom,
+                'team'          => (string)($d['team_name'] ?? ''),
+                'team_colour'   => team_colour_hex($d['team_colour'] ?? null),
+                'laps'          => isset($r['number_of_laps']) ? (int)$r['number_of_laps'] : null,
+                'points'        => $kind === 'race' && isset($r['points']) ? (float)$r['points'] : null,
+                'duration'      => $num($duree),
+                'gap_to_leader' => is_numeric($ecart) ? $num($ecart) : (is_string($ecart) ? mb_substr($ecart, 0, 12) : null),
+                'q'             => $kind === 'qualifying' ? $q : null,
+            ];
+        }
+
+        // Classés d'abord, puis non classés (abandons, non-partants, disqualifiés)
+        usort($rows, static fn($a, $b) => [$a['position'] === null, $a['position']] <=> [$b['position'] === null, $b['position']]);
+
+        $out[] = [
+            'session_key'  => (int)$s['session_key'],
+            'session_name' => (string)($s['session_name'] ?? ''),
+            'kind'         => $kind,
+            'winner'       => $rows[0]['position'] === 1 ? $rows[0]['name'] : null,
+            'rows'         => $rows,
+        ];
+    }
+
+    return $out;
 }

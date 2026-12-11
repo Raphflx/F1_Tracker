@@ -55,6 +55,12 @@ verifier('U8', 'Couleur d\'écurie assainie',
     [team_colour_hex('3671C6'), team_colour_hex('#E8590C'), team_colour_hex('red'),
      team_colour_hex('123456;}body{x'), team_colour_hex(null)]);
 
+verifier('U8b', 'Formatage des résultats (tour, durée de course, écarts, points)',
+    ['1:26.381', '59.200', '—', '1:27:36.635', '58:12.000', '+1.672', '+1 tour', '+2 tours', '—', '25', '0,5', ''],
+    [format_lap_time(86.381), format_lap_time(59.2), format_lap_time(null), format_race_duration(5256.635),
+     format_race_duration(3492.0), format_gap(1.672), format_gap('+1 LAP'), format_gap('+2 LAPS'), format_gap(null),
+     format_points(25.0), format_points(0.5), format_points(null)]);
+
 // ---------------------------------------------------------------------------
 // Logique OpenF1
 // ---------------------------------------------------------------------------

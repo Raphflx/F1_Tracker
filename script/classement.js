@@ -41,39 +41,9 @@
     return typeof s === 'number' ? s.toFixed(3) : '—';
   }
 
-  // ---------- Couleur d'écurie lisible dans le thème actif (≥ 3:1 sur la surface) ----------
-  function rgb(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-  function luminance([r, g, b]) {
-    const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  }
-  function contraste(a, b) {
-    const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (l1 + 0.05) / (l2 + 0.05);
-  }
-  function surface() {
-    const m = getComputedStyle(panel).backgroundColor.match(/\d+/g);
-    return m ? m.slice(0, 3).map(Number) : [255, 255, 255];
-  }
-  function couleurLisible(hex) {
-    if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
-    const fond = surface();
-    const sombre = luminance(fond) < 0.2;
-    let c = rgb(hex);
-    // Éclaircit (thème sombre) ou assombrit (thème clair) jusqu'à 3:1
-    for (let i = 0; i < 20 && contraste(c, fond) < 3; i++) {
-      c = c.map((v) => Math.round(sombre ? v + (255 - v) * 0.12 : v * 0.88));
-    }
-    return 'rgb(' + c.join(',') + ')';
-  }
+  // Couleurs d'écuries : script/team-colours.js (chargé avant ce fichier)
   function appliquerCouleurs() {
-    lignes.forEach(({ li }) => {
-      const c = couleurLisible(li.dataset.teamColour);
-      if (c) li.style.setProperty('--team', c); // CSSOM : autorisé par la CSP
-    });
+    if (window.f1CouleursEcuries) window.f1CouleursEcuries(list);
   }
 
   // ---------- Construction d'une ligne ----------
@@ -249,10 +219,6 @@
       }
     }
   }
-
-  // Changement de thème : on recalcule les couleurs d'écurie
-  new MutationObserver(appliquerCouleurs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', appliquerCouleurs);
 
   charger();
   if (panel.dataset.poll === '1') setInterval(charger, POLL_MS);

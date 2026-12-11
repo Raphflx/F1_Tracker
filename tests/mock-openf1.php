@@ -7,6 +7,8 @@ declare(strict_types=1);
 |
 | Données fictives, datées par rapport à maintenant : saison en cours terminée
 | sauf la dernière manche (dans 1 jour) et saison précédente complète.
+| Sessions terminées : résultats et pilotes fictifs (session_result, drivers ;
+| course : 3 pilotes à un tour, 1 abandon).
 | Saison en cours : le Japanese Grand Prix est annulé (comme OpenF1 : is_cancelled
 | sur le meeting et sur chacune de ses sessions).
 |
@@ -91,9 +93,39 @@ $filtrer = static fn(array $liste): array => array_values(array_filter($liste, s
     return true;
 }));
 
+// Pilotes et résultats fictifs (aucun nom réel) pour les sessions terminées
+$pilotesFictifs = [];
+foreach (range(1, 20) as $i) {
+    $pilotesFictifs[] = ['driver_number' => $i + 10, 'first_name' => 'Pilote', 'last_name' => 'Numéro ' . $i,
+        'name_acronym' => sprintf('P%02d', $i), 'team_name' => 'Écurie ' . intdiv($i + 1, 2),
+        'team_colour' => ['E8590C', '1C7ED6', '0CA678', 'AE3EC9', 'C99A2E', '5C5F66', 'E03131', '22B8CF', '74B816', '4263EB'][intdiv($i - 1, 2)]];
+}
+$resultats = [];
+foreach ($sessions as $s) {
+    if (strtotime($s['date_end']) > time() || $s['is_cancelled']) continue;
+    foreach ($pilotesFictifs as $k => $p) {
+        $r = ['meeting_key' => $s['meeting_key'], 'session_key' => $s['session_key'], 'driver_number' => $p['driver_number'],
+              'position' => $k + 1, 'dnf' => false, 'dns' => false, 'dsq' => false];
+        if ($s['session_type'] === 'Race') {
+            $r += ['number_of_laps' => $k >= 16 ? 56 : 57, 'points' => (float)([25, 18, 15, 12, 10, 8, 6, 4, 2, 1][$k] ?? 0),
+                   'duration' => $k === 0 ? 5400.123 : 5400.123 + $k * 2.5, 'gap_to_leader' => $k === 0 ? 0 : ($k >= 16 ? '+1 LAP' : round($k * 2.5, 3))];
+            if ($k === 19) { $r = array_merge($r, ['position' => null, 'dnf' => true, 'number_of_laps' => 12, 'duration' => null, 'gap_to_leader' => null, 'points' => 0.0]); }
+        } elseif ($s['session_type'] === 'Qualifying') {
+            $r += ['number_of_laps' => 12, 'duration' => [80 + $k * 0.1, $k < 15 ? 79.5 + $k * 0.1 : null, $k < 10 ? 79 + $k * 0.1 : null],
+                   'gap_to_leader' => [$k * 0.1, $k < 15 ? $k * 0.1 : null, $k < 10 ? $k * 0.1 : null]];
+        } else {
+            $r += ['number_of_laps' => 25, 'duration' => 81 + $k * 0.2, 'gap_to_leader' => $k === 0 ? 0 : round($k * 0.2, 3)];
+        }
+        $resultats[] = $r;
+    }
+}
+$pilotesDuMeeting = static fn($mk) => array_map(static fn($p) => $p + ['meeting_key' => (int)$mk, 'session_key' => (int)$mk * 10], $pilotesFictifs);
+
 echo json_encode(match ($path) {
     '/v1/meetings' => $filtrer($meetings),
     '/v1/sessions' => $filtrer($sessions),
+    '/v1/session_result' => array_values(array_filter($resultats, static fn($r) => !isset($q['meeting_key']) || (string)$r['meeting_key'] === (string)$q['meeting_key'])),
+    '/v1/drivers'  => isset($q['meeting_key']) ? $pilotesDuMeeting($q['meeting_key']) : [],
     '/v1/weather'  => [['date' => gmdate('Y-m-d\TH:i:s+00:00', time() - 60), 'track_temp' => 31.4, 'air_temp' => 26.1, 'humidity' => 58, 'wind_speed' => 3.1]],
     default        => [],
 });

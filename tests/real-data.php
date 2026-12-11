@@ -101,6 +101,27 @@ verifier('R6', 'GP annulés : état « Annulé », non numérotés, sessions mar
     [$annulesMalTraites, $sessionsAnnuleesVues]);
 printf("       (info) %d session(s) annulée(s) en %d\n", $annulees, $annee);
 
+// Résultats : chaque GP passé et non annulé de la saison a sa course, gagnée avec 25 points
+$sansResultat = [];
+foreach ($saison['meetings'] as $m) {
+    if ($m['state'] !== 'past' || $m['is_cancelled'] || $m['round'] === null) continue;
+    $res = f1_get_meeting_results((int)$m['meeting_key']);
+    $course = array_values(array_filter($res, static fn($r) => $r['kind'] === 'race' && $r['session_name'] === 'Race'));
+    if (!$course || $course[0]['rows'][0]['position'] !== 1 || $course[0]['rows'][0]['points'] !== 25.0 || !$course[0]['winner']) {
+        $sansResultat[] = $m['meeting_name'];
+    }
+}
+verifier('R7', "Résultats : chaque GP couru en $annee a sa course (vainqueur, 25 points)", [], $sansResultat);
+
+// Saison ancienne avec sprint (São Paulo 2023) : 5 sessions, Q1/Q2/Q3, pilotes à un tour
+$sp2023 = array_values(array_filter(f1_get_meetings(2023), static fn($m) => str_contains((string)$m['meeting_name'], 'São Paulo')));
+$res = $sp2023 ? f1_get_meeting_results((int)$sp2023[0]['meeting_key']) : [];
+$kinds = array_column($res, 'kind');
+$tours = $res ? array_filter(array_column(end($res)['rows'], 'gap_to_leader'), static fn($g) => is_string($g)) : [];
+verifier('R8', 'São Paulo 2023 : 5 sessions (essais, 2 qualifs, sprint, course), pilotes à un tour',
+    [5, ['practice', 'qualifying', 'qualifying', 'race', 'race'], true],
+    [count($res), $kinds, count($tours) > 0]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);
