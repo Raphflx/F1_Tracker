@@ -49,7 +49,8 @@ F1_Tracker/
 │   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
 │   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
 │   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — grandprix.php, championship.php, livetiming.php
-│   ├── highlights.js     # Faits marquants d'une course, chargés en asynchrone (grandprix.php)
+│   ├── highlights.js     # Faits marquants d'une course, chargés en asynchrone, « Réessayer » en cas d'échec (grandprix.php)
+│   ├── copier.js         # Bouton « Copier l'adresse » de l'abonnement à l'agenda (calendar.php)
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── package.json        # Dépendance des tests uniquement (axe-core) — bloqué côté web, comme node_modules/
@@ -124,6 +125,7 @@ F1_Tracker/
 ### Thème clair / sombre
 - Jetons dans `style.css` : `:root` (clair, par défaut), `@media (prefers-color-scheme: dark) :root:not([data-theme="light"])` et `:root[data-theme="dark"]` (mêmes valeurs sombres, à garder synchronisées).
 - Rôles : `--page`, `--surface`, `--sunken`, `--line`, `--line-strong`, `--control-border` (bord des champs, ≥ 3:1) ; texte `--ink`, `--ink-2`, `--ink-3` ; accent `--kerb` (remplissage) / `--kerb-text` (texte rouge) / `--on-kerb` ; `--gain-text` (vert des places gagnées) ; drapeaux `--flag-*` + `--on-flag`, `--on-flag-yellow` ; pneus `--tyre-*` (anneau ≥ 3:1) ; `--map-bg` (plans de circuit, toujours clair) ; `--pulse`, `--pulse-best` ; `--overlay`, `--shadow-float` ; `--tick-done`.
+- `script/theme.js` met aussi à jour les `<meta name="theme-color">` (barre du navigateur mobile) quand un thème est forcé, en reprenant la valeur de la balise du thème choisi.
 - `script/theme.js` est chargé de façon synchrone dans le `<head>` : il pose `data-theme` depuis `localStorage` (`f1-theme`) avant l'affichage (pas de flash, pas de script en ligne). Choisir le thème du système efface le choix mémorisé.
 - Contraste WCAG AA vérifié dans les deux thèmes (texte 4,5:1, éléments graphiques 3:1). Les couleurs d'écuries viennent des données : `script/classement.js` les ajuste au thème actif jusqu'à 3:1.
 
@@ -177,6 +179,12 @@ F1_Tracker/
 - Police : `fonts/archivo-variable.woff2` limitée à graisse 400–700 et largeur 100–125 % (seules valeurs utilisées, mesurées dans le navigateur), 56 Ko au lieu de 88 Ko. Pour une autre graisse ou largeur, régénérer depuis la police d'origine (Omnibus-Type/Archivo, licence OFL) avec `fontTools.varLib.instancer` et mettre à jour `@font-face`.
 - CSS et JS toujours inclus via `asset('chemin')` (`lib/text.php`) : `?v=date de modification`. Le `.htaccess` les met en cache un an (`immutable`) ; sans version, `no-cache`. Images, police et icônes : 30 jours. Compression `mod_deflate` des réponses texte (HTML, CSS, JS, JSON, iCalendar, SVG). Vérifié par `tests/apache.sh`.
 
+### Erreurs et retours d'action
+- Une erreur de chargement offre toujours une issue : « Réessayer » (faits marquants), choix précédent restauré (navigation du live), nouvel essai automatique (classement). Message dans une zone `role="status"` toujours présente (vide sans erreur), pour être annoncé de façon fiable.
+- Une action sans effet visible confirme : « Copier l'adresse » devient « Adresse copiée » 2 s et l'annonce ; si le presse-papiers est indisponible, l'adresse est sélectionnée pour une copie manuelle.
+- `[hidden]` force `display: none` (une classe avec `display: grid|flex` ne doit pas le contredire).
+- Toucher : `touch-action: manipulation` sur liens, boutons et champs ; surbrillance au toucher à 12 % de `--ink`.
+
 ### Tests
 - `bash tests/run.sh` (et `--reel` pour l'API réelle) : plan détaillé et résultats attendus dans `tests/README.md`. Toute correction de bug ajoute un test qui échouait avant la correction.
 - Accessibilité : axe-core (`npm install`, dépendance de test seulement) passe sur toutes les pages dans les deux thèmes (E14). `tests/contrast.py` vérifie les jetons mais ignore l'opacité : ne pas baisser l'opacité d'un texte, changer plutôt de jeton.
@@ -184,6 +192,8 @@ F1_Tracker/
 ### Classement, pulsation, mobile
 - Classement : service `f1_get_classification()`, endpoint `api/livetiming_classification.php` (refusé hors `?demo=`). Vue par défaut : position, pilote, écart, pneu ; détails dans un `<details>` par ligne. Pilotes et écuries simulés : fictifs.
 - Pulsation : le JS compare chaque réponse à la précédente et ajoute `.pulse` (600 ms) sur la ligne ou la cellule modifiée ; aucune animation si `prefers-reduced-motion`.
+- Actualisation automatique (`livetiming.js` 30 s, `classement.js` 10 s) : en pause quand l'onglet est caché (`visibilitychange`), actualisation immédiate au retour. Toute nouvelle actualisation périodique doit faire de même.
+- Heures affichées par le JS : toujours en heure de Paris via `Intl.DateTimeFormat` (`timeZone: 'Europe/Paris'`), comme le serveur, jamais l'heure locale du navigateur.
 - Mobile (< 640 px) : la `<nav>` de l'en-tête devient une barre d'onglets fixe en bas ; actions fréquentes du live dans `.live-actions` (collante) ; toute cible isolée fait au moins 44 × 44 px.
 - Focus non masqué (WCAG 2.4.11) : `scroll-padding-bottom` sur `:root` réserve la hauteur de la barre d'onglets (mobile) et de `.live-actions` (`--live-actions-h`). Tout nouvel élément fixe ou collant en bas d'écran doit s'y ajouter.
 - Fenêtres modales : `<dialog>` natif ouvert par `showModal()` (focus retenu, Échap, page inerte), fond par `::backdrop`, focus rendu au déclencheur à la fermeture.

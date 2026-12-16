@@ -36,6 +36,10 @@
     pulser(node);
   }
 
+  const HEURE_PARIS = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+
   function fmt(val, unit) {
     return val !== null && val !== undefined ? val + unit : '—';
   }
@@ -67,11 +71,11 @@
       // OpenF1 ne répond plus : le serveur renvoie sa dernière copie, datée
       if (elStale) {
         if (d.stale_since) {
-          const date = new Date(d.stale_since);
-          const pad = (n) => String(n).padStart(2, '0');
+          // Heure de Paris, comme l'avis affiché par le serveur (includes/header.php)
+          const p = Object.fromEntries(HEURE_PARIS.formatToParts(new Date(d.stale_since))
+            .map((x) => [x.type, x.value]));
           elStale.textContent = 'OpenF1 ne répond pas pour le moment. Affichage des données du ' +
-            pad(date.getDate()) + '/' + pad(date.getMonth() + 1) + ' à ' +
-            pad(date.getHours()) + ':' + pad(date.getMinutes()) + '.';
+            p.day + '/' + p.month + ' à ' + p.hour + ':' + p.minute + '.';
           elStale.hidden = false;
         } else {
           elStale.hidden = true;
@@ -87,7 +91,15 @@
     }
   }
 
-  setInterval(refresh, 30_000);
+  // Actualisation toutes les 30 s, en pause quand l'onglet est caché (aucune requête
+  // inutile) ; au retour, actualisation immédiate puis reprise du rythme
+  let minuteur = null;
+  function demarrer() { if (!minuteur) minuteur = setInterval(refresh, 30_000); }
+  function arreter() { clearInterval(minuteur); minuteur = null; }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { arreter(); } else { refresh(); demarrer(); }
+  });
+  if (!document.hidden) demarrer();
 
   // Bouton « Actualiser » : rafraîchit tout de suite le statut, et le classement
   // (script/classement.js écoute l'événement f1:refresh)

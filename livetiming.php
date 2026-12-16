@@ -190,6 +190,8 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
       </select>
     </label>
     <button type="submit" class="btn btn--secondary">Afficher</button>
+    <!-- Erreur de chargement des listes (script/session-picker.js) : zone annoncée, vide sans erreur -->
+    <p class="picker-erreur" role="status" data-picker-erreur></p>
   </form>
 <?php endif; ?>
 

@@ -199,7 +199,11 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
                   </div>
                 <?php endforeach; ?>
               </dl>
-              <p class="highlights-error meta" role="status" hidden></p>
+              <!-- Échec du chargement (script/highlights.js) : message annoncé + « Réessayer » -->
+              <div class="highlights-error">
+                <p class="meta" role="status" data-highlights-message></p>
+                <button type="button" class="btn btn--secondary btn--small" data-highlights-reessayer hidden>Réessayer</button>
+              </div>
               <noscript><p class="meta">Les faits marquants s’affichent avec JavaScript activé.</p></noscript>
             </section>
           <?php endif; ?>

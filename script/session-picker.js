@@ -45,40 +45,69 @@
     return (commences.length ? commences[commences.length - 1] : items[0]) || null;
   }
 
+  // Message d'erreur (zone annoncée, toujours présente, vide sans erreur)
+  const erreurEl = document.querySelector('[data-picker-erreur]');
+  function signaler(message) { if (erreurEl) erreurEl.textContent = message; }
+
+  // Dernier choix cohérent : restauré si un chargement échoue
+  const cloner = (select) => [...select.options].map((o) => o.cloneNode(true));
+  function instantane() {
+    return { year: selYear.value, meetings: cloner(selMeeting), meeting: selMeeting.value,
+      sessions: cloner(selSession), session: selSession.value };
+  }
+  function restaurer(e) {
+    selYear.value = e.year;
+    selMeeting.replaceChildren(...e.meetings.map((o) => o.cloneNode(true)));
+    selMeeting.value = e.meeting;
+    selSession.replaceChildren(...e.sessions.map((o) => o.cloneNode(true)));
+    selSession.value = e.session;
+  }
+  let etat = instantane();
+
+  async function remplirSessions() {
+    const data = await getJson('api/meeting.php?meeting_key=' + encodeURIComponent(selMeeting.value));
+    const sessions = data.sessions || [];
+    const maintenues = sessions.filter((s) => !s.is_cancelled);
+    const defaut = dernierCommence(maintenues, 'date_start');
+    remplir(selSession, sessions, (s) => s.session_key,
+      (s) => s.session_name + ', ' + jour.format(new Date(s.paris_start)) + (s.is_cancelled ? ' (annulée)' : ''),
+      defaut ? defaut.session_key : null);
+    // Session annulée : visible mais non sélectionnable
+    [...selSession.options].forEach((o, i) => { o.disabled = !!sessions[i].is_cancelled; });
+  }
+
   async function chargerSessions() {
     occupe(selSession, true);
     try {
-      const data = await getJson('api/meeting.php?meeting_key=' + encodeURIComponent(selMeeting.value));
-      const sessions = data.sessions || [];
-      const maintenues = sessions.filter((s) => !s.is_cancelled);
-      const defaut = dernierCommence(maintenues, 'date_start');
-      remplir(selSession, sessions, (s) => s.session_key,
-        (s) => s.session_name + ', ' + jour.format(new Date(s.paris_start)) + (s.is_cancelled ? ' (annulée)' : ''),
-        defaut ? defaut.session_key : null);
-      // Session annulée : visible mais non sélectionnable
-      [...selSession.options].forEach((o, i) => { o.disabled = !!sessions[i].is_cancelled; });
+      await remplirSessions();
+      etat = instantane();
+      signaler('');
     } catch (_) {
-      selSession.replaceChildren(); // le serveur choisira la session à l'envoi
+      restaurer(etat);
+      signaler('Les sessions de ce Grand Prix n’ont pas pu être chargées. Choix précédent conservé : réessayez dans un instant.');
     } finally {
       occupe(selSession, false);
     }
   }
 
   async function chargerGrandsPrix() {
+    const annee = selYear.value;
     occupe(selMeeting, true);
     occupe(selSession, true);
     try {
-      const meetings = (await getJson('api/meetings.php?year=' + encodeURIComponent(selYear.value)))
+      const meetings = (await getJson('api/meetings.php?year=' + encodeURIComponent(annee)))
         .sort((a, b) => Date.parse(a.weekend_start || 0) - Date.parse(b.weekend_start || 0));
       const defaut = dernierCommence(meetings.filter((m) => !m.is_cancelled), 'weekend_start');
       remplir(selMeeting, meetings, (m) => m.meeting_key,
         (m) => (m.meeting_name || m.country_name) + (m.is_cancelled ? ' (annulé)' : ''),
         defaut ? defaut.meeting_key : null);
-      occupe(selMeeting, false);
-      await chargerSessions();
+      await remplirSessions();
+      etat = instantane();
+      signaler('');
     } catch (_) {
-      selMeeting.replaceChildren();
-      selSession.replaceChildren();
+      restaurer(etat);
+      signaler('Les Grands Prix ' + annee + ' n’ont pas pu être chargés. Choix précédent conservé : réessayez dans un instant.');
+    } finally {
       occupe(selMeeting, false);
       occupe(selSession, false);
     }

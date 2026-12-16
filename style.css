@@ -195,6 +195,18 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Surbrillance au toucher discrète, tirée de l'encre du thème (gris par défaut sinon) */
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* Toucher : pas d'attente du double-tap (zoom) sur les éléments interactifs */
+a,
+button,
+summary,
+select,
+input,
+label {
+  touch-action: manipulation;
 }
 
 body {
@@ -247,6 +259,11 @@ h3 {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* L'attribut hidden l'emporte toujours sur un display (grid, flex…) posé par une classe */
+[hidden] {
+  display: none !important;
 }
 
 .visually-hidden {
@@ -1490,6 +1507,19 @@ h3 {
   margin-bottom: 32px;
 }
 
+/* Erreur de chargement des listes : sur toute la largeur ; vide, elle n'ajoute
+   pas d'espace (marge négative = écart de la grille) mais reste annonçable */
+.picker-erreur {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--kerb-text);
+  font-size: 14px;
+}
+
+.picker-erreur:empty {
+  margin-top: -12px;
+}
+
 .session-picker label {
   display: grid;
   gap: 4px;
@@ -2273,7 +2303,14 @@ h3 {
 }
 
 .highlights-error {
-  padding: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.highlights-error:has(> .meta:empty):has(> .btn[hidden]) {
+  display: none;
 }
 
 /* Ajout à l'agenda (.ics) */
@@ -2324,7 +2361,23 @@ h3 {
   font-size: 13px;
 }
 
+.agenda-url label {
+  color: inherit;
+}
+
+.agenda-url-champ {
+  display: flex;
+  gap: 8px;
+}
+
+.agenda-url-champ .btn {
+  flex: none;
+  height: 44px;
+}
+
 .agenda-url input {
+  flex: 1 1 auto;
+  min-width: 0;
   width: 100%;
   height: 44px;
   padding: 0 12px;

@@ -71,10 +71,16 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
           <a class="btn btn--primary btn--small" href="<?= htmlspecialchars($webcal($fluxSaison), ENT_QUOTES) ?>">Toutes les sessions</a>
           <a class="btn btn--secondary btn--small" href="<?= htmlspecialchars($webcal($fluxCourses), ENT_QUOTES) ?>">Courses et sprints seulement</a>
         </div>
-        <label class="agenda-url">
-          Google Agenda ou autre : ajoutez un agenda « à partir de l’URL » avec cette adresse
-          <input type="text" readonly value="<?= htmlspecialchars($fluxSaison, ENT_QUOTES) ?>">
-        </label>
+        <div class="agenda-url">
+          <label for="agenda-adresse">Google Agenda ou autre : ajoutez un agenda « à partir de l’URL » avec cette adresse</label>
+          <div class="agenda-url-champ">
+            <input type="text" id="agenda-adresse" readonly spellcheck="false" autocomplete="off" translate="no"
+                   value="<?= htmlspecialchars($fluxSaison, ENT_QUOTES) ?>">
+            <!-- Affiché par script/copier.js (inutile sans JS : l'adresse se sélectionne à la main) -->
+            <button type="button" class="btn btn--secondary btn--small" data-copier="agenda-adresse" hidden>Copier l’adresse</button>
+          </div>
+          <p class="visually-hidden" role="status" data-copier-etat></p>
+        </div>
       </div>
     </details>
   <?php endif; ?>
@@ -151,5 +157,8 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
   </ol>
 <?php endif; ?>
 
+<?php if ($season['rounds_total'] > 0): ?>
+  <script src="<?= asset('script/copier.js') ?>"></script>
+<?php endif; ?>
 <?php
 require __DIR__ . '/includes/footer.php';

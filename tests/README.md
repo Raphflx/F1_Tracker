@@ -123,6 +123,13 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
 | E13 | Focus non masqué (WCAG 2.4.11) | À 375 px, 60 tabulations sur 5 pages (championnat, fiche pilote, calendrier, résultats, live) : aucun élément focalisé ne chevauche la barre d'onglets ni la barre d'actions collante du live |
 | E14 | axe-core | 0 défaut sur les 11 pages, en clair à 1440 px et en sombre à 375 px, blocs `<details>` ouverts |
+| E15 | Live, onglet caché | Horloge simulée : en 30 s visibles, ≥ 1 statut et ≥ 3 classements ; 2 min cachées → 0 requête ; au retour → 1 statut et 1 classement immédiatement |
+| E16 | Données de secours | Navigateur à New York, `stale_since` 13:05 UTC → « …données du 16/12 à 14:05. » (heure de Paris) |
+| E17 | `theme-color` | Système sombre `#ffffff`/`#121417` ; thème clair forcé → `#ffffff` sur les deux balises (aussi après rechargement) ; retour au système → valeurs d'origine |
+| E18 | Navigation du live, panne | Chargement des Grands Prix refusé → saison, Grands Prix et sessions précédents conservés, « Les Grands Prix N n’ont pas pu être chargés. Choix précédent conservé : réessayez dans un instant. » |
+| E19 | Copier l'adresse | Presse-papiers = adresse du champ, bouton « Adresse copiée », annonce « Adresse copiée dans le presse-papiers. » |
+| E20 | Faits marquants, panne | 1er appel en 503 → emplacements gris masqués, « Réessayer » visible ; après clic → les 4 valeurs |
+| E21 | Toucher | `touch-action: manipulation` (liens, boutons), surbrillance = 12 % de `--ink` |
 | E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
 
