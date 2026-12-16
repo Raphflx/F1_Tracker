@@ -82,6 +82,82 @@ verifier('U10', 'Session suivie : en cours > prochaine > dernière', [2, 3, 1],
 verifier('U10b', 'Session suivie : une session annulée n\'est jamais choisie', 1,
     pick_focus_session([$passee, $enCours + ['is_cancelled' => true], $future + ['is_cancelled' => true]], $paris)['session_key']);
 
+// Championnat : week-end avec sprint (deux sessions), écarts, évolution des places
+$lignes = [
+    ['session_key' => 10, 'driver_number' => 1, 'position_start' => 2, 'position_current' => 1, 'points_start' => 90.0, 'points_current' => 98.0],
+    ['session_key' => 10, 'driver_number' => 4, 'position_start' => 1, 'position_current' => 2, 'points_start' => 95.0, 'points_current' => 96.0],
+    ['session_key' => 11, 'driver_number' => 1, 'position_start' => 1, 'position_current' => 1, 'points_start' => 98.0, 'points_current' => 123.0],
+    ['session_key' => 11, 'driver_number' => 4, 'position_start' => 2, 'position_current' => 2, 'points_start' => 96.0, 'points_current' => 114.0],
+];
+$cl = championship_standings($lignes, 'driver_number');
+verifier('U9b', 'Championnat : sprint + course cumulés, places gagnées, écart au leader',
+    [[1, 123.0, 33.0, 1, 0.0], [4, 114.0, 19.0, -1, 9.0]],
+    array_map(static fn($c) => [$c['key'], $c['points'], $c['points_gained'], $c['positions_gained'], $c['gap_to_leader']], $cl));
+verifier('U9c', 'Championnat : affichage des points marqués et des places',
+    ['+33', '', 'up', 'down', 'same'],
+    [format_points_gained(33.0), format_points_gained(0.0),
+     preg_match('/ch-move--up.*▲1.*Gagne 1 place</', format_positions_gained_html(1)) ? 'up' : 'non',
+     preg_match('/ch-move--down.*▼2.*Perd 2 places</', format_positions_gained_html(-2)) ? 'down' : 'non',
+     str_contains(format_positions_gained_html(0), 'Même place') ? 'same' : 'non']);
+
+// Faits marquants d'une course
+$tours = [
+    ['driver_number' => 1, 'lap_number' => 1, 'lap_duration' => 95.0, 'st_speed' => 300],
+    ['driver_number' => 1, 'lap_number' => 2, 'lap_duration' => 81.2, 'st_speed' => 318],
+    ['driver_number' => 4, 'lap_number' => 2, 'lap_duration' => 80.9, 'st_speed' => null],
+    ['driver_number' => 4, 'lap_number' => 3, 'lap_duration' => null, 'st_speed' => 331],
+];
+$arrets = [
+    ['driver_number' => 1, 'lap_number' => 10, 'stop_duration' => 2.4, 'pit_duration' => 21.0],
+    ['driver_number' => 4, 'lap_number' => 12, 'stop_duration' => 1.1, 'pit_duration' => 20.0], // valeur aberrante ignorée
+    ['driver_number' => 7, 'lap_number' => 14, 'stop_duration' => 2.2, 'pit_duration' => 22.5],
+];
+$depassements = [['overtaking_driver_number' => 4], ['overtaking_driver_number' => 1], ['overtaking_driver_number' => 4]];
+$faits = race_highlights_compute($tours, $arrets, $depassements);
+verifier('U9h', 'Faits marquants : meilleur tour, vitesse de pointe, arrêt (aberrant ignoré), dépassements',
+    [[4, 80.9, 2], [4, 331], [7, 2.2, 14, 'stop'], [3, 4, 2]],
+    [[$faits['fastest_lap']['driver_number'], $faits['fastest_lap']['time'], $faits['fastest_lap']['lap']],
+     [$faits['top_speed']['driver_number'], $faits['top_speed']['speed']],
+     [$faits['fastest_stop']['driver_number'], $faits['fastest_stop']['duration'], $faits['fastest_stop']['lap'], $faits['fastest_stop']['kind']],
+     [$faits['overtakes']['count'], $faits['overtakes']['driver_number'], $faits['overtakes']['driver_count']]]);
+$sansArret = race_highlights_compute([], [
+    ['driver_number' => 1, 'lap_number' => 1, 'stop_duration' => null, 'pit_duration' => 17.0], // drapeau rouge au 1er tour : ignoré
+    ['driver_number' => 9, 'lap_number' => 20, 'stop_duration' => null, 'pit_duration' => 22.9],
+], []);
+verifier('U9i', 'Faits marquants avant 2025 : temps dans la voie (1er tour ignoré), données absentes → null',
+    [[9, 22.9, 'lane'], null, null, null],
+    [[$sansArret['fastest_stop']['driver_number'], $sansArret['fastest_stop']['duration'], $sansArret['fastest_stop']['kind']],
+     $sansArret['fastest_lap'], $sansArret['top_speed'], $sansArret['overtakes']]);
+
+// iCalendar
+verifier('U9d', 'iCalendar : échappement (virgule, point-virgule, antislash, retour à la ligne)',
+    'Yas Marina\\, Abu Dhabi\\; a\\\\b\\nligne 2', ics_escape("Yas Marina, Abu Dhabi; a\\b\nligne 2"));
+$longue = 'DESCRIPTION:' . str_repeat('é', 80);
+$repliee = ics_fold($longue);
+$segments = explode("\r\n", $repliee);
+verifier('U9e', 'iCalendar : lignes repliées à 75 octets max, sans couper un caractère UTF-8, texte intact',
+    [true, true, $longue],
+    [max(array_map('strlen', $segments)) <= 75,
+     array_filter($segments, static fn($l) => !mb_check_encoding($l, 'UTF-8')) === [],
+     implode('', array_map(static fn($l, $i) => $i === 0 ? $l : substr($l, 1), $segments, array_keys($segments)))]);
+$ics = ics_build_calendar('F1 test', [
+    ['uid' => 'session-1@f1-tracker', 'start' => '2026-12-06T13:00:00+00:00', 'end' => '2026-12-06T15:00:00+00:00',
+     'summary' => 'Race – Abu Dhabi Grand Prix', 'location' => 'Yas Marina', 'description' => '', 'url' => '', 'cancelled' => false],
+    ['uid' => 'session-2@f1-tracker', 'start' => '2026-04-12T18:00:00+03:00', 'end' => '2026-04-12T20:00:00+03:00',
+     'summary' => 'Race – Bahrain Grand Prix', 'location' => '', 'description' => '', 'url' => '', 'cancelled' => true],
+]);
+verifier('U9f', 'iCalendar : structure, heures en UTC, session annulée marquée, fins de ligne CRLF',
+    [2, true, true, true, true, 0],
+    [substr_count($ics, "BEGIN:VEVENT\r\n"), str_contains($ics, "DTSTART:20261206T130000Z\r\n"),
+     str_contains($ics, "DTSTART:20260412T150000Z\r\n"), str_contains($ics, "SUMMARY:Annulée : Race – Bahrain Grand Prix\r\n") && substr_count($ics, "STATUS:CANCELLED\r\n") === 1,
+     str_starts_with($ics, "BEGIN:VCALENDAR\r\n") && str_ends_with($ics, "END:VCALENDAR\r\n"),
+     preg_match_all("/(?<!\r)\n/", $ics)]);
+$_SERVER['HTTP_HOST'] = "evil.test\r\nSet-Cookie: x";
+$_SERVER['SCRIPT_NAME'] = '/f1/api/agenda.php';
+verifier('U9g', 'URL du site : hôte invalide remplacé, dossier api/ retiré', 'http://localhost/f1/grandprix.php?meeting_key=1',
+    site_url('grandprix.php?meeting_key=1'));
+unset($_SERVER['HTTP_HOST'], $_SERVER['SCRIPT_NAME']);
+
 // ---------------------------------------------------------------------------
 // Cache : durées de vie
 // ---------------------------------------------------------------------------

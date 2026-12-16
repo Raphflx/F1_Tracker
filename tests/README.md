@@ -15,7 +15,7 @@ bash tests/run.sh --reel     # + vérification avec les vraies données OpenF1 (
 | Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium |
 | Données réelles | `php tests/real-data.php` | Accès à api.openf1.org |
 
-Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`) et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
+Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`), qui imite OpenF1 jusque dans ses filtres (égalité, bornes `>=` / `<=`) et son 404 « No results found » quand rien ne correspond, et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
 
 Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si ce proxy présente son propre certificat, indiquez-le avec `SSL_CERT_FILE`.
 
@@ -33,6 +33,14 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
+| U9b | Championnat (week-end avec sprint) | Points du sprint et de la course cumulés (+33), places gagnées ou perdues, écart au leader |
+| U9h | Faits marquants | Meilleur tour, vitesse de pointe, arrêt le plus court (temps à l'arrêt < 1,5 s ignoré), total des dépassements et pilote qui en a fait le plus |
+| U9i | Faits marquants avant 2025 | Temps dans la voie des stands, passages du 1er tour ignorés (drapeau rouge) ; données absentes → `null` |
+| U9d | iCalendar : échappement | `,` `;` `\` et retour à la ligne échappés |
+| U9e | iCalendar : repli des lignes | 75 octets maximum, aucun caractère UTF-8 coupé, texte reconstitué à l'identique |
+| U9f | iCalendar : fichier complet | 2 événements, heures converties en UTC, « Annulée : » + `STATUS:CANCELLED`, fins de ligne CRLF uniquement |
+| U9g | URL du site | Hôte invalide (injection d'en-tête) remplacé par `localhost`, dossier `api/` retiré |
+| U9c | Affichage du championnat | `+33`, rien pour 0 point ; ▲1 « Gagne 1 place », ▼2 « Perd 2 places », « Même place » |
 | U10 | Session suivie | En cours, sinon la prochaine, sinon la dernière |
 | U10b | Session suivie | Une session annulée n'est jamais choisie |
 | U11 | Durées de vie du cache | Terminé → 30 j, à venir → 1 h, saisons → 12 h, en cours → 15 s, vide → 5 min |
@@ -52,7 +60,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 
 | Id | Vérification | Résultat attendu |
 |---|---|---|
-| H1 | Les 9 pages principales | 200 |
+| H1 | Les 11 pages principales | 200 |
 | H2 | Grand Prix sans clé ou avec une clé invalide | 400 |
 | H3 | Grand Prix inconnu | 200 et message « Aucun Grand Prix ne correspond » |
 | H3b | Grand Prix annulé dans le calendrier | Ligne « Annulé », sans numéro, absent de la bande de saison |
@@ -60,6 +68,21 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H3d | Page d'un GP passé | 5 sessions de résultats, la course ouverte, « Vainqueur : … » |
 | H3e | Résultats de la course et des qualifications | 25 points au vainqueur, abandon et « +1 tour » affichés, colonnes Q1/Q2/Q3 |
 | H3f | GP à venir ou annulé | Aucune section « Résultats » |
+| H3g | Championnat | 20 pilotes, 10 écuries, « après la manche 7 sur 8 », pas encore de champion |
+| H3h | Championnat après le dernier GP | Le pilote 2 prend la tête : ▲1 et ▼1, +25 points |
+| H3i | Championnat, autres cas | Saison précédente : deux champions (pilotes, constructeurs) ; GP inconnu → dernier GP couru ; saison sans course → message |
+| H24 | API faits marquants | Meilleur tour P03 (79,5 s, tour 2), vitesse P05 (335 km/h), arrêt P07 (2,1 s), 12 dépassements dont 5 par P04 |
+| H25 | API faits marquants, erreurs | Sans session → 400 ; essais, course à venir ou annulée → 404 |
+| H26 | Bloc faits marquants | Sur la course d'un GP passé (4 tuiles), absent d'un GP à venir |
+| H27 | Fiche pilote (P02) | 1er au championnat, 3 victoires, 7 podiums, 0 pole, 0 abandon, sur 7 courses |
+| H28 | Fiche pilote (P20) et liens | 7 abandons ; liens vers les fiches depuis le championnat (20) et depuis les résultats d'un GP |
+| H29 | Fiche pilote, erreurs | Sans numéro → 400 ; pilote sans résultat → 404 et message |
+| H30 | OpenF1 « No results found » (404) | Traité comme une liste vide : saison sans GP → 200 et `[]` (avant la correction, H3, H3i et H21 échouaient aussi) |
+| H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
+| H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
+| H21 | Agenda, erreurs | Sans paramètre → 400, GP inconnu → 404, en texte simple |
+| H22 | Agenda, en-tête `Host` malveillant | Jamais recopié dans les liens |
+| H23 | Boutons agenda | Présent sur un GP à venir, absent d'un GP passé ; calendrier avec deux abonnements `webcal://` |
 | H4 | API statut sans `session_key` | 400 et `{"data":null,"error":"…"}` |
 | H5–H6 | API classement | 404 hors démo, 20 pilotes en démo |
 | H7 | API saisons | JSON contenant l'année en cours |
@@ -80,7 +103,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | Id | Vérification | Résultat attendu |
 |---|---|---|
 | E1 | Thème | Système sombre → fond sombre au 1er rendu ; clic → clair mémorisé, appliqué dès le 1er rendu suivant ; 2e clic → retour au système (stockage vidé) |
-| E2 | 9 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
+| E2 | 11 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
 | E3 | 375 px | Aucun débordement horizontal |
 | E4 | 375 px | Toute cible isolée fait au moins 44 × 44 px |
 | E5 | Pulsation | Dépassement (▲/▼), arrêt au stand et meilleur tour pulsent |
@@ -89,11 +112,12 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E8 | Cascade | Saison précédente > Italian Grand Prix : 5 sessions, la course est affichée |
 | E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), Échap ferme (focus rendu au plan) |
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
+| E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
 
 ### Contrastes (`contrast.py`)
 
-Chaque couple texte/fond et chaque élément graphique, dans les deux thèmes : texte à 4,5:1 minimum, anneaux de pneus, encoches et bords de champs à 3:1. Le texte posé sur le fond de pulsation est vérifié aussi.
+Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément graphique, dans les deux thèmes : texte à 4,5:1 minimum, anneaux de pneus, encoches et bords de champs à 3:1. Le texte posé sur le fond de pulsation est vérifié aussi.
 
 ### Données réelles (`real-data.php`, à la demande)
 
@@ -107,5 +131,10 @@ Chaque couple texte/fond et chaque élément graphique, dans les deux thèmes : 
 | R6 | Annulations (`is_cancelled`) | Grand Prix « Annulé », non numéroté, jamais « prochain », sessions marquées |
 | R7 | Résultats de la saison en cours | Chaque GP couru (non annulé) a sa course : vainqueur, 25 points |
 | R8 | São Paulo 2023 (saison ancienne, sprint) | 5 sessions (essais, 2 qualifications, sprint, course), pilotes à un tour |
+| R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
+| R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
+| R12 | Faits marquants réels | Dernière course de la saison (temps à l'arrêt entre 1,5 et 6 s) et São Paulo 2023 (voie des stands, après le 1er tour) : valeurs réalistes, pilotes nommés |
+| R13 | Fiche pilote réelle | Verstappen 2023 : champion, 19 victoires, 21 podiums, 22 courses ; absences d'Ocon en 2026 comptées ; numéro sans résultat → `null` |
+| R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |
 
 Le live timing réel n'est pas testé : il est mis de côté pour l'instant.

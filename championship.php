@@ -1,0 +1,214 @@
+<?php
+declare(strict_types=1);
+
+/*
+|--------------------------------------------------------------------------
+| Championnat (championship.php)
+|--------------------------------------------------------------------------
+| - Classements pilotes et constructeurs d'une saison (OpenF1)
+| - Après le dernier Grand Prix couru, ou après le GP choisi (?apres=meeting_key)
+| - Points marqués et places gagnées ou perdues sur ce week-end
+*/
+
+require_once __DIR__ . '/lib/openf1.php';
+
+// Paramètres : saison (défaut : année en cours) et Grand Prix (défaut : le dernier couru)
+$year = filter_input(INPUT_GET, 'year', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1950, 'max_range' => 2100]]);
+$apres = filter_input(INPUT_GET, 'apres', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$yearChoisi = is_int($year);
+$year = $yearChoisi ? $year : (int)date('Y');
+
+$errorMessage = null;
+$championnat = null;
+$years = [];
+
+try {
+    $championnat = f1_get_championship($year, is_int($apres) ? $apres : null);
+    // Début d'année sans course : on montre la saison précédente
+    if (!$yearChoisi && !$championnat['drivers']) {
+        $year = $year - 1;
+        $championnat = f1_get_championship($year);
+    }
+    // Les classements OpenF1 commencent en 2023
+    $years = array_values(array_filter(f1_get_years(), static fn($y) => $y >= 2023));
+} catch (Throwable $e) {
+    error_log('[F1Tracker] championship.php : ' . $e->getMessage());
+    $errorMessage = 'Le championnat n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
+}
+
+$pageTitle = 'Championnat ' . $year . ' – F1 Tracker';
+$pageDescription = 'Classements des pilotes et des constructeurs de la saison ' . $year . ' de Formule 1, Grand Prix par Grand Prix.';
+
+// En-tête après le chargement des données : il peut signaler des données de secours
+require __DIR__ . '/includes/header.php';
+
+$meeting  = $championnat['meeting'] ?? null;
+$pilotes  = $championnat['drivers'] ?? [];
+$equipes  = $championnat['teams'] ?? [];
+$complete = $championnat['complete'] ?? false;
+?>
+
+<header class="page-head">
+  <h1 class="display display--l">Championnat <?= (int)$year ?></h1>
+  <?php if ($meeting): ?>
+    <p class="lead">
+      <?php if ($complete): ?>
+        Classements finaux, après la dernière manche (<?= htmlspecialchars($meeting['meeting_name'], ENT_QUOTES) ?>).
+      <?php else: ?>
+        Classements après la manche <?= (int)$meeting['round'] ?> sur <?= (int)$championnat['rounds_total'] ?> (<?= htmlspecialchars($meeting['meeting_name'], ENT_QUOTES) ?>).
+      <?php endif; ?>
+    </p>
+  <?php endif; ?>
+</header>
+
+<?php if ($errorMessage): ?>
+  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+<?php endif; ?>
+
+<?php if ($years && !empty($championnat['meetings'])): ?>
+  <!-- Choix de la saison et du Grand Prix (formulaire GET, sans JS : si la saison change,
+       le serveur affiche son dernier Grand Prix couru) -->
+  <form class="session-picker championship-picker" method="get" action="championship.php">
+    <label>
+      Saison
+      <select name="year">
+        <?php foreach ($years as $y): ?>
+          <option value="<?= (int)$y ?>"<?= (int)$y === $year ? ' selected' : '' ?>><?= (int)$y ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label>
+      Après le Grand Prix
+      <select name="apres">
+        <?php foreach (array_reverse($championnat['meetings']) as $m): ?>
+          <option value="<?= (int)$m['meeting_key'] ?>"<?= $meeting && $m['meeting_key'] === $meeting['meeting_key'] ? ' selected' : '' ?>>
+            <?= (int)$m['round'] ?>. <?= htmlspecialchars($m['meeting_name'], ENT_QUOTES) ?>
+          </option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <button type="submit" class="btn btn--secondary">Afficher</button>
+  </form>
+<?php endif; ?>
+
+<?php if (!$pilotes): ?>
+  <?php if (!$errorMessage): ?>
+    <div class="empty-state">
+      <p>Aucun classement publié pour <?= (int)$year ?> pour le moment. Il apparaît après le premier Grand Prix de la saison.</p>
+    </div>
+  <?php endif; ?>
+<?php else: ?>
+
+  <?php $tetePilotes = max(1.0, $pilotes[0]['points']); $teteEquipes = max(1.0, $equipes[0]['points'] ?? 1.0); ?>
+  <div class="championship-layout">
+
+    <!-- Pilotes -->
+    <section class="championship-panel" aria-labelledby="titre-pilotes">
+      <div class="championship-head">
+        <h2 id="titre-pilotes">Pilotes</h2>
+        <?php if ($complete): ?>
+          <p class="championship-champion">Champion : <?= htmlspecialchars($pilotes[0]['name'], ENT_QUOTES) ?></p>
+        <?php endif; ?>
+      </div>
+      <div class="results-scroll">
+        <table class="results-table championship-table">
+          <caption class="visually-hidden">Championnat des pilotes <?= (int)$year ?></caption>
+          <thead>
+            <tr>
+              <th scope="col" class="rt-pos">Pos.</th>
+              <th scope="col" class="ch-move-col"><span class="visually-hidden">Évolution</span></th>
+              <th scope="col">Pilote</th>
+              <th scope="col" class="rt-team">Écurie</th>
+              <th scope="col" class="rt-num">Points</th>
+              <th scope="col" class="rt-num ch-gap">Écart</th>
+              <th scope="col" class="rt-num">Ce GP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($pilotes as $p): ?>
+              <tr<?= $p['team_colour'] ? ' data-team-colour="' . htmlspecialchars($p['team_colour'], ENT_QUOTES) . '"' : '' ?><?= $p['position'] === 1 ? ' class="is-first"' : '' ?>>
+                <td class="rt-pos"><?= $p['position'] ?? '—' ?></td>
+                <td class="ch-move-col"><?= format_positions_gained_html($p['positions_gained']) ?></td>
+                <th scope="row" class="rt-driver">
+                  <a class="rt-driver-in driver-link" href="driver.php?year=<?= (int)$year ?>&amp;number=<?= (int)$p['key'] ?>">
+                    <span class="st-team-bar" aria-hidden="true"></span>
+                    <strong><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?></strong>
+                    <span class="rt-name"><?= htmlspecialchars($p['name'], ENT_QUOTES) ?></span>
+                  </a>
+                </th>
+                <td class="rt-team"><?= htmlspecialchars($p['team'] ?: '—', ENT_QUOTES) ?></td>
+                <td class="rt-num ch-points">
+                  <span class="ch-points-in">
+                    <progress class="ch-bar" max="<?= htmlspecialchars((string)$tetePilotes, ENT_QUOTES) ?>" value="<?= htmlspecialchars((string)$p['points'], ENT_QUOTES) ?>" aria-hidden="true"></progress>
+                    <span class="ch-points-val"><?= htmlspecialchars(format_points($p['points']) ?: '0', ENT_QUOTES) ?></span>
+                  </span>
+                </td>
+                <td class="rt-num ch-gap"><?= $p['gap_to_leader'] > 0 ? '−' . htmlspecialchars(format_points($p['gap_to_leader']), ENT_QUOTES) : '' ?></td>
+                <td class="rt-num ch-gained"><?= htmlspecialchars(format_points_gained($p['points_gained']), ENT_QUOTES) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Constructeurs -->
+    <?php if ($equipes): ?>
+      <section class="championship-panel" aria-labelledby="titre-equipes">
+        <div class="championship-head">
+          <h2 id="titre-equipes">Constructeurs</h2>
+          <?php if ($complete): ?>
+            <p class="championship-champion">Champion : <?= htmlspecialchars($equipes[0]['key'], ENT_QUOTES) ?></p>
+          <?php endif; ?>
+        </div>
+        <div class="results-scroll">
+          <table class="results-table championship-table">
+            <caption class="visually-hidden">Championnat des constructeurs <?= (int)$year ?></caption>
+            <thead>
+              <tr>
+                <th scope="col" class="rt-pos">Pos.</th>
+                <th scope="col" class="ch-move-col"><span class="visually-hidden">Évolution</span></th>
+                <th scope="col">Écurie</th>
+                <th scope="col" class="rt-num">Points</th>
+                <th scope="col" class="rt-num">Ce GP</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($equipes as $t): ?>
+                <tr<?= $t['team_colour'] ? ' data-team-colour="' . htmlspecialchars($t['team_colour'], ENT_QUOTES) . '"' : '' ?>>
+                  <td class="rt-pos"><?= $t['position'] ?? '—' ?></td>
+                  <td class="ch-move-col"><?= format_positions_gained_html($t['positions_gained']) ?></td>
+                  <th scope="row" class="rt-driver">
+                    <span class="rt-driver-in">
+                      <span class="st-team-bar" aria-hidden="true"></span>
+                      <strong class="ch-team-name"><?= htmlspecialchars((string)$t['key'], ENT_QUOTES) ?></strong>
+                    </span>
+                  </th>
+                  <td class="rt-num ch-points">
+                    <span class="ch-points-in">
+                      <progress class="ch-bar" max="<?= htmlspecialchars((string)$teteEquipes, ENT_QUOTES) ?>" value="<?= htmlspecialchars((string)$t['points'], ENT_QUOTES) ?>" aria-hidden="true"></progress>
+                      <span class="ch-points-val"><?= htmlspecialchars(format_points($t['points']) ?: '0', ENT_QUOTES) ?></span>
+                    </span>
+                  </td>
+                  <td class="rt-num ch-gained"><?= htmlspecialchars(format_points_gained($t['points_gained']), ENT_QUOTES) ?></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <?php endif; ?>
+  </div>
+
+  <?php if ($meeting): ?>
+    <p class="championship-note meta">
+      « Ce GP » : points marqués pendant ce week-end, sprint compris.
+      <a href="grandprix.php?meeting_key=<?= (int)$meeting['meeting_key'] ?>">Voir les résultats de ce Grand Prix</a>
+    </p>
+  <?php endif; ?>
+
+  <script src="script/team-colours.js"></script>
+<?php endif; ?>
+
+<?php
+require __DIR__ . '/includes/footer.php';

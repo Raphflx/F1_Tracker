@@ -122,6 +122,61 @@ verifier('R8', 'São Paulo 2023 : 5 sessions (essais, 2 qualifs, sprint, course)
     [5, ['practice', 'qualifying', 'qualifying', 'race', 'race'], true],
     [count($res), $kinds, count($tours) > 0]);
 
+// Championnat : classement cohérent (points décroissants, écart 0 pour le leader),
+// aucun pilote sans nom, et week-end avec sprint cumulé (São Paulo 2023 : VER +33)
+$ch = f1_get_championship($annee);
+$points = array_column($ch['drivers'], 'points');
+$tri = $points; rsort($tri);
+$sansNom = array_values(array_filter(array_column($ch['drivers'], 'name'), static fn($n) => str_starts_with($n, 'Pilote ')));
+verifier('R9', "Championnat $annee : points décroissants, leader à 0, tous les pilotes nommés, constructeurs présents",
+    [true, 0.0, [], true], [$tri === $points, $ch['drivers'][0]['gap_to_leader'] ?? null, $sansNom, count($ch['teams']) >= 10]);
+$ch23 = $sp2023 ? f1_get_championship(2023, (int)$sp2023[0]['meeting_key']) : ['drivers' => []];
+$ver = array_values(array_filter($ch23['drivers'], static fn($d) => $d['acronym'] === 'VER'))[0] ?? null;
+verifier('R10', 'Championnat 2023 après São Paulo : Verstappen 1er, +33 points (sprint + course)',
+    [1, 33.0], [$ver['position'] ?? null, $ver['points_gained'] ?? null]);
+
+// Agenda : la saison réelle exportée en iCalendar valide (une entrée par session,
+// annulations marquées, lignes ≤ 75 octets)
+[$nomIcs, $evenements] = f1_get_agenda($annee, null);
+$icsReel = ics_build_calendar((string)$nomIcs, $evenements);
+$nbSessions = count(array_filter(openf1_get("sessions?year={$annee}"), static fn($s) => !empty($s['date_start']) && !empty($s['date_end'])));
+verifier('R11', "Agenda $annee : une entrée par session, annulations marquées, lignes ≤ 75 octets",
+    [$nbSessions, $annulees, true],
+    [substr_count($icsReel, "BEGIN:VEVENT\r\n"), substr_count($icsReel, "STATUS:CANCELLED\r\n"),
+     max(array_map('strlen', explode("\r\n", $icsReel))) <= 75]);
+
+// Faits marquants : course d'Abu Dhabi 2026 (temps à l'arrêt disponible) et São Paulo 2023
+// (temps dans la voie des stands, 1er tour ignoré) — valeurs dans des bornes réalistes
+$borne = static fn(?array $f): bool => $f !== null
+    && $f['fastest_lap']['time'] > 60 && $f['fastest_lap']['time'] < 130
+    && $f['top_speed']['speed'] > 250 && $f['top_speed']['speed'] < 380
+    && $f['overtakes']['count'] > 0 && !str_starts_with($f['fastest_lap']['name'], 'Pilote ');
+$courseDerniere = null;
+foreach (array_reverse($saison['meetings']) as $m) {
+    if ($m['state'] !== 'past' || $m['round'] === null) continue;
+    foreach (f1_get_meeting((int)$m['meeting_key'])['sessions'] as $s) {
+        if ($s['session_name'] === 'Race') { $courseDerniere = (int)$s['session_key']; break 2; }
+    }
+}
+$f26 = $courseDerniere ? f1_get_race_highlights($courseDerniere) : null;
+$sessions23 = $sp2023 ? f1_get_meeting((int)$sp2023[0]['meeting_key'])['sessions'] : [];
+$course23 = array_values(array_filter($sessions23, static fn($s) => $s['session_name'] === 'Race'))[0]['session_key'] ?? null;
+$f23 = $course23 ? f1_get_race_highlights((int)$course23) : null;
+verifier('R12', "Faits marquants : dernière course $annee (arrêt à l'arrêt 1,5–6 s) et São Paulo 2023 (voie des stands, après le 1er tour)",
+    [true, 'stop', true, true, 'lane', true],
+    [$borne($f26), $f26['fastest_stop']['kind'] ?? null, ($f26['fastest_stop']['duration'] ?? 0) >= 1.5 && ($f26['fastest_stop']['duration'] ?? 9) <= 6,
+     $borne($f23), $f23['fastest_stop']['kind'] ?? null, ($f23['fastest_stop']['lap'] ?? 0) > 1]);
+
+// Fiche pilote : Verstappen 2023 (19 victoires, 21 podiums, champion), pilote absent de
+// GP en 2026 (Ocon : lignes « absent »), numéro sans résultat → null (404 OpenF1 = liste vide)
+$ver23 = f1_get_driver_season(2023, 1);
+$oco26 = f1_get_driver_season($annee, 31);
+verifier('R13', 'Fiche pilote : Verstappen 2023 (champion, 19 victoires, 21 podiums, 22 courses), absences comptées, pilote inconnu → null',
+    [[1, 19, 21, 22], true, null],
+    [[$ver23['standing']['position'] ?? null, $ver23['stats']['wins'] ?? null, $ver23['stats']['podiums'] ?? null, $ver23['stats']['races'] ?? null],
+     $oco26 !== null && count(array_filter($oco26['rounds'], static fn($r) => $r['absent'])) + $oco26['stats']['races'] === count($oco26['rounds']),
+     f1_get_driver_season($annee, 2)]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);
