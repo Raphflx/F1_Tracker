@@ -168,19 +168,82 @@ const CLAIR = 'rgb(241, 242, 243)';
       await p.close();
     }
 
-    // --- E9 Zoom du plan au clavier -----------------------------------------------
+    // --- E9 Zoom du plan au clavier : fenêtre modale qui retient le focus -----------
     {
       const p = await navigateur.newPage();
       await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 9}`, { waitUntil: 'networkidle' });
+      const ouverte = () => p.evaluate(() => {
+        const m = document.querySelector('.image-modal');
+        return !!m && (m.open === true || m.classList.contains('open'));
+      });
       await p.focus('.circuit-zoom');
       await p.keyboard.press('Enter');
-      const ouvert = await p.evaluate(() => [document.querySelector('.image-modal').classList.contains('open'),
-        document.activeElement.classList.contains('image-modal-close')]);
+      const ouvert = [await ouverte(), await p.evaluate(() => document.activeElement.classList.contains('image-modal-close'))];
+      // Tab et Maj+Tab ne doivent jamais atteindre la page derrière la fenêtre
+      const dedans = [];
+      for (const touche of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+        await p.keyboard.press(touche);
+        dedans.push(await p.evaluate(() => !!document.activeElement.closest('.image-modal')
+          || document.activeElement === document.body));
+      }
       await p.keyboard.press('Escape');
-      const ferme = await p.evaluate(() => [document.querySelector('.image-modal').classList.contains('open'),
-        document.activeElement.classList.contains('circuit-zoom')]);
-      verifier('E9', 'Zoom du plan : Entrée ouvre (focus sur Fermer), Échap ferme (focus rendu)', [[true, true], [false, true]], [ouvert, ferme]);
+      const ferme = [await ouverte(), await p.evaluate(() => document.activeElement.classList.contains('circuit-zoom'))];
+      verifier('E9', 'Zoom du plan : Entrée ouvre (focus sur Fermer), Tab reste dans la fenêtre, Échap ferme (focus rendu)',
+        [[true, true], [true, true, true, true, true, true], [false, true]], [ouvert, dedans, ferme]);
       await p.close();
+    }
+
+    // --- E13 Focus jamais caché par la barre d'onglets mobile (WCAG 2.4.11) ---------
+    {
+      const masques = [];
+      const ctx = await navigateur.newContext({ viewport: { width: 375, height: 700 }, isMobile: true, hasTouch: true });
+      const p = await ctx.newPage();
+      for (const page of ['championship.php', `driver.php?year=${ANNEE}&number=12`, `calendar.php?year=${ANNEE}`,
+        `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, 'livetiming.php?demo=live']) {
+        await p.goto(BASE + page, { waitUntil: 'networkidle' });
+        for (let i = 0; i < 60; i++) {
+          await p.keyboard.press('Tab');
+          const cache = await p.evaluate(() => {
+            const el = document.activeElement;
+            const nav = document.querySelector('.site-nav');
+            const actions = document.querySelector('.live-actions');
+            if (!el || el === document.body || !nav || nav.contains(el) || (actions && actions.contains(el))) return null;
+            // Chevauchement réel avec la barre d'onglets ou la barre d'actions collante du live
+            const r = el.getBoundingClientRect();
+            const couvre = (b) => { const c = b.getBoundingClientRect();
+              return r.bottom > c.top + 1 && r.top < c.bottom - 1 && r.right > c.left && r.left < c.right; };
+            return r.height > 0 && (couvre(nav) || (actions && couvre(actions)))
+              ? `${el.tagName.toLowerCase()} « ${el.textContent.trim().slice(0, 20)} »` : null;
+          });
+          if (cache) masques.push(`${page} : ${cache}`);
+        }
+      }
+      verifier('E13', 'Mobile : aucun élément focalisé au clavier sous la barre d\'onglets (5 pages dont le live, 60 tabulations)', [], masques);
+      await ctx.close();
+    }
+
+    // --- E14 Accessibilité automatique (axe-core) : 0 défaut ---------------------------
+    {
+      let axe = null;
+      try { axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch (_) { /* absent */ }
+      const defauts = axe ? [] : ['axe-core absent : lancer « npm install » à la racine'];
+      for (const [colorScheme, largeur] of axe ? [['light', 1440], ['dark', 375]] : []) {
+        const ctx = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, colorScheme,
+          ...(largeur === 375 ? { isMobile: true, hasTouch: true } : {}) });
+        const p = await ctx.newPage();
+        for (const page of PAGES) {
+          await p.goto(BASE + page, { waitUntil: 'networkidle' });
+          // Contenu replié compris : on ouvre tous les blocs dépliables
+          await p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+          await p.waitForTimeout(300);
+          await p.addScriptTag({ content: axe });
+          const r = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] }))
+            .violations.map((v) => `${v.id} (${v.nodes.map((n) => n.target.join(' ')).slice(0, 2).join(', ')})`));
+          r.forEach((v) => defauts.push(`${colorScheme} ${largeur} ${page} : ${v}`));
+        }
+        await ctx.close();
+      }
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (11 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
     }
 
     // --- E11 Résultats d'un GP passé : couleurs d'écuries, ouverture d'une session ---

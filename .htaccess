@@ -22,6 +22,9 @@ Options -Indexes
     RedirectMatch 404 "^/(.*/)?cache/"
     # Tests (fausse API, scripts) : jamais exposés
     RedirectMatch 404 "^/(.*/)?tests/"
+    # Outils de test (axe-core via npm) : jamais exposés
+    RedirectMatch 404 "^/(.*/)?node_modules/"
+    RedirectMatch 404 "/package(-lock)?\.json$"
 </IfModule>
 
 # Type MIME du manifest (favicons Android / PWA)

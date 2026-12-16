@@ -44,7 +44,7 @@ F1_Tracker/
 │   └── text.php        # Helpers texte / formatage, drapeaux, plans de circuit, icônes SVG (icon())
 ├── script/
 │   ├── theme.js          # Thème clair/sombre (chargé dans le <head> via header.php, avant l'affichage)
-│   ├── script.js         # Zoom image circuit (chargé globalement via footer.php)
+│   ├── script.js         # Zoom image circuit : <dialog> natif (chargé globalement via footer.php)
 │   ├── countdown.js      # Compte à rebours live timing (chargé par livetiming.php)
 │   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
 │   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
@@ -52,6 +52,7 @@ F1_Tracker/
 │   ├── highlights.js     # Faits marquants d'une course, chargés en asynchrone (grandprix.php)
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
+├── package.json        # Dépendance des tests uniquement (axe-core) — bloqué côté web, comme node_modules/
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
 ├── fonts/              # Police Archivo variable auto-hébergée (+ licence OFL)
 └── img/                # Images statiques
@@ -169,11 +170,14 @@ F1_Tracker/
 
 ### Tests
 - `bash tests/run.sh` (et `--reel` pour l'API réelle) : plan détaillé et résultats attendus dans `tests/README.md`. Toute correction de bug ajoute un test qui échouait avant la correction.
+- Accessibilité : axe-core (`npm install`, dépendance de test seulement) passe sur toutes les pages dans les deux thèmes (E14). `tests/contrast.py` vérifie les jetons mais ignore l'opacité : ne pas baisser l'opacité d'un texte, changer plutôt de jeton.
 
 ### Classement, pulsation, mobile
 - Classement : service `f1_get_classification()`, endpoint `api/livetiming_classification.php` (refusé hors `?demo=`). Vue par défaut : position, pilote, écart, pneu ; détails dans un `<details>` par ligne. Pilotes et écuries simulés : fictifs.
 - Pulsation : le JS compare chaque réponse à la précédente et ajoute `.pulse` (600 ms) sur la ligne ou la cellule modifiée ; aucune animation si `prefers-reduced-motion`.
 - Mobile (< 640 px) : la `<nav>` de l'en-tête devient une barre d'onglets fixe en bas ; actions fréquentes du live dans `.live-actions` (collante) ; toute cible isolée fait au moins 44 × 44 px.
+- Focus non masqué (WCAG 2.4.11) : `scroll-padding-bottom` sur `:root` réserve la hauteur de la barre d'onglets (mobile) et de `.live-actions` (`--live-actions-h`). Tout nouvel élément fixe ou collant en bas d'écran doit s'y ajouter.
+- Fenêtres modales : `<dialog>` natif ouvert par `showModal()` (focus retenu, Échap, page inerte), fond par `::backdrop`, focus rendu au déclencheur à la fermeture.
 
 ---
 

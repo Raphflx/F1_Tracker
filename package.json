@@ -1,0 +1,8 @@
+{
+  "name": "f1-tracker-tests",
+  "private": true,
+  "description": "Dépendances des tests navigateur uniquement (le site n'a aucune dépendance JS). Playwright : cf. tests/README.md.",
+  "devDependencies": {
+    "axe-core": "^4.10.0"
+  }
+}

@@ -244,7 +244,8 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
   <div class="metric metric--laps">
     <dt>Tours</dt>
     <dd id="lt-laps"><?= htmlspecialchars($lapsText, ENT_QUOTES) ?></dd>
-    <progress id="lt-laps-bar" class="laps-bar" max="<?= (int)($totalLaps ?: 1) ?>" value="<?= (int)($currentLap ?: 0) ?>" aria-label="Avancement de la session"></progress>
+    <!-- Barre dans un 2e <dd> : un <dl> n'accepte que dt/dd (et le texte du 1er est réécrit par livetiming.js) -->
+    <dd class="metric-bar"><progress id="lt-laps-bar" class="laps-bar" max="<?= (int)($totalLaps ?: 1) ?>" value="<?= (int)($currentLap ?: 0) ?>" aria-label="Avancement de la session"></progress></dd>
   </div>
   <div class="metric">
     <dt>Piste</dt>

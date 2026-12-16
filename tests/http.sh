@@ -138,6 +138,8 @@ inline=0; for p in $PAGES; do
   n=$(page "$p" | grep -cE '<script>|<script [^>]*>[^<]+</script>| style="| on[a-z]+="'); inline=$((inline + n)); done
 verifier H9 "Aucun script ni style en ligne (CSP 'self')" "0" "$inline"
 verifier H10 ".htaccess bloque cache/ et tests/" "2" "$(grep -cE 'RedirectMatch 404 "\^/\(\.\*/\)\?(cache|tests)/"' .htaccess)"
+verifier H10b ".htaccess bloque node_modules/ et package(-lock).json" "2" \
+  "$(grep -cE 'RedirectMatch 404 "(\^/\(\.\*/\)\?node_modules/|/package\(-lock\)\?\\\.json\$)"' .htaccess)"
 
 # --- Cache ---------------------------------------------------------------
 fichiers=$(ls "$F1_CACHE_DIR" | grep -vE '\.lock$' | grep -c '\.php$'); json=$(ls "$F1_CACHE_DIR" | grep -c '\.json$')

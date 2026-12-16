@@ -12,7 +12,7 @@ bash tests/run.sh --reel     # + vérification avec les vraies données OpenF1 (
 | Unitaires | `php tests/unit.php` | PHP 8.1+ |
 | Contrastes | `python3 tests/contrast.py` | Python 3 |
 | HTTP | `bash tests/http.sh` | PHP, curl, flock |
-| Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium |
+| Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium, axe-core (`npm install` à la racine) |
 | Données réelles | `php tests/real-data.php` | Accès à api.openf1.org |
 
 Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`), qui imite OpenF1 jusque dans ses filtres (égalité, bornes `>=` / `<=`) et son 404 « No results found » quand rien ne correspond, et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
@@ -89,6 +89,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H8 | Paramètres malveillants (`<script>`, `<b>`) | Jamais renvoyés tels quels |
 | H9 | HTML rendu | Aucun script ni style en ligne (CSP `'self'`) |
 | H10 | `.htaccess` | Bloque `cache/` et `tests/` |
+| H10b | `.htaccess` | Bloque `node_modules/`, `package.json` et `package-lock.json` (outils de test) |
 | H11–H12 | Fichiers de cache | `.php` avec garde ; demandés par le web, corps vide |
 | H13 | Cache frais | Réponse en moins de 100 ms |
 | H14 | Cache périmé, OpenF1 à 2 s | Page en moins de 300 ms (repli `Content-Length` sans PHP-FPM) |
@@ -110,8 +111,10 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E6 | `prefers-reduced-motion` | Aucune pulsation |
 | E7 | « Actualiser » | Une ligne dépliée le reste |
 | E8 | Cascade | Saison précédente > Italian Grand Prix : 5 sessions, la course est affichée |
-| E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), Échap ferme (focus rendu au plan) |
+| E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), 3 × Tab puis 3 × Maj+Tab restent dans la fenêtre, Échap ferme (focus rendu au plan) |
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
+| E13 | Focus non masqué (WCAG 2.4.11) | À 375 px, 60 tabulations sur 5 pages (championnat, fiche pilote, calendrier, résultats, live) : aucun élément focalisé ne chevauche la barre d'onglets ni la barre d'actions collante du live |
+| E14 | axe-core | 0 défaut sur les 11 pages, en clair à 1440 px et en sombre à 375 px, blocs `<details>` ouverts |
 | E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
 

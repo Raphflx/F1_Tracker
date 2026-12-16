@@ -1085,28 +1085,36 @@ h3 {
 }
 
 /* Zoom plein écran du plan (créé par script/script.js) */
+/* Fenêtre du plan : <dialog> natif (script/script.js), fond assombri par ::backdrop */
 .image-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity var(--slow) var(--ease), visibility 0s linear var(--slow);
+  width: min(1200px, calc(100% - 48px));
+  max-width: none;
+  max-height: calc(100% - 48px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: visible;
+  overscroll-behavior: contain;
 }
 
-.image-modal.open {
-  visibility: visible;
-  opacity: 1;
-  transition: opacity var(--slow) var(--ease);
+.image-modal[open] {
+  animation: image-modal-in var(--slow) var(--ease);
 }
 
-.image-modal-backdrop {
-  position: absolute;
-  inset: 0;
+.image-modal::backdrop {
   background: var(--overlay);
+}
+
+/* Pendant l'ouverture, la page derrière ne défile pas */
+:root:has(.image-modal[open]) {
+  overflow: hidden;
+}
+
+@keyframes image-modal-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .image-modal-content {
@@ -1278,9 +1286,9 @@ h3 {
   transition: background-color var(--slow) var(--ease), color var(--slow) var(--ease);
 }
 
+/* Pas d'opacité : blanc à 85 % sur le vert ne fait que 4,1:1 (il faut 4,5:1) */
 .flag-panel .panel-label {
   color: inherit;
-  opacity: 0.85;
 }
 
 .flag-panel-value {
@@ -1767,6 +1775,16 @@ h3 {
 
 /* Actions fréquentes du live (Actualiser, Changer de session) :
    barre collante en bas de l'écran, à portée de pouce */
+:root {
+  --live-actions-h: 0px;
+}
+
+/* La barre collante ne doit pas cacher l'élément focalisé au clavier (WCAG 2.4.11) */
+:root:has(.live-actions) {
+  --live-actions-h: 88px;
+  scroll-padding-bottom: var(--live-actions-h);
+}
+
 .live-actions {
   position: sticky;
   z-index: 30;
@@ -2522,6 +2540,13 @@ h3 {
 
 @media (max-width: 640px) {
   /* Barre d'onglets en bas d'écran, à portée de pouce (loi de Fitts) */
+  /* Tabulation au clavier : la page défile assez pour que l'élément focalisé
+     reste au-dessus de la barre (WCAG 2.4.11, focus non masqué) */
+  :root,
+  :root:has(.live-actions) {
+    scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px + var(--live-actions-h));
+  }
+
   body {
     padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   }
