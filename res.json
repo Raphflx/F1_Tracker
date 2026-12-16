@@ -1,0 +1,236 @@
+{
+ "clair-1440 driver.php?year=2026&number=12": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "stylesheet": 51,
+   "font": 56,
+   "script": 6,
+   "document": 12,
+   "image": 5
+  },
+  "titres": "12"
+ },
+ "clair-1440 championship.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 40,
+   "stylesheet": 51,
+   "font": 56,
+   "script": 6
+  },
+  "titres": "122"
+ },
+ "clair-1440 index.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 8,
+   "image": 73,
+   "stylesheet": 51,
+   "script": 4,
+   "font": 56
+  },
+  "titres": "1222"
+ },
+ "clair-1440 calendar_year.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 6,
+   "stylesheet": 51,
+   "script": 4,
+   "font": 56
+  },
+  "titres": "1"
+ },
+ "clair-1440 calendar.php?year=2026": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 14,
+   "script": 4,
+   "stylesheet": 51,
+   "font": 56,
+   "image": 6
+  },
+  "titres": "1"
+ },
+ "clair-1440 grandprix.php?meeting_key=202609": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "stylesheet": 51,
+   "document": 11,
+   "script": 4,
+   "font": 56,
+   "image": 72
+  },
+  "titres": "12333"
+ },
+ "clair-1440 grandprix.php?meeting_key=202608": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 107,
+   "stylesheet": 51,
+   "image": 54,
+   "script": 10,
+   "font": 56,
+   "fetch": 1
+  },
+  "titres": "1232333"
+ },
+ "clair-1440 livetiming.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 10,
+   "script": 15,
+   "stylesheet": 51,
+   "font": 56
+  },
+  "titres": "1"
+ },
+ "clair-1440 livetiming.php?demo=live": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 13,
+   "script": 22,
+   "stylesheet": 51,
+   "font": 56,
+   "fetch": 8
+  },
+  "titres": "12"
+ },
+ "clair-1440 credits.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 7,
+   "stylesheet": 51,
+   "script": 4,
+   "font": 56
+  },
+  "titres": "122222"
+ },
+ "sombre-375 driver.php?year=2026&number=12": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 12,
+   "script": 6,
+   "stylesheet": 51,
+   "font": 56,
+   "image": 5
+  },
+  "titres": "12"
+ },
+ "sombre-375 championship.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 40,
+   "script": 6,
+   "stylesheet": 51,
+   "font": 56
+  },
+  "titres": "122"
+ },
+ "sombre-375 index.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 8,
+   "stylesheet": 51,
+   "image": 73,
+   "script": 4,
+   "font": 56
+  },
+  "titres": "1222"
+ },
+ "sombre-375 calendar_year.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 6,
+   "stylesheet": 51,
+   "script": 4,
+   "font": 56
+  },
+  "titres": "1"
+ },
+ "sombre-375 calendar.php?year=2026": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 14,
+   "script": 4,
+   "stylesheet": 51,
+   "font": 56,
+   "image": 6
+  },
+  "titres": "1"
+ },
+ "sombre-375 grandprix.php?meeting_key=202609": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 11,
+   "stylesheet": 51,
+   "script": 4,
+   "image": 72,
+   "font": 56
+  },
+  "titres": "12333"
+ },
+ "sombre-375 grandprix.php?meeting_key=202608": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 107,
+   "stylesheet": 51,
+   "image": 54,
+   "font": 56,
+   "script": 10,
+   "fetch": 1
+  },
+  "titres": "1232333"
+ },
+ "sombre-375 livetiming.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 10,
+   "stylesheet": 51,
+   "script": 15,
+   "font": 56
+  },
+  "titres": "1"
+ },
+ "sombre-375 livetiming.php?demo=live": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 13,
+   "stylesheet": 51,
+   "script": 22,
+   "font": 56,
+   "fetch": 8
+  },
+  "titres": "12"
+ },
+ "sombre-375 credits.php": {
+  "violations": [],
+  "cls": 0,
+  "poids_ko": {
+   "document": 7,
+   "stylesheet": 51,
+   "script": 4,
+   "font": 56
+  },
+  "titres": "122222"
+ }
+}

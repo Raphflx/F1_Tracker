@@ -221,6 +221,14 @@
   }
 
   charger();
-  if (panel.dataset.poll === '1') setInterval(charger, POLL_MS);
+  // Actualisation automatique, en pause quand l'onglet est caché ; reprise immédiate au retour
+  if (panel.dataset.poll === '1') {
+    let minuteur = null;
+    const demarrer = () => { if (!minuteur) minuteur = setInterval(charger, POLL_MS); };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { clearInterval(minuteur); minuteur = null; } else { charger(); demarrer(); }
+    });
+    if (!document.hidden) demarrer();
+  }
   document.addEventListener('f1:refresh', charger); // bouton « Actualiser »
 })();

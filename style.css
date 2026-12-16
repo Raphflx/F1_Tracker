@@ -14,8 +14,9 @@
 @font-face {
   font-family: "Archivo";
   src: url("fonts/archivo-variable.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
+  /* Axes limités à l'usage du site (police allégée de 88 à 56 Ko, cf. CLAUDE.md) */
+  font-weight: 400 700;
+  font-stretch: 100% 125%;
   font-style: normal;
   font-display: swap;
 }
@@ -194,6 +195,18 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Surbrillance au toucher discrète, tirée de l'encre du thème (gris par défaut sinon) */
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* Toucher : pas d'attente du double-tap (zoom) sur les éléments interactifs */
+a,
+button,
+summary,
+select,
+input,
+label {
+  touch-action: manipulation;
 }
 
 body {
@@ -246,6 +259,11 @@ h3 {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* L'attribut hidden l'emporte toujours sur un display (grid, flex…) posé par une classe */
+[hidden] {
+  display: none !important;
 }
 
 .visually-hidden {
@@ -1085,28 +1103,36 @@ h3 {
 }
 
 /* Zoom plein écran du plan (créé par script/script.js) */
+/* Fenêtre du plan : <dialog> natif (script/script.js), fond assombri par ::backdrop */
 .image-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity var(--slow) var(--ease), visibility 0s linear var(--slow);
+  width: min(1200px, calc(100% - 48px));
+  max-width: none;
+  max-height: calc(100% - 48px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: visible;
+  overscroll-behavior: contain;
 }
 
-.image-modal.open {
-  visibility: visible;
-  opacity: 1;
-  transition: opacity var(--slow) var(--ease);
+.image-modal[open] {
+  animation: image-modal-in var(--slow) var(--ease);
 }
 
-.image-modal-backdrop {
-  position: absolute;
-  inset: 0;
+.image-modal::backdrop {
   background: var(--overlay);
+}
+
+/* Pendant l'ouverture, la page derrière ne défile pas */
+:root:has(.image-modal[open]) {
+  overflow: hidden;
+}
+
+@keyframes image-modal-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .image-modal-content {
@@ -1278,9 +1304,9 @@ h3 {
   transition: background-color var(--slow) var(--ease), color var(--slow) var(--ease);
 }
 
+/* Pas d'opacité : blanc à 85 % sur le vert ne fait que 4,1:1 (il faut 4,5:1) */
 .flag-panel .panel-label {
   color: inherit;
-  opacity: 0.85;
 }
 
 .flag-panel-value {
@@ -1479,6 +1505,19 @@ h3 {
   align-items: end;
   gap: 12px;
   margin-bottom: 32px;
+}
+
+/* Erreur de chargement des listes : sur toute la largeur ; vide, elle n'ajoute
+   pas d'espace (marge négative = écart de la grille) mais reste annonçable */
+.picker-erreur {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--kerb-text);
+  font-size: 14px;
+}
+
+.picker-erreur:empty {
+  margin-top: -12px;
 }
 
 .session-picker label {
@@ -1767,6 +1806,16 @@ h3 {
 
 /* Actions fréquentes du live (Actualiser, Changer de session) :
    barre collante en bas de l'écran, à portée de pouce */
+:root {
+  --live-actions-h: 0px;
+}
+
+/* La barre collante ne doit pas cacher l'élément focalisé au clavier (WCAG 2.4.11) */
+:root:has(.live-actions) {
+  --live-actions-h: 88px;
+  scroll-padding-bottom: var(--live-actions-h);
+}
+
 .live-actions {
   position: sticky;
   z-index: 30;
@@ -2254,7 +2303,14 @@ h3 {
 }
 
 .highlights-error {
-  padding: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.highlights-error:has(> .meta:empty):has(> .btn[hidden]) {
+  display: none;
 }
 
 /* Ajout à l'agenda (.ics) */
@@ -2305,7 +2361,23 @@ h3 {
   font-size: 13px;
 }
 
+.agenda-url label {
+  color: inherit;
+}
+
+.agenda-url-champ {
+  display: flex;
+  gap: 8px;
+}
+
+.agenda-url-champ .btn {
+  flex: none;
+  height: 44px;
+}
+
 .agenda-url input {
+  flex: 1 1 auto;
+  min-width: 0;
   width: 100%;
   height: 44px;
   padding: 0 12px;
@@ -2522,6 +2594,13 @@ h3 {
 
 @media (max-width: 640px) {
   /* Barre d'onglets en bas d'écran, à portée de pouce (loi de Fitts) */
+  /* Tabulation au clavier : la page défile assez pour que l'élément focalisé
+     reste au-dessus de la barre (WCAG 2.4.11, focus non masqué) */
+  :root,
+  :root:has(.live-actions) {
+    scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px + var(--live-actions-h));
+  }
+
   body {
     padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   }

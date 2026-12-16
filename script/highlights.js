@@ -63,12 +63,16 @@
       detail.append(pilote(f), suite);
     });
     section.querySelector('.highlights-grid').removeAttribute('aria-busy');
+    section.querySelector('[data-highlights-message]').textContent = '';
     if (window.f1CouleursEcuries) window.f1CouleursEcuries(section);
   }
 
   async function charger(section) {
     if (section.dataset.charge) return;
     section.dataset.charge = '1';
+    const grille = section.querySelector('.highlights-grid');
+    const message = section.querySelector('[data-highlights-message]');
+    const reessayer = section.querySelector('[data-highlights-reessayer]');
     try {
       const res = await fetch('api/race_highlights.php?session_key=' + encodeURIComponent(section.dataset.sessionKey),
         { headers: { Accept: 'application/json' } });
@@ -76,10 +80,20 @@
       if (!res.ok || json.error || !json.data) throw new Error(json.error || 'Erreur');
       remplir(section, json.data);
     } catch (_) {
-      section.querySelector('.highlights-grid').hidden = true;
-      const erreur = section.querySelector('.highlights-error');
-      erreur.textContent = 'Les faits marquants n’ont pas pu être chargés. Rechargez la page pour réessayer.';
-      erreur.hidden = false;
+      grille.hidden = true;
+      message.textContent = 'Les faits marquants n’ont pas pu être chargés.';
+      reessayer.hidden = false;
+      // Nouvel essai : emplacements gris de nouveau, focus gardé dans le bloc
+      reessayer.onclick = () => {
+        reessayer.hidden = true;
+        message.textContent = 'Nouvel essai…';
+        grille.hidden = false;
+        grille.setAttribute('aria-busy', 'true');
+        delete section.dataset.charge;
+        grille.tabIndex = -1;
+        grille.focus();
+        charger(section);
+      };
     }
   }
 

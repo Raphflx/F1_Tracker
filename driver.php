@@ -151,7 +151,7 @@ $position = static fn(?array $r): string => $r === null ? '' : ($r['status'] !==
     </div>
   </section>
 
-  <script src="script/team-colours.js"></script>
+  <script src="<?= asset('script/team-colours.js') ?>"></script>
 <?php endif; ?>
 
 <?php

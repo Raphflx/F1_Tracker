@@ -40,7 +40,7 @@ function nav_active(string $page, string $section): string {
   <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
 
   <!-- Thème clair / sombre : appliqué avant l'affichage pour éviter le flash (fichier externe, CSP 'self') -->
-  <script src="script/theme.js"></script>
+  <script src="<?= asset('script/theme.js') ?>"></script>
 
   <!-- Titre dynamique -->
   <title><?= htmlspecialchars($title, ENT_QUOTES) ?></title>
@@ -60,7 +60,7 @@ function nav_active(string $page, string $section): string {
   <link rel="preload" href="fonts/archivo-variable.woff2" as="font" type="font/woff2" crossorigin>
 
   <!-- Feuille de style globale -->
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="<?= asset('style.css') ?>">
 </head>
 <body>
 

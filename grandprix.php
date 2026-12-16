@@ -199,7 +199,11 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
                   </div>
                 <?php endforeach; ?>
               </dl>
-              <p class="highlights-error meta" role="status" hidden></p>
+              <!-- Échec du chargement (script/highlights.js) : message annoncé + « Réessayer » -->
+              <div class="highlights-error">
+                <p class="meta" role="status" data-highlights-message></p>
+                <button type="button" class="btn btn--secondary btn--small" data-highlights-reessayer hidden>Réessayer</button>
+              </div>
               <noscript><p class="meta">Les faits marquants s’affichent avec JavaScript activé.</p></noscript>
             </section>
           <?php endif; ?>
@@ -291,7 +295,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
             src="<?= htmlspecialchars($circuitImage, ENT_QUOTES) ?>"
             alt="Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?>"
             class="circuit-img"
-            width="1080" height="608"
+            width="1080" height="608" fetchpriority="high"
           >
         </button>
         <figcaption>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></figcaption>
@@ -359,8 +363,8 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
 <?php endif; ?>
 
 <?php if ($results): ?>
-<script src="script/team-colours.js"></script>
-<script src="script/highlights.js"></script>
+<script src="<?= asset('script/team-colours.js') ?>"></script>
+<script src="<?= asset('script/highlights.js') ?>"></script>
 <?php endif; ?>
 
 <?php

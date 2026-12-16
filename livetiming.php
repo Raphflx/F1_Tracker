@@ -190,6 +190,8 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
       </select>
     </label>
     <button type="submit" class="btn btn--secondary">Afficher</button>
+    <!-- Erreur de chargement des listes (script/session-picker.js) : zone annoncée, vide sans erreur -->
+    <p class="picker-erreur" role="status" data-picker-erreur></p>
   </form>
 <?php endif; ?>
 
@@ -244,7 +246,8 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
   <div class="metric metric--laps">
     <dt>Tours</dt>
     <dd id="lt-laps"><?= htmlspecialchars($lapsText, ENT_QUOTES) ?></dd>
-    <progress id="lt-laps-bar" class="laps-bar" max="<?= (int)($totalLaps ?: 1) ?>" value="<?= (int)($currentLap ?: 0) ?>" aria-label="Avancement de la session"></progress>
+    <!-- Barre dans un 2e <dd> : un <dl> n'accepte que dt/dd (et le texte du 1er est réécrit par livetiming.js) -->
+    <dd class="metric-bar"><progress id="lt-laps-bar" class="laps-bar" max="<?= (int)($totalLaps ?: 1) ?>" value="<?= (int)($currentLap ?: 0) ?>" aria-label="Avancement de la session"></progress></dd>
   </div>
   <div class="metric">
     <dt>Piste</dt>
@@ -308,16 +311,16 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
   </p>
 <?php endif; ?>
 
-<script src="script/countdown.js"></script>
+<script src="<?= asset('script/countdown.js') ?>"></script>
 <?php if ($picker): ?>
-<script src="script/session-picker.js"></script>
+<script src="<?= asset('script/session-picker.js') ?>"></script>
 <?php endif; ?>
 <?php if ($demoPhase && $focusSession): ?>
-<script src="script/team-colours.js"></script>
-<script src="script/classement.js"></script>
+<script src="<?= asset('script/team-colours.js') ?>"></script>
+<script src="<?= asset('script/classement.js') ?>"></script>
 <?php endif; ?>
 <?php if ($phase !== 'finished' && $focusSession): ?>
-<script src="script/livetiming.js"></script>
+<script src="<?= asset('script/livetiming.js') ?>"></script>
 <?php endif; ?>
 
 <?php

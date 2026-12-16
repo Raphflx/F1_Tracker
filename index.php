@@ -75,7 +75,7 @@ $seasonYear = $season['year'] ?? (int)date('Y');
         <div class="gp-plate-map">
           <img src="<?= htmlspecialchars($mapPath, ENT_QUOTES) ?>"
                alt="Plan du circuit <?= htmlspecialchars((string)$featured['circuit'], ENT_QUOTES) ?>"
-               width="1080" height="608">
+               width="1080" height="608" fetchpriority="high">
         </div>
       <?php endif; ?>
 
