@@ -45,11 +45,16 @@ verifier('U4', 'Décalages GMT OpenF1', [-300, 240, 0, 0],
      parse_gmt_offset_to_minutes(''), parse_gmt_offset_to_minutes('n/a')]);
 verifier('U5', 'Slug sans accents', 'sao-paulo', slugify('São Paulo'));
 verifier('U6', 'Plans de circuit (variantes de nom de fichier)',
-    ['img/circuits/yas_marina.png', 'img/circuits/monza.png', null],
+    ['img/circuits/yas_marina.webp', 'img/circuits/monza.webp', null],
     [circuit_image_path('yas-marina-circuit'), circuit_image_path('monza'), circuit_image_path('inconnu')]);
 verifier('U7', 'Drapeaux depuis le code pays OpenF1',
-    ['img/drapeaux/it.png', 'img/drapeaux/ae.png', null, null],
+    ['img/drapeaux/it.webp', 'img/drapeaux/ae.webp', null, null],
     [country_flag_path('ITA'), country_flag_path('UAE'), country_flag_path('XXX'), country_flag_path('../../etc')]);
+verifier('U7b', 'CSS et JS versionnés par leur date de modification (cache navigateur d\'un an)',
+    ['style.css?v=' . filemtime(__DIR__ . '/../style.css'), 'script/theme.js?v=' . filemtime(__DIR__ . '/../script/theme.js'),
+     'script/inexistant.js'],
+    [function_exists('asset') ? asset('style.css') : null, function_exists('asset') ? asset('script/theme.js') : null,
+     function_exists('asset') ? asset('script/inexistant.js') : null]);
 verifier('U8', 'Couleur d\'écurie assainie',
     ['#3671c6', '#e8590c', null, null, null],
     [team_colour_hex('3671C6'), team_colour_hex('#E8590C'), team_colour_hex('red'),

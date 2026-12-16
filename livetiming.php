@@ -309,16 +309,16 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
   </p>
 <?php endif; ?>
 
-<script src="script/countdown.js"></script>
+<script src="<?= asset('script/countdown.js') ?>"></script>
 <?php if ($picker): ?>
-<script src="script/session-picker.js"></script>
+<script src="<?= asset('script/session-picker.js') ?>"></script>
 <?php endif; ?>
 <?php if ($demoPhase && $focusSession): ?>
-<script src="script/team-colours.js"></script>
-<script src="script/classement.js"></script>
+<script src="<?= asset('script/team-colours.js') ?>"></script>
+<script src="<?= asset('script/classement.js') ?>"></script>
 <?php endif; ?>
 <?php if ($phase !== 'finished' && $focusSession): ?>
-<script src="script/livetiming.js"></script>
+<script src="<?= asset('script/livetiming.js') ?>"></script>
 <?php endif; ?>
 
 <?php

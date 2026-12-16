@@ -30,6 +30,17 @@ function slugify(string $str): string
 }
 
 /**
+ * Chemin d'un CSS ou d'un JS du site suivi de sa version (?v=date de modification).
+ * Le .htaccess met ces adresses en cache un an ; une modification change l'adresse,
+ * donc le navigateur télécharge la nouvelle version. Fichier absent : chemin inchangé.
+ */
+function asset(string $path): string
+{
+    $fichier = __DIR__ . '/../' . $path;
+    return is_file($fichier) ? $path . '?v=' . filemtime($fichier) : $path;
+}
+
+/**
  * Drapeau d'un pays à partir du code OpenF1 (3 lettres, ex. "ITA").
  * Renvoie le chemin relatif de l'image si elle existe dans img/drapeaux/, sinon null.
  */
@@ -49,7 +60,7 @@ function country_flag_path(?string $countryCode): ?string
         return null;
     }
 
-    $path = "img/drapeaux/{$iso}.png";
+    $path = "img/drapeaux/{$iso}.webp";
     return is_file(__DIR__ . '/../' . $path) ? $path : null;
 }
 
@@ -74,7 +85,7 @@ function circuit_image_path(string $slug): ?string
     $candidates = array_unique([$slug, $base, str_replace('-', '_', $base)]);
 
     foreach ($candidates as $candidate) {
-        $path = "img/circuits/{$candidate}.png";
+        $path = "img/circuits/{$candidate}.webp";
         if (is_file(__DIR__ . '/../' . $path)) {
             return $path;
         }

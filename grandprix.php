@@ -291,7 +291,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
             src="<?= htmlspecialchars($circuitImage, ENT_QUOTES) ?>"
             alt="Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?>"
             class="circuit-img"
-            width="1080" height="608"
+            width="1080" height="608" fetchpriority="high"
           >
         </button>
         <figcaption>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></figcaption>
@@ -359,8 +359,8 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
 <?php endif; ?>
 
 <?php if ($results): ?>
-<script src="script/team-colours.js"></script>
-<script src="script/highlights.js"></script>
+<script src="<?= asset('script/team-colours.js') ?>"></script>
+<script src="<?= asset('script/highlights.js') ?>"></script>
 <?php endif; ?>
 
 <?php

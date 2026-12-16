@@ -13,6 +13,7 @@ bash tests/run.sh --reel     # + vérification avec les vraies données OpenF1 (
 | Contrastes | `python3 tests/contrast.py` | Python 3 |
 | HTTP | `bash tests/http.sh` | PHP, curl, flock |
 | Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium, axe-core (`npm install` à la racine) |
+| Apache (.htaccess) | `bash tests/apache.sh` | Apache 2.4 (`apt install apache2`) ; suite ignorée s'il est absent |
 | Données réelles | `php tests/real-data.php` | Accès à api.openf1.org |
 
 Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`), qui imite OpenF1 jusque dans ses filtres (égalité, bornes `>=` / `<=`) et son 404 « No results found » quand rien ne correspond, et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
@@ -28,8 +29,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U1–U3 | Plage d'un week-end (un mois, deux mois, deux années) | `11–13 déc. 2026`, `28 mars – 1 avr. 2026`, `30 déc. 2026 – 2 janv. 2027` |
 | U4 | Décalages GMT OpenF1 | `-05:00:00` → −300 min, `04:00:00` → 240, vide ou invalide → 0 |
 | U5 | Slug | `São Paulo` → `sao-paulo` |
-| U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas_marina.png`, inconnu → `null` |
-| U7 | Drapeaux | `ITA` → `it.png`, `UAE` → `ae.png`, `XXX` ou `../../etc` → `null` |
+| U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas_marina.webp`, inconnu → `null` |
+| U7 | Drapeaux | `ITA` → `it.webp`, `UAE` → `ae.webp`, `XXX` ou `../../etc` → `null` |
+| U7b | `asset()` | `style.css` → `style.css?v=<date de modification>`, fichier absent → chemin inchangé |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
@@ -98,6 +100,12 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H16 | OpenF1 muette, sans cache | Abandon en 3 s environ et message d'erreur |
 | H17 | `cache/` | Ignoré par git |
 | H18 | Code suivi | Aucun secret |
+| H31 | Images | Aucun PNG ou JPEG dans `img/circuits` et `img/drapeaux`, aucun référencé par les pages |
+| H32 | Poids des images | 24 plans et 21 drapeaux en WebP ; plans ≤ 150 Ko, drapeaux ≤ 3 Ko |
+| H33 | CSS et JS | Toutes les inclusions des 11 pages portent `?v=` |
+| H34 | Accueil | Plan du circuit avec `fetchpriority="high"` |
+| H35 | Police | ≤ 60 Ko (axes limités à ceux du site) |
+| H36 | `.htaccess` | Règles de cache (`immutable`, 30 jours) et de compression présentes |
 
 ### Navigateur (`e2e.js`)
 
@@ -117,6 +125,21 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E14 | axe-core | 0 défaut sur les 11 pages, en clair à 1440 px et en sombre à 375 px, blocs `<details>` ouverts |
 | E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
+
+### Apache (`apache.sh`)
+
+Apache isolé (configuration temporaire, port 18480, modules headers, alias, deflate, mime) servant le dépôt avec son vrai `.htaccess`. Sans module PHP : seuls les fichiers statiques et les règles sont testés.
+
+| ID | Cas | Résultat attendu |
+|---|---|---|
+| A1, A2 | CSS et JS avec `?v=` | `Cache-Control: public, max-age=31536000, immutable` |
+| A3 | CSS sans version | `Cache-Control: no-cache` |
+| A4 | WebP, police, favicon | `Cache-Control: public, max-age=2592000` (30 jours) |
+| A5 | CSS et JS | `Content-Encoding: gzip` si le navigateur l'accepte |
+| A6 | Image WebP | Pas recompressée |
+| A7 | Fichier statique | En-têtes de sécurité présents (CSP, `nosniff`) |
+| A8 | `tests/`, `cache/`, `package.json`, `package-lock.json`, `node_modules/`, `tools/`, `.git/`, `.md`, `.htaccess` | 404 |
+| A9 | CSS, image, manifest | 200 |
 
 ### Contrastes (`contrast.py`)
 

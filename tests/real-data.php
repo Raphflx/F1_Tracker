@@ -49,7 +49,7 @@ $sansDrapeau = $sansPlan = [];
 foreach ([$annee - 1, $annee] as $a) {
     foreach (f1_get_meetings($a) as $m) {
         if (!country_flag_path($m['country_code'] ?? null)) $sansDrapeau[] = "{$m['country_code']} ({$m['country_name']})";
-        if (!circuit_image_path((string)$m['circuit_slug'])) $sansPlan[$m['meeting_key']] = "{$m['circuit']} (img/circuits/{$m['circuit_slug']}.png)";
+        if (!circuit_image_path((string)$m['circuit_slug'])) $sansPlan[$m['meeting_key']] = "{$m['circuit']} (img/circuits/{$m['circuit_slug']}.png ou .jpg, puis php tools/convertir-images.php)";
     }
 }
 verifier('R3', 'Chaque pays des deux dernières saisons a son drapeau', [], array_values(array_unique($sansDrapeau)));

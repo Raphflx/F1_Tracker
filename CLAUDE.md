@@ -54,8 +54,12 @@ F1_Tracker/
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── package.json        # Dépendance des tests uniquement (axe-core) — bloqué côté web, comme node_modules/
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
-├── fonts/              # Police Archivo variable auto-hébergée (+ licence OFL)
+├── tools/
+│   └── convertir-images.php # Conversion PNG/JPEG → WebP des plans et drapeaux (ligne de commande, bloqué côté web)
+├── fonts/              # Police Archivo variable auto-hébergée, axes limités à l'usage du site (+ licence OFL)
 └── img/                # Images statiques
+    ├── circuits/       # Plans de circuit en WebP (1080 × 608, qualité 82)
+    ├── drapeaux/       # Drapeaux en WebP (56 × 56, qualité 85)
     └── favicon/        # Favicons + site.webmanifest (liés dans includes/header.php)
 ```
 
@@ -167,6 +171,11 @@ F1_Tracker/
 - Heures en UTC : l'agenda les affiche dans le fuseau de l'utilisateur. UID stable par session (`session-<session_key>@f1-tracker`), donc un abonnement se met à jour sans doublon. Sessions annulées gardées avec `STATUS:CANCELLED` et « Annulée : » dans le titre. `REFRESH-INTERVAL` de 6 h, `TRANSP:TRANSPARENT`.
 - Un Grand Prix : fichier en pièce jointe (bouton « Ajouter à mon agenda » sur sa page, s'il reste une session à venir). Une saison : flux d'abonnement (`webcal://` + adresse à coller dans Google Agenda), proposé dans un `<details>` sur le calendrier.
 - `site_url()` (`lib/text.php`) construit les liens absolus ; l'hôte de la requête est validé (pas d'injection d'en-tête `Host`).
+
+### Poids des pages et cache navigateur
+- Images : plans de circuit et drapeaux en **WebP** uniquement (`circuit_image_path()` et `country_flag_path()` ne cherchent que des `.webp`). Pour ajouter une image : déposer le PNG ou le JPEG dans `img/circuits/` (nom = slug du circuit) ou `img/drapeaux/` (code ISO à 2 lettres), puis lancer `php tools/convertir-images.php` (GD avec WebP), qui convertit et supprime la source. Le plan visible à l'arrivée (accueil, page d'un GP) a `fetchpriority="high"`.
+- Police : `fonts/archivo-variable.woff2` limitée à graisse 400–700 et largeur 100–125 % (seules valeurs utilisées, mesurées dans le navigateur), 56 Ko au lieu de 88 Ko. Pour une autre graisse ou largeur, régénérer depuis la police d'origine (Omnibus-Type/Archivo, licence OFL) avec `fontTools.varLib.instancer` et mettre à jour `@font-face`.
+- CSS et JS toujours inclus via `asset('chemin')` (`lib/text.php`) : `?v=date de modification`. Le `.htaccess` les met en cache un an (`immutable`) ; sans version, `no-cache`. Images, police et icônes : 30 jours. Compression `mod_deflate` des réponses texte (HTML, CSS, JS, JSON, iCalendar, SVG). Vérifié par `tests/apache.sh`.
 
 ### Tests
 - `bash tests/run.sh` (et `--reel` pour l'API réelle) : plan détaillé et résultats attendus dans `tests/README.md`. Toute correction de bug ajoute un test qui échouait avant la correction.
