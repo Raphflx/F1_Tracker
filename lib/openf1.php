@@ -1073,6 +1073,65 @@ function f1_get_championship_progression(int $year, ?int $meetingKey = null): ar
 }
 
 /**
+ * Saison d'une écurie à partir des fiches de ses pilotes (fonction pure, team.php).
+ * $saisons : résultats de f1_get_driver_season() pour chacun de ses pilotes.
+ *   stats  : wins, podiums, poles, dnfs (cumulés), best (meilleur résultat en course), rounds
+ *            (Grands Prix disputés par au moins un de ses pilotes)
+ *   rounds : une ligne par Grand Prix couru : meilleur résultat en course de l'écurie
+ *            (position et acronyme ; null si aucun de ses pilotes n'est classé), points du
+ *            week-end (sprint compris), absent si aucun de ses pilotes n'y était
+ */
+function team_season_compute(array $saisons): array
+{
+    $stats = ['wins' => 0, 'podiums' => 0, 'poles' => 0, 'dnfs' => 0, 'best' => null, 'rounds' => 0];
+    $manches = [];
+    foreach ($saisons as $s) {
+        foreach (['wins', 'podiums', 'poles', 'dnfs'] as $k) {
+            $stats[$k] += (int)($s['stats'][$k] ?? 0);
+        }
+        $meilleur = $s['stats']['best'] ?? null;
+        if ($meilleur !== null && ($stats['best'] === null || $meilleur < $stats['best'])) {
+            $stats['best'] = $meilleur;
+        }
+        foreach ($s['rounds'] as $r) {
+            $mk = (int)$r['meeting_key'];
+            $manches[$mk] ??= ['round' => $r['round'], 'meeting_key' => $mk, 'meeting_name' => $r['meeting_name'],
+                'country_code' => $r['country_code'] ?? null, 'absent' => true, 'best' => null, 'points' => 0.0];
+            if (!empty($r['absent'])) continue;
+            $manches[$mk]['absent'] = false;
+            $manches[$mk]['points'] = round($manches[$mk]['points'] + (float)$r['points'], 1);
+            $pos = ($r['race']['status'] ?? null) === 'classified' ? ($r['race']['position'] ?? null) : null;
+            if ($pos !== null && ($manches[$mk]['best'] === null || $pos < $manches[$mk]['best']['position'])) {
+                $manches[$mk]['best'] = ['position' => (int)$pos, 'acronym' => $s['driver']['acronym']];
+            }
+        }
+    }
+    usort($manches, static fn($a, $b) => $a['round'] <=> $b['round']);
+    $stats['rounds'] = count(array_filter($manches, static fn($m) => !$m['absent']));
+    return ['stats' => $stats, 'rounds' => $manches];
+}
+
+/**
+ * Fiche d'une écurie pour une saison (team.php) : null si l'écurie n'y figure pas.
+ * Place et points au championnat des constructeurs, pilotes (comme sur drivers.php),
+ * bilan et Grand Prix par Grand Prix (team_season_compute() sur les fiches de ses pilotes,
+ * même cache que driver.php). $nom : nom OpenF1 exact (« Red Bull Racing »).
+ */
+function f1_get_team_season(int $year, string $nom): ?array
+{
+    $liste = f1_get_drivers_list($year);
+    foreach ($liste['teams'] as $ecurie) {
+        if ($ecurie['team'] !== $nom) continue;
+        $saisons = array_values(array_filter(array_map(
+            static fn($p) => f1_get_driver_season($year, (int)$p['key']), $ecurie['drivers'])));
+        return $ecurie + team_season_compute($saisons) + [
+            'year' => $year, 'complete' => $liste['complete'], 'meeting' => $liste['meeting'],
+        ];
+    }
+    return null;
+}
+
+/**
  * Pilotes regroupés par écurie (fonction pure, page des pilotes).
  * $pilotes : lignes de f1_get_championship()['drivers'] (key = numéro, name, acronym, team,
  * team_colour, position, points) ; $ecuries : ['teams'] (key = nom, position, points).

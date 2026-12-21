@@ -18,6 +18,11 @@ declare(strict_types=1);
 | Pilotage (dossier $MOCK_CTRL, /tmp/f1-mock par défaut) :
 |   delay_ms : latence ajoutée à chaque réponse (ms)
 |   down     : si le fichier existe, toutes les réponses sont des erreurs 503
+|   news_down: si le fichier existe, le flux d'actualités répond 503
+|
+| Actualités (/rss/search?q=, comme Google Actualités) : 10 articles fictifs reprenant la
+| recherche, dont un titre piégé (<script>) et un lien javascript: (à écarter), datés
+| d'aujourd'hui à il y a 10 jours, dans le désordre.
 */
 
 // Uniquement avec le serveur intégré de PHP : jamais servi par le site (nginx ou Apache)
@@ -40,6 +45,25 @@ if (is_file($ctrl . '/down')) {
 
 $path = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 parse_str((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $q);
+
+if ($path === '/rss/search') {
+    if (is_file($ctrl . '/news_down')) {
+        http_response_code(503);
+        return true;
+    }
+    header('Content-Type: application/rss+xml; charset=utf-8');
+    $recherche = htmlspecialchars((string)($q['q'] ?? ''), ENT_XML1);
+    $items = '';
+    foreach ([3, 0, 7, 1, 10, 5, 2, 9, 4, 6] as $i => $jours) {
+        $titre = $i === 1 ? '&lt;script&gt;alert(1)&lt;/script&gt; Titre piégé' : "Article $i sur $recherche";
+        $lien  = $i === 2 ? 'javascript:alert(1)' : "https://media.exemple/article-$i";
+        $items .= '<item><title>' . $titre . ' - Média ' . $i . '</title><link>' . $lien . '</link>'
+            . '<pubDate>' . gmdate(DATE_RSS, time() - $jours * 86400 - 3600) . '</pubDate>'
+            . '<source url="https://media.exemple">Média ' . $i . '</source></item>';
+    }
+    echo '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>' . $recherche . '</title>' . $items . '</channel></rss>';
+    return true;
+}
 
 // [nom, pays, code, lieu, circuit, décalage GMT]
 $calendrier = [

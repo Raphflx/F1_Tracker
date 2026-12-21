@@ -18,6 +18,7 @@ $dossierCache = sys_get_temp_dir() . '/f1-tests-reel-' . getmypid();
 putenv('F1_CACHE_DIR=' . $dossierCache . '/openf1');
 putenv('F1_OPENF1_BASE_URL'); // toujours l'API réelle
 require_once __DIR__ . '/../lib/openf1.php';
+require_once __DIR__ . '/../lib/news.php';
 register_shutdown_function(static fn() => exec('rm -rf ' . escapeshellarg($dossierCache)));
 
 $total = 0;
@@ -200,6 +201,17 @@ $ecarts = array_filter($evo['drivers'], static fn($p) => (float)end($p['serie'])
     || count($p['serie']) !== count($evo['rounds']));
 verifier('R16', 'Évolution réelle (saison passée) : ≥ 20 manches, ≥ 20 pilotes, dernier point de chaque série = classement',
     [true, true, []], [count($evo['rounds']) >= 20, count($evo['drivers']) >= 20, array_column($ecarts, 'acronym')]);
+
+// Fiche écurie réelle : championne de la saison passée ; points des GP = total constructeurs
+$premiere = f1_get_drivers_list($annee - 1)['teams'][0] ?? null;
+$ficheEcurie = $premiere ? f1_get_team_season($annee - 1, $premiere['team']) : null;
+$sommeGp = $ficheEcurie ? array_sum(array_column($ficheEcurie['rounds'], 'points')) : -1;
+$articles = $premiere ? team_news($premiere['team']) : null;
+verifier('R17', 'Fiche écurie réelle (championne de la saison passée) : ≥ 2 pilotes, ≥ 20 GP, Σ points des GP = total constructeurs ; actualités Google : ≥ 1 article daté, lien https',
+    [true, true, true, true],
+    [$ficheEcurie !== null && count($ficheEcurie['drivers']) >= 2, $ficheEcurie !== null && count($ficheEcurie['rounds']) >= 20,
+     $ficheEcurie !== null && abs($sommeGp - (float)$ficheEcurie['points']) < 0.01,
+     is_array($articles) && $articles && str_starts_with($articles[0]['url'], 'https://') && strtotime($articles[0]['date']) > 0]);
 
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);

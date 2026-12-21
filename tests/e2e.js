@@ -21,6 +21,7 @@ const env = {
   MOCK_CTRL: fs.mkdtempSync(path.join(os.tmpdir(), 'f1-mock-')),
   F1_CACHE_DIR: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'f1-cache-')), 'openf1'),
   F1_OPENF1_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/v1`,
+  F1_NEWS_BASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
 };
 
 let total = 0;
@@ -33,7 +34,7 @@ function verifier(id, libelle, attendu, obtenu) {
     (ok ? '' : `\n       attendu : ${JSON.stringify(attendu)}\n       obtenu  : ${JSON.stringify(obtenu)}`));
 }
 
-const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', 'championship.php', 'championship.php?pilotes=tout', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', `team.php?year=${ANNEE}&nom=%C3%89curie+1`, 'championship.php', 'championship.php?pilotes=tout', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
   `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(18, 20, 23)';
@@ -111,7 +112,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (13 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (14 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
 
@@ -245,7 +246,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         }
         await ctx.close();
       }
-      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (13 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (14 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
     }
 
     // --- E22 Pilotes : barre d'onglets mobile limitée à 5, clic sur un pilote → sa fiche ---
@@ -254,7 +255,7 @@ const CLAIR = 'rgb(241, 242, 243)';
       const p = await ctx.newPage();
       await p.goto(BASE + 'index.php');
       const onglets = await p.$$eval('.site-nav a', (l) => l.filter((a) => a.getBoundingClientRect().width > 0)
-        .map((a) => a.textContent.trim()));
+        .map((a) => a.innerText.trim()));  // texte visible (« Pilotes » seul en mobile)
       const onglet = p.locator('.site-nav a[href="drivers.php"]');
       if (await onglet.count()) { await onglet.click(); await p.waitForLoadState('networkidle'); }
       const premier = p.locator('.driver-card').first();
@@ -358,6 +359,25 @@ const CLAIR = 'rgb(241, 242, 243)';
       verifier('E25', 'Évolution « Tout » : acronymes là où il y a la place, aucune couleur ; survol → 1 ligne en avant (P02) et son acronyme ; ↓ → pilote suivant ; cocher → sortie',
         [[true, true, 0, 'tout'], [1, '12', true, true], true, [false, 1]],
         [[etat[0], etat[1] >= 1 && etat[1] < 20, etat[2], etat[3]], survol, bas !== undefined && bas !== '12', sortie]);
+      await p.close();
+    }
+
+    // --- E26 Pilotes et écuries → fiche écurie ; libellé de l'onglet selon la largeur ---------
+    {
+      const p = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+      await p.goto(BASE + 'drivers.php', { waitUntil: 'networkidle' });
+      const onglet1440 = (await p.locator('.site-nav a[href="drivers.php"]').innerText()).trim();
+      const lienEcurie = p.locator('.team-card-link').first();
+      const nom = (await lienEcurie.count()) ? (await lienEcurie.innerText()).trim() : null;
+      if (nom) { await lienEcurie.click(); await p.waitForLoadState('networkidle'); }
+      const fiche = await p.evaluate(() => [document.querySelector('h1')?.textContent.trim(),
+        document.querySelectorAll('.news-item').length,
+        [...document.querySelectorAll('.news-link')].every((a) => a.target === '_blank' && a.rel === 'noopener noreferrer'),
+        document.querySelector('.site-nav a[aria-current="page"]')?.getAttribute('href')]);
+      await p.setViewportSize({ width: 1024, height: 900 });
+      const onglet1024 = (await p.locator('.site-nav a[href="drivers.php"]').innerText()).trim();
+      verifier('E26', 'Pilotes et écuries : clic sur une écurie → sa fiche (8 actualités, nouvel onglet), onglet « Pilotes et écuries » / « Pilotes » à 1024 px',
+        ['Pilotes et écuries', [nom, 8, true, 'drivers.php'], 'Pilotes'], [onglet1440, fiche, onglet1024]);
       await p.close();
     }
 

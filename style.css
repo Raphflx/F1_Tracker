@@ -2495,6 +2495,92 @@ h3 {
   cursor: pointer;
 }
 
+/* Fiche écurie (team.php) : en-tête à la couleur de l'écurie, pilotes et actualités
+   côte à côte (empilés sous 1024 px), Grand Prix par Grand Prix */
+.team-head {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 20px;
+}
+
+.team-head-bar {
+  width: 8px;
+  height: 72px;
+  border-radius: 4px;
+  background: var(--team, var(--ink-3));
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+
+.team-card-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.news-list {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.news-item {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0 10px;
+}
+
+.news-item + .news-item {
+  border-top: 1px solid var(--line);
+}
+
+.news-link {
+  display: block;
+  padding: 8px 0 2px;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.news-link:hover {
+  text-decoration: underline;
+}
+
+.news-meta {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.team-news-vide,
+.team-news-source {
+  padding: 8px 12px;
+}
+
+.team-rounds {
+  margin-bottom: 24px;
+}
+
+@media (max-width: 1024px) {
+  .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Onglet « Pilotes et écuries » : « Pilotes » seul quand la place manque */
+@media (max-width: 1180px) {
+  .nav-suite {
+    display: none;
+  }
+}
+
 /* Page des pilotes (drivers.php) : une carte par écurie, une ligne cliquable par pilote */
 .drivers-picker {
   grid-template-columns: 160px auto;
@@ -2528,6 +2614,18 @@ h3 {
   font-size: 17px;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.team-card-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.team-card-link:hover {
+  text-decoration: underline;
 }
 
 .team-card-rank {

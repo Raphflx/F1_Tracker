@@ -3,10 +3,11 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Pilotes (drivers.php)
+| Pilotes et écuries (drivers.php)
 |--------------------------------------------------------------------------
 | - Tous les pilotes d'une saison (?year=), regroupés par écurie dans l'ordre
-|   du championnat des constructeurs ; chaque pilote mène à sa fiche (driver.php)
+|   du championnat des constructeurs ; chaque pilote mène à sa fiche (driver.php),
+|   chaque écurie à la sienne (team.php)
 | - Données : f1_get_drivers_list() (championnat, même cache : aucun appel en plus)
 */
 
@@ -34,8 +35,8 @@ try {
     $errorMessage = 'La liste des pilotes n’a pas pu être chargée depuis OpenF1. Réessayez dans quelques minutes.';
 }
 
-$pageTitle = 'Pilotes ' . $year . ' – F1 Tracker';
-$pageDescription = 'Tous les pilotes de la saison ' . $year . ' de Formule 1, par écurie, avec leur place au championnat et leur fiche.';
+$pageTitle = 'Pilotes et écuries ' . $year . ' – F1 Tracker';
+$pageDescription = 'Tous les pilotes et toutes les écuries de la saison ' . $year . ' de Formule 1, avec leur place au championnat et leur fiche.';
 
 // En-tête après le chargement des données : il peut signaler des données de secours
 require __DIR__ . '/includes/header.php';
@@ -48,12 +49,12 @@ $pts = static fn(?float $v): string => (format_points($v) ?: '0') . "\u{00A0}" .
 ?>
 
 <header class="page-head">
-  <h1 class="display display--l">Pilotes <?= (int)$year ?></h1>
+  <h1 class="display display--l">Pilotes et écuries <?= (int)$year ?></h1>
   <?php if ($ecuries): ?>
     <p class="lead">
       <?= $nbPilotes ?> pilotes, <?= count($ecuries) ?> écuries<?php if (!empty($liste['meeting'])): ?>.
         Places au championnat <?= $liste['complete'] ? 'finales' : 'après la manche ' . (int)$liste['meeting']['round'] ?><?php endif; ?>.
-      Choisissez un pilote pour voir sa saison.
+      Choisissez un pilote ou une écurie pour voir sa saison.
     </p>
   <?php endif; ?>
 </header>
@@ -85,7 +86,9 @@ $pts = static fn(?float $v): string => (format_points($v) ?: '0') . "\u{00A0}" .
       <section class="team-card" aria-labelledby="ecurie-<?= $i ?>"<?= $e['team_colour'] ? ' data-team-colour="' . htmlspecialchars($e['team_colour'], ENT_QUOTES) . '"' : '' ?>>
         <header class="team-card-head">
           <span class="st-team-bar" aria-hidden="true"></span>
-          <h2 id="ecurie-<?= $i ?>" class="team-card-name"><?= htmlspecialchars($e['team'], ENT_QUOTES) ?></h2>
+          <h2 id="ecurie-<?= $i ?>" class="team-card-name">
+            <a class="team-card-link" href="team.php?year=<?= (int)$year ?>&amp;nom=<?= htmlspecialchars(rawurlencode($e['team']), ENT_QUOTES) ?>"><?= htmlspecialchars($e['team'], ENT_QUOTES) ?></a>
+          </h2>
           <?php if ($e['position'] !== null): ?>
             <p class="team-card-rank meta"><?= $rang($e['position']) ?> · <?= htmlspecialchars($pts($e['points']), ENT_QUOTES) ?></p>
           <?php endif; ?>

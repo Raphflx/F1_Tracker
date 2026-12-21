@@ -17,6 +17,7 @@ $dossierCache = sys_get_temp_dir() . '/f1-tests-unit-' . getmypid();
 putenv('F1_CACHE_DIR=' . $dossierCache . '/openf1');
 
 require_once __DIR__ . '/../lib/openf1.php';
+require_once __DIR__ . '/../lib/news.php';
 
 $total = 0;
 $echecs = 0;
@@ -137,6 +138,43 @@ verifier('U8f', 'Mode « Tout » : is-tout ; acronymes au bout des lignes s\'il 
     [1, 11, true, 0, 0], [substr_count($svgTout, 'class="evo-chart is-tout"'), count($ysT), $ecartMin >= 12,
      preg_match_all('/<line class="evo-leader"/', $svgTout) - preg_match_all('/<line class="evo-leader"[^>]* hidden\/>/', $svgTout),
      substr_count($svgTout, 'data-slot=')]);
+// Fiche écurie : bilan cumulé de ses pilotes, meilleur résultat et points par Grand Prix
+$ficheA = ['driver' => ['acronym' => 'AAA'], 'stats' => ['wins' => 1, 'podiums' => 2, 'poles' => 1, 'dnfs' => 0, 'best' => 1],
+    'rounds' => [
+        ['round' => 1, 'meeting_key' => 10, 'meeting_name' => 'GP 1', 'absent' => false, 'points' => 25.0, 'race' => ['status' => 'classified', 'position' => 1]],
+        ['round' => 2, 'meeting_key' => 20, 'meeting_name' => 'GP 2', 'absent' => false, 'points' => 0.0, 'race' => ['status' => 'dnf', 'position' => null]],
+        ['round' => 3, 'meeting_key' => 30, 'meeting_name' => 'GP 3', 'absent' => true, 'points' => 0.0, 'race' => null]]];
+$ficheB = ['driver' => ['acronym' => 'BBB'], 'stats' => ['wins' => 0, 'podiums' => 1, 'poles' => 0, 'dnfs' => 1, 'best' => 3],
+    'rounds' => [
+        ['round' => 1, 'meeting_key' => 10, 'meeting_name' => 'GP 1', 'absent' => false, 'points' => 15.0, 'race' => ['status' => 'classified', 'position' => 3]],
+        ['round' => 2, 'meeting_key' => 20, 'meeting_name' => 'GP 2', 'absent' => false, 'points' => 8.5, 'race' => ['status' => 'classified', 'position' => 5]],
+        ['round' => 3, 'meeting_key' => 30, 'meeting_name' => 'GP 3', 'absent' => true, 'points' => 0.0, 'race' => null]]];
+$ecurie = function_exists('team_season_compute') ? team_season_compute([$ficheA, $ficheB]) : ['stats' => [], 'rounds' => []];
+verifier('U8g', 'Fiche écurie : bilan cumulé, meilleur résultat par GP (abandon ignoré), points sprint compris, GP sans pilote = absent',
+    [['wins' => 1, 'podiums' => 3, 'poles' => 1, 'dnfs' => 1, 'best' => 1, 'rounds' => 2],
+     [[1, 'AAA', 40.0, false], [5, 'BBB', 8.5, false], [null, null, 0.0, true]]],
+    [$ecurie['stats'], array_map(static fn($r) => [$r['best']['position'] ?? null, $r['best']['acronym'] ?? null, $r['points'], $r['absent']], $ecurie['rounds'])]);
+
+// Actualités : recherche par écurie, lecture du flux (tri, suffixe « - Média », liens sûrs)
+verifier('U8h', 'Actualités : recherche « nom court » + F1',
+    ['"Red Bull" F1', '"Haas" F1', '"Racing Bulls" F1', '"Ferrari" F1'],
+    function_exists('team_news_query') ? array_map('team_news_query', ['Red Bull Racing', 'Haas F1 Team', 'Racing Bulls', 'Ferrari']) : null);
+$rss = '<?xml version="1.0"?><rss><channel>'
+    . '<item><title>Ancien article - Média A</title><link>https://exemple.fr/a</link><pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate><source url="https://a">Média A</source></item>'
+    . '<item><title>Récent &amp; &lt;script&gt;alert(1)&lt;/script&gt; - Média B</title><link>https://exemple.fr/b</link><pubDate>Sat, 19 Dec 2026 10:00:00 GMT</pubDate><source url="https://b">Média B</source></item>'
+    . '<item><title>Lien piégé - Média C</title><link>javascript:alert(1)</link><pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate><source url="https://c">Média C</source></item>'
+    . '<item><title>Récent &amp; &lt;script&gt;alert(1)&lt;/script&gt; - Média B</title><link>https://exemple.fr/b2</link><pubDate>Sat, 19 Dec 2026 09:00:00 GMT</pubDate><source url="https://b">Média B</source></item>'
+    . '</channel></rss>';
+verifier('U8i', 'Actualités : tri par date, suffixe retiré, lien javascript: écarté, doublon retiré, flux illisible → []',
+    [[['Récent & <script>alert(1)</script>', 'Média B', 'https://exemple.fr/b', '2026-12-19T10:00:00+00:00'],
+      ['Ancien article', 'Média A', 'https://exemple.fr/a', '2026-12-14T10:00:00+00:00']], []],
+    function_exists('news_parse_rss') ? [array_map('array_values', news_parse_rss($rss)), news_parse_rss('<html>pas un flux')] : null);
+$ref = strtotime('2026-12-21T12:00:00+00:00');
+verifier('U8j', 'Date relative : à l’instant, heures, hier, jours, date (année si différente)',
+    ['à l’instant', 'il y a 5 h', 'hier', 'il y a 4 jours', '2 déc.', '20 nov. 2025'],
+    function_exists('format_relative_fr') ? array_map(static fn($d) => format_relative_fr($d, $ref),
+        ['2026-12-21T11:30:00+00:00', '2026-12-21T07:00:00+00:00', '2026-12-20T09:00:00+00:00',
+         '2026-12-17T09:00:00+00:00', '2026-12-02T09:00:00+00:00', '2025-11-20T09:00:00+00:00']) : null);
 verifier('U8', 'Couleur d\'écurie assainie',
     ['#3671c6', '#e8590c', null, null, null],
     [team_colour_hex('3671C6'), team_colour_hex('#E8590C'), team_colour_hex('red'),
