@@ -807,15 +807,19 @@ h3 {
   font-weight: 500;
 }
 
+/* Drapeaux flag-icons en 4:3 (img/drapeaux, tools/drapeaux.js) ; le contour fin
+   détache les drapeaux à fond blanc (Japon, Monaco, Singapour) de la surface */
 .flag {
   width: 28px;
-  height: 28px;
-  object-fit: contain;
+  height: 21px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--line);
+  object-fit: cover;
 }
 
 .flag--empty {
   display: block;
-  height: 20px;
+  height: 21px;
   border-radius: 4px;
   background: var(--sunken);
 }
@@ -2220,7 +2224,8 @@ h3 {
 
 .dt-gp .flag {
   width: 20px;
-  height: 20px;
+  height: 15px;
+  border-radius: 2px;
 }
 
 .driver-table .dt-race {
@@ -2685,7 +2690,7 @@ h3 {
 
   .calendar-row .flag {
     width: 24px;
-    height: 24px;
+    height: 18px;
   }
 
   .calendar-round {

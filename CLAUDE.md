@@ -53,15 +53,15 @@ F1_Tracker/
 │   ├── copier.js         # Bouton « Copier l'adresse » de l'abonnement à l'agenda (calendar.php)
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
-├── package.json        # Dépendance des tests uniquement (axe-core) — bloqué côté web, comme node_modules/
+├── package.json        # Dépendances de développement : axe-core (tests), flag-icons (drapeaux) — bloqué côté web, comme node_modules/
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
 ├── tools/              # Ligne de commande uniquement, bloqué côté web
 │   ├── tracer-circuits.php  # Génère les plans img/circuits/*.svg depuis OpenF1 (f1_get_circuit_trace + circuit_svg)
-│   └── convertir-images.php # Conversion PNG/JPEG → WebP des drapeaux
+│   └── drapeaux.js          # Génère img/drapeaux/*.webp depuis flag-icons (Node + Playwright)
 ├── fonts/              # Police Archivo variable auto-hébergée, axes limités à l'usage du site (+ licence OFL)
 └── img/                # Images statiques
     ├── circuits/       # Plans de circuit SVG générés depuis OpenF1 (1080 × 608), nommés d'après le slug du circuit
-    ├── drapeaux/       # Drapeaux en WebP (56 × 56, qualité 85)
+    ├── drapeaux/       # Drapeaux flag-icons en WebP 4:3 (56 × 42) + licence MIT (LICENSE-flag-icons.txt)
     └── favicon/        # Favicons + site.webmanifest (liés dans includes/header.php)
 ```
 
@@ -176,7 +176,7 @@ F1_Tracker/
 - `site_url()` (`lib/text.php`) construit les liens absolus ; l'hôte de la requête est validé (pas d'injection d'en-tête `Host`).
 
 ### Poids des pages et cache navigateur
-- Drapeaux en **WebP** (`country_flag_path()`) : déposer le PNG ou le JPEG dans `img/drapeaux/` (code ISO à 2 lettres), puis `php tools/convertir-images.php` (GD avec WebP), qui convertit et supprime la source.
+- Drapeaux : **flag-icons** (licence MIT, citée dans les crédits, `img/drapeaux/LICENSE-flag-icons.txt`), version rectangulaire 4:3 pour des couleurs exactes. `node tools/drapeaux.js` (après `npm install`) rend chaque `flags/4x3/<iso>.svg` à 56 × 42 px avec Chromium et l'encode en WebP (0,3 à 1,4 Ko ; les SVG d'origine de l'Espagne et du Mexique pèsent 80 Ko). Pays : constante `DRAPEAUX_PAYS` (`lib/text.php`, code OpenF1 → ISO) ; nouveau pays = l'y ajouter puis relancer l'outil. Affichage 28 × 21 (20 × 15 dans la fiche pilote, 24 × 18 en mobile dans le calendrier), coins arrondis, contour `--line` pour les drapeaux à fond blanc ; `width`/`height` déclarés en 4:3.
 - Plans de circuit : **générés**, pas fournis (aucun asset officiel). `php tools/tracer-circuits.php [slug…]` prend, pour chaque circuit couru depuis 2023, le Grand Prix le plus récent (essais de pré-saison à défaut), le meilleur tour complet de la qualification (sinon d'une autre session) et ses positions GPS (`f1_get_circuit_trace()`), puis écrit `img/circuits/<slug>.svg` (`circuit_svg()`, `lib/text.php`). Les fichiers sont commités : rien n'est calculé à l'affichage. Nouveau circuit : relancer l'outil après sa première séance.
 - `circuit_trace_compute()` (fonction pure) : trous de plus de 150 m entre deux positions brutes → tour rejeté (3 tours essayés par session) ; lissage sur 5 points ; rééchantillonnage tous les 6 m (`CIRCUIT_PAS`) ; limites des secteurs d'après `duration_sector_1/2`.
 - `circuit_svg()` reprend le style des plans d'origine : piste noire de 28 px, ligne centrale par secteur (1 rouge `#e10600`, 2 bleu `#2ba7e0`, 3 jaune `#f5c400`), étiquette « SECTEUR n » (la couleur n'est jamais seule), damier à côté de la ligne de chronométrage. Placement automatique des étiquettes hors de la piste et sans chevauchement. Lettres en contours (`CIRCUIT_GLYPHES`, extraits d'Archivo 700 / 125 %) : un SVG en `<img>` ne charge pas de police. Simplification Ramer-Douglas-Peucker à 0,3 px (10 à 14 Ko par plan). Pas de numéros de virage, de zones DRS ni de piège à vitesse : OpenF1 ne les fournit pas (et le DRS n'existe plus depuis 2026).

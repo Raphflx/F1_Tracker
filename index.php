@@ -89,7 +89,7 @@ $seasonYear = $season['year'] ?? (int)date('Y');
           </p>
         </div>
         <?php if ($flagPath): ?>
-          <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="" width="28" height="28">
+          <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="" width="28" height="21">
         <?php endif; ?>
       </div>
 

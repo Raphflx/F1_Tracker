@@ -41,21 +41,25 @@ function asset(string $path): string
 }
 
 /**
+ * Codes pays OpenF1 (3 lettres) → code ISO à 2 lettres du drapeau. Pour un nouveau pays :
+ * l'ajouter ici puis lancer « node tools/drapeaux.js », qui génère img/drapeaux/<iso>.webp.
+ */
+const DRAPEAUX_PAYS = [
+    'ARE' => 'ae', 'UAE' => 'ae', 'AUT' => 'at', 'AUS' => 'au', 'AZE' => 'az',
+    'BEL' => 'be', 'BRN' => 'bh', 'BHR' => 'bh', 'BRA' => 'br', 'CAN' => 'ca',
+    'CHN' => 'cn', 'ESP' => 'es', 'GBR' => 'gb', 'HUN' => 'hu', 'ITA' => 'it',
+    'JPN' => 'jp', 'MON' => 'mc', 'MCO' => 'mc', 'MEX' => 'mx', 'NED' => 'nl',
+    'NLD' => 'nl', 'QAT' => 'qa', 'KSA' => 'sa', 'SAU' => 'sa', 'SGP' => 'sg',
+    'USA' => 'us',
+];
+
+/**
  * Drapeau d'un pays à partir du code OpenF1 (3 lettres, ex. "ITA").
  * Renvoie le chemin relatif de l'image si elle existe dans img/drapeaux/, sinon null.
  */
 function country_flag_path(?string $countryCode): ?string
 {
-    static $map = [
-        'ARE' => 'ae', 'UAE' => 'ae', 'AUT' => 'at', 'AUS' => 'au', 'AZE' => 'az',
-        'BEL' => 'be', 'BRN' => 'bh', 'BHR' => 'bh', 'BRA' => 'br', 'CAN' => 'ca',
-        'CHN' => 'cn', 'ESP' => 'es', 'GBR' => 'gb', 'HUN' => 'hu', 'ITA' => 'it',
-        'JPN' => 'jp', 'MON' => 'mc', 'MCO' => 'mc', 'MEX' => 'mx', 'NED' => 'nl',
-        'NLD' => 'nl', 'QAT' => 'qa', 'KSA' => 'sa', 'SAU' => 'sa', 'SGP' => 'sg',
-        'USA' => 'us',
-    ];
-
-    $iso = $map[strtoupper((string)$countryCode)] ?? null;
+    $iso = DRAPEAUX_PAYS[strtoupper((string)$countryCode)] ?? null;
     if ($iso === null) {
         return null;
     }

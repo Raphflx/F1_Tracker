@@ -127,7 +127,7 @@ $position = static fn(?array $r): string => $r === null ? '' : ($r['status'] !==
               <td class="rt-pos"><?= (int)$r['round'] ?></td>
               <th scope="row" class="dt-gp">
                 <a href="grandprix.php?meeting_key=<?= (int)$r['meeting_key'] ?>">
-                  <?php if ($flag): ?><img class="flag" src="<?= htmlspecialchars($flag, ENT_QUOTES) ?>" alt="" width="20" height="20" loading="lazy"><?php endif; ?>
+                  <?php if ($flag): ?><img class="flag" src="<?= htmlspecialchars($flag, ENT_QUOTES) ?>" alt="" width="20" height="15" loading="lazy"><?php endif; ?>
                   <span><?= htmlspecialchars($r['meeting_name'], ENT_QUOTES) ?></span>
                 </a>
               </th>

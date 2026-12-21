@@ -74,7 +74,7 @@ verifier A7 "En-têtes de sécurité (CSP, nosniff) sur les fichiers statiques" 
   "$(valeur style.css Content-Security-Policy | grep -c "default-src 'self'") $(valeur style.css X-Content-Type-Options)"
 bloques=""
 for chemin in tests/run.sh cache/x.php package.json package-lock.json node_modules/axe-core/package.json \
-  tools/convertir-images.php tools/tracer-circuits.php .git/HEAD CLAUDE.md .htaccess; do
+  tools/drapeaux.js tools/tracer-circuits.php .git/HEAD CLAUDE.md .htaccess; do
   # 404 (règle du .htaccess racine) ou 403 (.htaccess « deny » propre à cache/, s'il existe) : bloqué
   c=$(code "$chemin"); case $c in 403|404) c=bloqué ;; esac; bloques="$bloques $c"; done
 verifier A8 "Fichiers internes jamais servis (tests, cache, npm, outils, .git, .md, .htaccess)" \

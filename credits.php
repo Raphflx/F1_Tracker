@@ -80,6 +80,17 @@ require __DIR__ . '/includes/header.php';
     </p>
   </section>
 
+  <section aria-labelledby="titre-drapeaux">
+    <h2 id="titre-drapeaux">Drapeaux</h2>
+    <p>
+      Les drapeaux viennent de
+      <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a>,
+      © Panayiotis Lipiridis, distribué sous
+      <a href="img/drapeaux/LICENSE-flag-icons.txt">licence MIT</a>,
+      convertis en images légères pour ce site.
+    </p>
+  </section>
+
   <section aria-labelledby="titre-typo">
     <h2 id="titre-typo">Typographie</h2>
     <p>

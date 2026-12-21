@@ -141,7 +141,7 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
           <?php endif; ?>
 
           <?php if ($flagPath): ?>
-            <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="<?= htmlspecialchars($country, ENT_QUOTES) ?>" width="28" height="28" loading="lazy">
+            <img class="flag" src="<?= htmlspecialchars($flagPath, ENT_QUOTES) ?>" alt="<?= htmlspecialchars($country, ENT_QUOTES) ?>" width="28" height="21" loading="lazy">
           <?php else: ?>
             <span class="flag flag--empty"><span class="visually-hidden"><?= htmlspecialchars($country, ENT_QUOTES) ?></span></span>
           <?php endif; ?>

@@ -1,8 +1,9 @@
 {
   "name": "f1-tracker-tests",
   "private": true,
-  "description": "Dépendances des tests navigateur uniquement (le site n'a aucune dépendance JS). Playwright : cf. tests/README.md.",
+  "description": "Dépendances de développement uniquement (le site n'a aucune dépendance JS) : axe-core pour les tests, flag-icons pour générer les drapeaux (tools/drapeaux.js). Playwright : cf. tests/README.md.",
   "devDependencies": {
-    "axe-core": "^4.10.0"
+    "axe-core": "^4.10.0",
+    "flag-icons": "7.9.0"
   }
 }

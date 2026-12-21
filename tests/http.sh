@@ -144,11 +144,17 @@ verifier H10b ".htaccess bloque node_modules/ et package(-lock).json" "2" \
 # --- Performance (lot 2 de l'audit) ------------------------------------
 html=""; for p in $PAGES; do html="$html$(page "$p")"; done
 verifier H31 "Plans en SVG générés, drapeaux en WebP : aucune autre image" "0 0 0" \
-  "$(ls img/circuits | grep -vc '\.svg$') $(ls img/drapeaux | grep -vc '\.webp$') $(echo "$html" | grep -cE 'img/(circuits|drapeaux)/[^"]*\.(png|jpe?g)')"
+  "$(ls img/circuits | grep -vc '\.svg$') $(ls img/drapeaux | grep -v '^LICENSE-flag-icons\.txt$' | grep -vc '\.webp$') $(echo "$html" | grep -cE 'img/(circuits|drapeaux)/[^"]*\.(png|jpe?g)')"
 gros=$(find img/circuits -name '*.svg' -size +20k | wc -l); grosD=$(find img/drapeaux -name '*.webp' -size +3k | wc -l)
 actifs=$(cat img/circuits/*.svg | grep -ciE '<script|<foreignObject|href=| on[a-z]+=')
 nbW="$(ls img/circuits | grep -c '\.svg$') $(ls img/drapeaux | grep -c '\.webp$')"
 verifier H32 "26 plans SVG ≤ 20 Ko sans contenu actif, 21 drapeaux WebP ≤ 3 Ko" "26 21 0 0 0" "$nbW $gros $grosD $actifs"
+formats=$(php -r 'foreach (glob("img/drapeaux/*.webp") as $f) { [$l, $h] = getimagesize($f); echo "{$l}x{$h}\n"; }' | sort -u | tr '\n' ' ')
+verifier H32c "Drapeaux flag-icons : 4:3 (56 × 42), licence MIT jointe et citée dans les crédits" "56x42  1 1" \
+  "$formats $(grep -c 'Panayiotis Lipiridis' img/drapeaux/LICENSE-flag-icons.txt 2>/dev/null || echo 0) $(page credits.php | grep -q 'github.com/lipis/flag-icons' && echo 1 || echo 0)"
+attrs=$(for p in index.php "calendar.php?year=$ANNEE" "driver.php?year=$ANNEE&number=12"; do page "$p"; done \
+  | grep -oE '<img class="flag"[^>]*>' | grep -oE 'width="[0-9]+" height="[0-9]+"' | sort -u | tr '\n' ' ')
+verifier H32d "Drapeaux : dimensions déclarées en 4:3 (pas de décalage au chargement)" 'width="20" height="15" width="28" height="21" ' "$attrs"
 verifier H32b "Page d'un GP : plan SVG du circuit affiché" "1" \
   "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 9))" | grep -c 'src="img/circuits/[a-z-]*\.svg"')"
 nonVersionnes=$(echo "$html" | grep -oE '(<script src|<link rel="stylesheet" href)="[^"]*"' | grep -vc '?v=[0-9]')

@@ -102,9 +102,11 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H16 | OpenF1 muette, sans cache | Abandon en 3 s environ et message d'erreur |
 | H17 | `cache/` | Ignoré par git |
 | H18 | Code suivi | Aucun secret |
-| H31 | Images | `img/circuits` : uniquement des SVG ; `img/drapeaux` : uniquement des WebP ; aucun PNG ou JPEG référencé par les pages |
+| H31 | Images | `img/circuits` : uniquement des SVG ; `img/drapeaux` : uniquement des WebP (et la licence de flag-icons) ; aucun PNG ou JPEG référencé par les pages |
 | H32 | Poids et contenu des images | 26 plans SVG ≤ 20 Ko sans contenu actif ; 21 drapeaux WebP ≤ 3 Ko |
 | H32b | Page d'un GP | Le plan affiché est le SVG du circuit |
+| H32c | Drapeaux flag-icons | Tous en 56 × 42 (4:3), licence MIT présente (`LICENSE-flag-icons.txt`), flag-icons cité dans les crédits |
+| H32d | Dimensions déclarées | `<img class="flag">` en 28 × 21 (accueil, calendrier) et 20 × 15 (fiche pilote) : pas de décalage au chargement |
 | H33 | CSS et JS | Toutes les inclusions des 11 pages portent `?v=` |
 | H34 | Accueil | Plan du circuit avec `fetchpriority="high"` |
 | H35 | Police | ≤ 60 Ko (axes limités à ceux du site) |
