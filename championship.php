@@ -207,7 +207,7 @@ $complete = $championnat['complete'] ?? false;
     </p>
   <?php endif; ?>
 
-  <script src="script/team-colours.js"></script>
+  <script src="<?= asset('script/team-colours.js') ?>"></script>
 <?php endif; ?>
 
 <?php

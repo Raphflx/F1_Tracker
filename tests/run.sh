@@ -9,6 +9,7 @@ lancer "Unitaires"   php tests/unit.php
 lancer "Contrastes"  python3 tests/contrast.py
 lancer "HTTP"        bash tests/http.sh
 lancer "Navigateur"  node tests/e2e.js
+lancer "Apache (.htaccess)" bash tests/apache.sh
 [ "${1:-}" = "--reel" ] && lancer "Données réelles OpenF1" php tests/real-data.php
 
 echo; [ "$echecs" -eq 0 ] && echo "Toutes les suites passent." || echo "$echecs suite(s) en échec."

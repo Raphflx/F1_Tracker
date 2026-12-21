@@ -1140,6 +1140,134 @@ function f1_get_race_highlights(int $sessionKey): ?array
 }
 
 /**
+ * Tracé d'un circuit à partir des positions d'une voiture pendant un tour (fonction pure).
+ * $positions : lignes OpenF1 `location` (date, x, y) couvrant le tour ; $tour : ligne `laps`
+ * (date_start, duration_sector_1, duration_sector_2). Les points sont lissés (moyenne
+ * glissante sur 5) puis rééchantillonnés tous les CIRCUIT_PAS unités (1 unité ≈ 10 cm)
+ * pour un tracé régulier. Renvoie null si les données sont trop maigres ou trouées.
+ *   points  : [[x, y], …] dans l'ordre du tour, le premier sur la ligne de chronométrage
+ *   sectors : [i2, i3], indices du premier point des secteurs 2 et 3
+ */
+const CIRCUIT_PAS = 60;
+
+function circuit_trace_compute(array $positions, array $tour): ?array
+{
+    $instant = static fn(string $d): float => (float)(new DateTime($d))->format('U.u');
+    if (empty($tour['date_start']) || empty($tour['duration_sector_1']) || empty($tour['duration_sector_2'])) {
+        return null;
+    }
+    $t0 = $instant((string)$tour['date_start']);
+
+    $bruts = [];
+    foreach ($positions as $p) {
+        $x = (float)($p['x'] ?? 0);
+        $y = (float)($p['y'] ?? 0);
+        if (($x == 0.0 && $y == 0.0) || empty($p['date'])) continue; // position absente
+        $bruts[] = [$instant((string)$p['date']) - $t0, $x, $y];
+    }
+    usort($bruts, static fn($a, $b) => $a[0] <=> $b[0]);
+    $n = count($bruts);
+    if ($n < 100) {
+        return null;
+    }
+
+    // Trou dans les données (plus de 150 m entre deux positions brutes) : tour inutilisable.
+    // À vérifier avant le lissage, qui étalerait le saut sur plusieurs points.
+    for ($i = 1; $i < $n; $i++) {
+        if (hypot($bruts[$i][1] - $bruts[$i - 1][1], $bruts[$i][2] - $bruts[$i - 1][2]) > 1500) return null;
+    }
+
+    // Lissage (le tour est une boucle : les voisins du premier point sont les derniers)
+    $lisses = [];
+    for ($i = 0; $i < $n; $i++) {
+        $sx = $sy = 0.0;
+        for ($k = -2; $k <= 2; $k++) {
+            $q = $bruts[($i + $k + $n) % $n];
+            $sx += $q[1];
+            $sy += $q[2];
+        }
+        $lisses[] = [$bruts[$i][0], $sx / 5, $sy / 5];
+    }
+
+    $cumul = [0.0];
+    for ($i = 1; $i < $n; $i++) {
+        $cumul[] = $cumul[$i - 1] + hypot($lisses[$i][1] - $lisses[$i - 1][1], $lisses[$i][2] - $lisses[$i - 1][2]);
+    }
+
+    // Rééchantillonnage à pas constant (abscisse curviligne), l'instant est interpolé
+    $points = [];
+    $instants = [];
+    for ($d = 0.0, $j = 0; $d < $cumul[$n - 1]; $d += CIRCUIT_PAS) {
+        while ($cumul[$j + 1] < $d) $j++;
+        $f = ($d - $cumul[$j]) / max($cumul[$j + 1] - $cumul[$j], 1e-9);
+        $a = $lisses[$j];
+        $b = $lisses[$j + 1];
+        $points[]   = [round($a[1] + ($b[1] - $a[1]) * $f, 1), round($a[2] + ($b[2] - $a[2]) * $f, 1)];
+        $instants[] = $a[0] + ($b[0] - $a[0]) * $f;
+    }
+
+    // Limites de secteur : premiers points après la fin des secteurs 1 et 2
+    $fin1 = (float)$tour['duration_sector_1'];
+    $fin2 = $fin1 + (float)$tour['duration_sector_2'];
+    $i2 = $i3 = null;
+    foreach ($instants as $i => $t) {
+        if ($i2 === null && $t >= $fin1) $i2 = $i;
+        if ($i3 === null && $t >= $fin2) { $i3 = $i; break; }
+    }
+    if ($i2 === null || $i3 === null || $i2 < 1 || $i3 <= $i2) {
+        return null;
+    }
+
+    return ['points' => $points, 'sectors' => [$i2, $i3]];
+}
+
+/**
+ * Tracé d'un circuit pour un Grand Prix terminé (plans de img/circuits/, générés par
+ * tools/tracer-circuits.php) : meilleur tour complet (3 secteurs chronométrés, pas une
+ * sortie des stands) de la qualification, sinon d'une autre session. Jusqu'à 3 tours
+ * essayés par session si les positions sont trouées. null si aucun tour exploitable.
+ * Ajoute session_key, session_name, driver_number et lap_number (traçabilité).
+ */
+function f1_get_circuit_trace(int $meetingKey): ?array
+{
+    $ordre = ['Qualifying', 'Sprint Qualifying', 'Sprint Shootout', 'Race', 'Sprint', 'Practice 3', 'Practice 2', 'Practice 1'];
+    $sessions = array_values(array_filter(
+        openf1_get('sessions?meeting_key=' . $meetingKey, CACHE_TTL_FINISHED),
+        static fn($s) => empty($s['is_cancelled']) && !empty($s['date_end'])
+            && strtotime((string)$s['date_end']) < time() - 6 * 3600
+    ));
+    $rang = static function (array $s) use ($ordre): int {
+        $i = array_search($s['session_name'] ?? '', $ordre, true);
+        return $i === false ? count($ordre) : $i;
+    };
+    usort($sessions, static fn($a, $b) => $rang($a) <=> $rang($b));
+
+    foreach ($sessions as $s) {
+        $cle = (int)$s['session_key'];
+        $tours = array_filter(openf1_get('laps?session_key=' . $cle, CACHE_TTL_FINISHED),
+            static fn($l) => !empty($l['lap_duration']) && !empty($l['duration_sector_1'])
+                && !empty($l['duration_sector_2']) && !empty($l['duration_sector_3'])
+                && empty($l['is_pit_out_lap']) && !empty($l['date_start']));
+        usort($tours, static fn($a, $b) => $a['lap_duration'] <=> $b['lap_duration']);
+
+        foreach (array_slice($tours, 0, 3) as $tour) {
+            $debut = new DateTime((string)$tour['date_start']);
+            $debut->setTimezone(new DateTimeZone('UTC'));
+            $fin = (clone $debut)->modify('+' . (int)ceil(((float)$tour['lap_duration'] + 0.5) * 1000) . ' milliseconds');
+            $positions = openf1_get('location?session_key=' . $cle . '&driver_number=' . (int)$tour['driver_number']
+                . '&date>=' . urlencode($debut->format('Y-m-d\TH:i:s.v'))
+                . '&date<=' . urlencode($fin->format('Y-m-d\TH:i:s.v')), CACHE_TTL_FINISHED);
+            $trace = circuit_trace_compute($positions, $tour);
+            if ($trace !== null) {
+                return $trace + ['session_key' => $cle, 'session_name' => (string)($s['session_name'] ?? ''),
+                    'driver_number' => (int)$tour['driver_number'], 'lap_number' => (int)($tour['lap_number'] ?? 0)];
+            }
+        }
+    }
+    return null;
+}
+
+/**
  * Bilan d'une saison pour un pilote (fiche pilote). Renvoie null si le pilote n'a aucun
  * résultat cette saison. Sinon :
  *   driver   : number, acronym, name, team, team_colour (dernière apparition de la saison)

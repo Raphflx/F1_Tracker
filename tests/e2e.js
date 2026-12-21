@@ -168,19 +168,231 @@ const CLAIR = 'rgb(241, 242, 243)';
       await p.close();
     }
 
-    // --- E9 Zoom du plan au clavier -----------------------------------------------
+    // --- E9 Zoom du plan au clavier : fenêtre modale qui retient le focus -----------
     {
       const p = await navigateur.newPage();
       await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 9}`, { waitUntil: 'networkidle' });
+      const ouverte = () => p.evaluate(() => {
+        const m = document.querySelector('.image-modal');
+        return !!m && (m.open === true || m.classList.contains('open'));
+      });
       await p.focus('.circuit-zoom');
       await p.keyboard.press('Enter');
-      const ouvert = await p.evaluate(() => [document.querySelector('.image-modal').classList.contains('open'),
-        document.activeElement.classList.contains('image-modal-close')]);
+      const ouvert = [await ouverte(), await p.evaluate(() => document.activeElement.classList.contains('image-modal-close'))];
+      // Tab et Maj+Tab ne doivent jamais atteindre la page derrière la fenêtre
+      const dedans = [];
+      for (const touche of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+        await p.keyboard.press(touche);
+        dedans.push(await p.evaluate(() => !!document.activeElement.closest('.image-modal')
+          || document.activeElement === document.body));
+      }
       await p.keyboard.press('Escape');
-      const ferme = await p.evaluate(() => [document.querySelector('.image-modal').classList.contains('open'),
-        document.activeElement.classList.contains('circuit-zoom')]);
-      verifier('E9', 'Zoom du plan : Entrée ouvre (focus sur Fermer), Échap ferme (focus rendu)', [[true, true], [false, true]], [ouvert, ferme]);
+      const ferme = [await ouverte(), await p.evaluate(() => document.activeElement.classList.contains('circuit-zoom'))];
+      verifier('E9', 'Zoom du plan : Entrée ouvre (focus sur Fermer), Tab reste dans la fenêtre, Échap ferme (focus rendu)',
+        [[true, true], [true, true, true, true, true, true], [false, true]], [ouvert, dedans, ferme]);
       await p.close();
+    }
+
+    // --- E13 Focus jamais caché par la barre d'onglets mobile (WCAG 2.4.11) ---------
+    {
+      const masques = [];
+      const ctx = await navigateur.newContext({ viewport: { width: 375, height: 700 }, isMobile: true, hasTouch: true });
+      const p = await ctx.newPage();
+      for (const page of ['championship.php', `driver.php?year=${ANNEE}&number=12`, `calendar.php?year=${ANNEE}`,
+        `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, 'livetiming.php?demo=live']) {
+        await p.goto(BASE + page, { waitUntil: 'networkidle' });
+        for (let i = 0; i < 60; i++) {
+          await p.keyboard.press('Tab');
+          const cache = await p.evaluate(() => {
+            const el = document.activeElement;
+            const nav = document.querySelector('.site-nav');
+            const actions = document.querySelector('.live-actions');
+            if (!el || el === document.body || !nav || nav.contains(el) || (actions && actions.contains(el))) return null;
+            // Chevauchement réel avec la barre d'onglets ou la barre d'actions collante du live
+            const r = el.getBoundingClientRect();
+            const couvre = (b) => { const c = b.getBoundingClientRect();
+              return r.bottom > c.top + 1 && r.top < c.bottom - 1 && r.right > c.left && r.left < c.right; };
+            return r.height > 0 && (couvre(nav) || (actions && couvre(actions)))
+              ? `${el.tagName.toLowerCase()} « ${el.textContent.trim().slice(0, 20)} »` : null;
+          });
+          if (cache) masques.push(`${page} : ${cache}`);
+        }
+      }
+      verifier('E13', 'Mobile : aucun élément focalisé au clavier sous la barre d\'onglets (5 pages dont le live, 60 tabulations)', [], masques);
+      await ctx.close();
+    }
+
+    // --- E14 Accessibilité automatique (axe-core) : 0 défaut ---------------------------
+    {
+      let axe = null;
+      try { axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch (_) { /* absent */ }
+      const defauts = axe ? [] : ['axe-core absent : lancer « npm install » à la racine'];
+      for (const [colorScheme, largeur] of axe ? [['light', 1440], ['dark', 375]] : []) {
+        const ctx = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, colorScheme,
+          ...(largeur === 375 ? { isMobile: true, hasTouch: true } : {}) });
+        const p = await ctx.newPage();
+        for (const page of PAGES) {
+          await p.goto(BASE + page, { waitUntil: 'networkidle' });
+          // Contenu replié compris : on ouvre tous les blocs dépliables
+          await p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+          await p.waitForTimeout(300);
+          await p.addScriptTag({ content: axe });
+          const r = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] }))
+            .violations.map((v) => `${v.id} (${v.nodes.map((n) => n.target.join(' ')).slice(0, 2).join(', ')})`));
+          r.forEach((v) => defauts.push(`${colorScheme} ${largeur} ${page} : ${v}`));
+        }
+        await ctx.close();
+      }
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (11 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+    }
+
+    // --- E15 Live : aucune requête tant que l'onglet est caché, reprise au retour -----
+    {
+      const p = await navigateur.newPage();
+      await p.clock.install();
+      const n = { statut: 0, classement: 0 };
+      p.on('request', (r) => {
+        if (r.url().includes('api/livetiming_status')) n.statut++;
+        if (r.url().includes('api/livetiming_classification')) n.classement++;
+      });
+      const visibilite = (cache) => p.evaluate((c) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => c });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (c ? 'hidden' : 'visible') });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, cache);
+      await p.goto(BASE + 'livetiming.php?demo=live', { waitUntil: 'networkidle' });
+      await p.clock.runFor(31_000);
+      await p.waitForTimeout(400);
+      const visible = n.statut >= 1 && n.classement >= 3; // 30 s visibles : 1 statut, ≥ 3 classements
+      await visibilite(true);
+      const avant = { ...n };
+      await p.clock.runFor(120_000);
+      await p.waitForTimeout(400);
+      const pendant = { statut: n.statut - avant.statut, classement: n.classement - avant.classement };
+      await visibilite(false);
+      await p.waitForTimeout(600);
+      const retour = { statut: n.statut - avant.statut, classement: n.classement - avant.classement };
+      verifier('E15', 'Live : actualisation automatique, mise en pause onglet caché (2 min), reprise immédiate au retour',
+        [true, { statut: 0, classement: 0 }, { statut: 1, classement: 1 }], [visible, pendant, retour]);
+      await p.close();
+    }
+
+    // --- E16 Avis « données du … » à l'heure de Paris, quel que soit le fuseau ----------
+    {
+      const ctx = await navigateur.newContext({ timezoneId: 'America/New_York' });
+      const p = await ctx.newPage();
+      await p.route('**/api/livetiming_status.php*', async (route) => {
+        const res = await route.fetch();
+        const json = await res.json();
+        json.data.stale_since = '2026-12-16T13:05:00+00:00';
+        await route.fulfill({ response: res, json });
+      });
+      await p.goto(BASE + 'livetiming.php?demo=live', { waitUntil: 'networkidle' });
+      await p.click('[data-refresh]');
+      await p.waitForFunction(() => !document.getElementById('lt-stale').hidden, null, { timeout: 5000 }).catch(() => {});
+      verifier('E16', 'Avis de données de secours en heure de Paris (navigateur à New York)',
+        'OpenF1 ne répond pas pour le moment. Affichage des données du 16/12 à 14:05.',
+        (await p.textContent('#lt-stale')).trim());
+      await ctx.close();
+    }
+
+    // --- E17 Couleur de la barre du navigateur mobile : suit le thème choisi --------------
+    {
+      const ctx = await navigateur.newContext({ colorScheme: 'dark' });
+      const p = await ctx.newPage();
+      const couleurs = () => p.$$eval('meta[name="theme-color"]', (m) => m.map((x) => x.content));
+      await p.goto(BASE + 'index.php');
+      const systeme = await couleurs();
+      await p.click('[data-theme-toggle]');
+      const clair = await couleurs();
+      await p.reload();
+      const clairRecharge = await couleurs();
+      await p.click('[data-theme-toggle]');
+      const retour = await couleurs();
+      verifier('E17', 'theme-color : système, thème clair forcé (et après rechargement), retour au système',
+        [['#ffffff', '#121417'], ['#ffffff', '#ffffff'], ['#ffffff', '#ffffff'], ['#ffffff', '#121417']],
+        [systeme, clair, clairRecharge, retour]);
+      await ctx.close();
+    }
+
+    // --- E18 Navigation du live : erreur réseau signalée, choix précédent conservé ------
+    {
+      const p = await navigateur.newPage();
+      await p.goto(BASE + 'livetiming.php', { waitUntil: 'networkidle' });
+      const etat = () => p.evaluate(() => [document.querySelector('[data-picker=year]').value,
+        document.querySelectorAll('[data-picker=meeting] option').length,
+        document.querySelectorAll('[data-picker=session] option').length]);
+      const avant = await etat();
+      await p.route('**/api/meetings.php*', (route) => route.abort());
+      await p.selectOption('[data-picker=year]', String(ANNEE - 1));
+      await p.waitForTimeout(600);
+      const message = await p.evaluate(() => {
+        const el = document.querySelector('[data-picker-erreur]');
+        return el && !el.hidden ? el.textContent.trim() : null;
+      });
+      verifier('E18', 'Navigation : échec du chargement → saison et listes précédentes conservées, message affiché',
+        [avant, `Les Grands Prix ${ANNEE - 1} n’ont pas pu être chargés. Choix précédent conservé : réessayez dans un instant.`],
+        [await etat(), message]);
+      await p.close();
+    }
+
+    // --- E19 Agenda : bouton « Copier l'adresse » ------------------------------------
+    {
+      const ctx = await navigateur.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+      const p = await ctx.newPage();
+      await p.goto(BASE + `calendar.php?year=${ANNEE}`, { waitUntil: 'networkidle' });
+      await p.click('.agenda summary');
+      const adresse = await p.inputValue('.agenda input').catch(() => null);
+      const bouton = p.locator('[data-copier]');
+      let resultat = null;
+      if (await bouton.count()) {
+        await bouton.click();
+        await p.waitForTimeout(200);
+        resultat = [await p.evaluate(() => navigator.clipboard.readText()), (await bouton.textContent()).trim(),
+          (await p.textContent('[data-copier-etat]')).trim()];
+      }
+      verifier('E19', 'Agenda : « Copier l\'adresse » copie l\'URL, le bouton et un message annoncé le confirment',
+        [adresse, 'Adresse copiée', 'Adresse copiée dans le presse-papiers.'], resultat);
+      await ctx.close();
+    }
+
+    // --- E20 Faits marquants : bouton « Réessayer » après un échec ------------------------
+    {
+      const p = await navigateur.newPage();
+      let appels = 0;
+      await p.route('**/api/race_highlights.php*', (route) => (appels++ === 0
+        ? route.fulfill({ status: 503, json: { data: null, error: 'OpenF1 indisponible' } })
+        : route.continue()));
+      await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, { waitUntil: 'networkidle' });
+      const bouton = p.locator('[data-highlights-reessayer]');
+      const visible = await bouton.isVisible().catch(() => false);
+      const grilleMasquee = !(await p.locator('.highlights-grid').isVisible());
+      if (visible) await bouton.click();
+      await p.waitForSelector('.highlights-grid:not([aria-busy]):not([hidden])', { timeout: 5000 }).catch(() => {});
+      verifier('E20', 'Faits marquants : échec → emplacements gris masqués, « Réessayer » visible ; après clic, les 4 valeurs',
+        [true, true, ['1:19.500', '335 km/h', '2,1 s', '12']],
+        [grilleMasquee, visible, await p.$$eval('.hl-value', (v) => v.map((n) => n.textContent.trim()))]);
+      await p.close();
+    }
+
+    // --- E21 Toucher : pas de délai de double-tap, surbrillance au toucher choisie ---------
+    {
+      const ctx = await navigateur.newContext({ viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true });
+      const p = await ctx.newPage();
+      await p.goto(BASE + 'index.php');
+      const r = await p.evaluate(() => {
+        const lien = getComputedStyle(document.querySelector('.site-nav a'));
+        const bouton = getComputedStyle(document.querySelector('.btn'));
+        // Couleur attendue : 12 % de l'encre du thème, calculée par le navigateur
+        const temoin = document.createElement('span');
+        temoin.style.color = 'color-mix(in srgb, var(--ink) 12%, transparent)';
+        document.body.append(temoin);
+        const attendue = getComputedStyle(temoin).color;
+        temoin.remove();
+        return [lien.touchAction, bouton.touchAction, lien.webkitTapHighlightColor === attendue];
+      });
+      verifier('E21', 'Liens et boutons : touch-action manipulation, surbrillance au toucher définie', ['manipulation', 'manipulation', true], r);
+      await ctx.close();
     }
 
     // --- E11 Résultats d'un GP passé : couleurs d'écuries, ouverture d'une session ---

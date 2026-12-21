@@ -138,6 +138,31 @@ inline=0; for p in $PAGES; do
   n=$(page "$p" | grep -cE '<script>|<script [^>]*>[^<]+</script>| style="| on[a-z]+="'); inline=$((inline + n)); done
 verifier H9 "Aucun script ni style en ligne (CSP 'self')" "0" "$inline"
 verifier H10 ".htaccess bloque cache/ et tests/" "2" "$(grep -cE 'RedirectMatch 404 "\^/\(\.\*/\)\?(cache|tests)/"' .htaccess)"
+verifier H10b ".htaccess bloque node_modules/ et package(-lock).json" "2" \
+  "$(grep -cE 'RedirectMatch 404 "(\^/\(\.\*/\)\?node_modules/|/package\(-lock\)\?\\\.json\$)"' .htaccess)"
+
+# --- Performance (lot 2 de l'audit) ------------------------------------
+html=""; for p in $PAGES; do html="$html$(page "$p")"; done
+verifier H31 "Plans en SVG générés, drapeaux en WebP : aucune autre image" "0 0 0" \
+  "$(ls img/circuits | grep -vc '\.svg$') $(ls img/drapeaux | grep -v '^LICENSE-flag-icons\.txt$' | grep -vc '\.webp$') $(echo "$html" | grep -cE 'img/(circuits|drapeaux)/[^"]*\.(png|jpe?g)')"
+gros=$(find img/circuits -name '*.svg' -size +20k | wc -l); grosD=$(find img/drapeaux -name '*.webp' -size +3k | wc -l)
+actifs=$(cat img/circuits/*.svg | grep -ciE '<script|<foreignObject|href=| on[a-z]+=')
+nbW="$(ls img/circuits | grep -c '\.svg$') $(ls img/drapeaux | grep -c '\.webp$')"
+verifier H32 "26 plans SVG ≤ 20 Ko sans contenu actif, 21 drapeaux WebP ≤ 3 Ko" "26 21 0 0 0" "$nbW $gros $grosD $actifs"
+formats=$(php -r 'foreach (glob("img/drapeaux/*.webp") as $f) { [$l, $h] = getimagesize($f); echo "{$l}x{$h}\n"; }' | sort -u | tr '\n' ' ')
+verifier H32c "Drapeaux flag-icons : 4:3 (56 × 42), licence MIT jointe et citée dans les crédits" "56x42  1 1" \
+  "$formats $(grep -c 'Panayiotis Lipiridis' img/drapeaux/LICENSE-flag-icons.txt 2>/dev/null || echo 0) $(page credits.php | grep -q 'github.com/lipis/flag-icons' && echo 1 || echo 0)"
+attrs=$(for p in index.php "calendar.php?year=$ANNEE" "driver.php?year=$ANNEE&number=12"; do page "$p"; done \
+  | grep -oE '<img class="flag"[^>]*>' | grep -oE 'width="[0-9]+" height="[0-9]+"' | sort -u | tr '\n' ' ')
+verifier H32d "Drapeaux : dimensions déclarées en 4:3 (pas de décalage au chargement)" 'width="20" height="15" width="28" height="21" ' "$attrs"
+verifier H32b "Page d'un GP : plan SVG du circuit affiché" "1" \
+  "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 9))" | grep -c 'src="img/circuits/[a-z-]*\.svg"')"
+nonVersionnes=$(echo "$html" | grep -oE '(<script src|<link rel="stylesheet" href)="[^"]*"' | grep -vc '?v=[0-9]')
+verifier H33 "CSS et JS des pages versionnés (?v=)" "0" "$nonVersionnes"
+verifier H34 "Plan de l'accueil chargé en priorité" "1" "$(page index.php | grep -c 'fetchpriority="high"')"
+verifier H35 "Police ≤ 60 Ko (axes limités à ceux du site)" "1" "$([ "$(wc -c < fonts/archivo-variable.woff2)" -le 61440 ] && echo 1)"
+verifier H36 ".htaccess : cache des fichiers statiques et compression" "1 1 1" \
+  "$(grep -c 'immutable' .htaccess) $(grep -c 'max-age=2592000' .htaccess) $(grep -c 'AddOutputFilterByType DEFLATE' .htaccess)"
 
 # --- Cache ---------------------------------------------------------------
 fichiers=$(ls "$F1_CACHE_DIR" | grep -vE '\.lock$' | grep -c '\.php$'); json=$(ls "$F1_CACHE_DIR" | grep -c '\.json$')

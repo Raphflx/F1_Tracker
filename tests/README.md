@@ -12,7 +12,8 @@ bash tests/run.sh --reel     # + vérification avec les vraies données OpenF1 (
 | Unitaires | `php tests/unit.php` | PHP 8.1+ |
 | Contrastes | `python3 tests/contrast.py` | Python 3 |
 | HTTP | `bash tests/http.sh` | PHP, curl, flock |
-| Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium |
+| Navigateur | `node tests/e2e.js` | Node, Playwright + Chromium, axe-core (`npm install` à la racine) |
+| Apache (.htaccess) | `bash tests/apache.sh` | Apache 2.4 (`apt install apache2`) ; suite ignorée s'il est absent |
 | Données réelles | `php tests/real-data.php` | Accès à api.openf1.org |
 
 Les suites HTTP et navigateur lancent leur propre fausse API (`tests/mock-openf1.php`), qui imite OpenF1 jusque dans ses filtres (égalité, bornes `>=` / `<=`) et son 404 « No results found » quand rien ne correspond, et le site avec le serveur intégré de PHP. Elles utilisent les variables `F1_OPENF1_BASE_URL` et `F1_CACHE_DIR` et un dossier de cache temporaire. Si un port est déjà pris, elles s'arrêtent avec le code 2.
@@ -28,8 +29,11 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U1–U3 | Plage d'un week-end (un mois, deux mois, deux années) | `11–13 déc. 2026`, `28 mars – 1 avr. 2026`, `30 déc. 2026 – 2 janv. 2027` |
 | U4 | Décalages GMT OpenF1 | `-05:00:00` → −300 min, `04:00:00` → 240, vide ou invalide → 0 |
 | U5 | Slug | `São Paulo` → `sao-paulo` |
-| U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas_marina.png`, inconnu → `null` |
-| U7 | Drapeaux | `ITA` → `it.png`, `UAE` → `ae.png`, `XXX` ou `../../etc` → `null` |
+| U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas-marina-circuit.svg`, inconnu → `null` |
+| U6b | Tracé (`circuit_trace_compute`) | Cercle de 1 257 m en 100 s : ~209 points (un tous les 6 m), limites de secteur à 30 % et 65 % ; 15 s sans position (trou de 190 m) → `null` (échouait avant la vérification sur les positions brutes) ; moins de 100 positions → `null` |
+| U6c | Plan SVG (`circuit_svg`) | Cadre 1080 × 608, une piste, 3 lignes de secteur aux bonnes couleurs, 3 étiquettes « SECTEUR n », damier de 12 cases ; aucun `<script>`, `<text>`, `<foreignObject>`, lien ni gestionnaire d'événement |
+| U7 | Drapeaux | `ITA` → `it.webp`, `UAE` → `ae.webp`, `XXX` ou `../../etc` → `null` |
+| U7b | `asset()` | `style.css` → `style.css?v=<date de modification>`, fichier absent → chemin inchangé |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
@@ -89,6 +93,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H8 | Paramètres malveillants (`<script>`, `<b>`) | Jamais renvoyés tels quels |
 | H9 | HTML rendu | Aucun script ni style en ligne (CSP `'self'`) |
 | H10 | `.htaccess` | Bloque `cache/` et `tests/` |
+| H10b | `.htaccess` | Bloque `node_modules/`, `package.json` et `package-lock.json` (outils de test) |
 | H11–H12 | Fichiers de cache | `.php` avec garde ; demandés par le web, corps vide |
 | H13 | Cache frais | Réponse en moins de 100 ms |
 | H14 | Cache périmé, OpenF1 à 2 s | Page en moins de 300 ms (repli `Content-Length` sans PHP-FPM) |
@@ -97,6 +102,15 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H16 | OpenF1 muette, sans cache | Abandon en 3 s environ et message d'erreur |
 | H17 | `cache/` | Ignoré par git |
 | H18 | Code suivi | Aucun secret |
+| H31 | Images | `img/circuits` : uniquement des SVG ; `img/drapeaux` : uniquement des WebP (et la licence de flag-icons) ; aucun PNG ou JPEG référencé par les pages |
+| H32 | Poids et contenu des images | 26 plans SVG ≤ 20 Ko sans contenu actif ; 21 drapeaux WebP ≤ 3 Ko |
+| H32b | Page d'un GP | Le plan affiché est le SVG du circuit |
+| H32c | Drapeaux flag-icons | Tous en 56 × 42 (4:3), licence MIT présente (`LICENSE-flag-icons.txt`), flag-icons cité dans les crédits |
+| H32d | Dimensions déclarées | `<img class="flag">` en 28 × 21 (accueil, calendrier) et 20 × 15 (fiche pilote) : pas de décalage au chargement |
+| H33 | CSS et JS | Toutes les inclusions des 11 pages portent `?v=` |
+| H34 | Accueil | Plan du circuit avec `fetchpriority="high"` |
+| H35 | Police | ≤ 60 Ko (axes limités à ceux du site) |
+| H36 | `.htaccess` | Règles de cache (`immutable`, 30 jours) et de compression présentes |
 
 ### Navigateur (`e2e.js`)
 
@@ -110,10 +124,34 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E6 | `prefers-reduced-motion` | Aucune pulsation |
 | E7 | « Actualiser » | Une ligne dépliée le reste |
 | E8 | Cascade | Saison précédente > Italian Grand Prix : 5 sessions, la course est affichée |
-| E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), Échap ferme (focus rendu au plan) |
+| E9 | Zoom du plan au clavier | Entrée ouvre (focus sur « Fermer »), 3 × Tab puis 3 × Maj+Tab restent dans la fenêtre, Échap ferme (focus rendu au plan) |
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
+| E13 | Focus non masqué (WCAG 2.4.11) | À 375 px, 60 tabulations sur 5 pages (championnat, fiche pilote, calendrier, résultats, live) : aucun élément focalisé ne chevauche la barre d'onglets ni la barre d'actions collante du live |
+| E14 | axe-core | 0 défaut sur les 11 pages, en clair à 1440 px et en sombre à 375 px, blocs `<details>` ouverts |
+| E15 | Live, onglet caché | Horloge simulée : en 30 s visibles, ≥ 1 statut et ≥ 3 classements ; 2 min cachées → 0 requête ; au retour → 1 statut et 1 classement immédiatement |
+| E16 | Données de secours | Navigateur à New York, `stale_since` 13:05 UTC → « …données du 16/12 à 14:05. » (heure de Paris) |
+| E17 | `theme-color` | Système sombre `#ffffff`/`#121417` ; thème clair forcé → `#ffffff` sur les deux balises (aussi après rechargement) ; retour au système → valeurs d'origine |
+| E18 | Navigation du live, panne | Chargement des Grands Prix refusé → saison, Grands Prix et sessions précédents conservés, « Les Grands Prix N n’ont pas pu être chargés. Choix précédent conservé : réessayez dans un instant. » |
+| E19 | Copier l'adresse | Presse-papiers = adresse du champ, bouton « Adresse copiée », annonce « Adresse copiée dans le presse-papiers. » |
+| E20 | Faits marquants, panne | 1er appel en 503 → emplacements gris masqués, « Réessayer » visible ; après clic → les 4 valeurs |
+| E21 | Toucher | `touch-action: manipulation` (liens, boutons), surbrillance = 12 % de `--ink` |
 | E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
+
+### Apache (`apache.sh`)
+
+Apache isolé (configuration temporaire, port 18480, modules headers, alias, deflate, mime) servant le dépôt avec son vrai `.htaccess`. Sans module PHP : seuls les fichiers statiques et les règles sont testés.
+
+| ID | Cas | Résultat attendu |
+|---|---|---|
+| A1, A2 | CSS et JS avec `?v=` | `Cache-Control: public, max-age=31536000, immutable` |
+| A3 | CSS sans version | `Cache-Control: no-cache` |
+| A4 | Plan SVG, drapeau WebP, police, favicon | `Cache-Control: public, max-age=2592000` (30 jours) |
+| A5 | CSS, JS, plan SVG | `Content-Encoding: gzip` si le navigateur l'accepte |
+| A6 | Image WebP | Pas recompressée |
+| A7 | Fichier statique | En-têtes de sécurité présents (CSP, `nosniff`) |
+| A8 | `tests/`, `cache/`, `package.json`, `package-lock.json`, `node_modules/`, `tools/`, `.git/`, `.md`, `.htaccess` | 404 |
+| A9 | CSS, plan SVG, manifest | 200 ; plan servi en `image/svg+xml` |
 
 ### Contrastes (`contrast.py`)
 
@@ -134,6 +172,7 @@ Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément 
 | R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
 | R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
 | R12 | Faits marquants réels | Dernière course de la saison (temps à l'arrêt entre 1,5 et 6 s) et São Paulo 2023 (voie des stands, après le 1er tour) : valeurs réalistes, pilotes nommés |
+| R14 | Tracé réel | Madring (meeting 1294) : qualification, ≥ 500 points, secteurs dans l'ordre, longueur ≈ 5,4 km |
 | R13 | Fiche pilote réelle | Verstappen 2023 : champion, 19 victoires, 21 podiums, 22 courses ; absences d'Ocon en 2026 comptées ; numéro sans résultat → `null` |
 | R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |
 

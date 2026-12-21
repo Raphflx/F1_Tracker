@@ -40,6 +40,6 @@ declare(strict_types=1);
   </div>
 </footer>
 
-<script src="script/script.js"></script>
+<script src="<?= asset('script/script.js') ?>"></script>
 </body>
 </html>

@@ -71,6 +71,26 @@ require __DIR__ . '/includes/header.php';
     <p>© <?= date('Y') ?> Chappe Raphaël</p>
   </section>
 
+  <section aria-labelledby="titre-plans">
+    <h2 id="titre-plans">Plans des circuits</h2>
+    <p>
+      Les plans des circuits sont dessinés par ce site à partir des positions GPS d’une voiture
+      pendant un tour de qualification, fournies par OpenF1 : forme de la piste, limites des trois
+      secteurs chronométrés et ligne de départ. Ce ne sont pas les plans officiels.
+    </p>
+  </section>
+
+  <section aria-labelledby="titre-drapeaux">
+    <h2 id="titre-drapeaux">Drapeaux</h2>
+    <p>
+      Les drapeaux viennent de
+      <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a>,
+      © Panayiotis Lipiridis, distribué sous
+      <a href="img/drapeaux/LICENSE-flag-icons.txt">licence MIT</a>,
+      convertis en images légères pour ce site.
+    </p>
+  </section>
+
   <section aria-labelledby="titre-typo">
     <h2 id="titre-typo">Typographie</h2>
     <p>

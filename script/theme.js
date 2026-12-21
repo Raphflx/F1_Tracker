@@ -31,9 +31,22 @@
     return racine.dataset.theme || (systeme.matches ? 'dark' : 'light');
   }
 
-  // 1) Avant l'affichage : appliquer le choix mémorisé
+  // Couleur de la barre du navigateur mobile (<meta name="theme-color">, une par thème
+  // du système dans header.php) : un thème forcé impose sa couleur aux deux balises.
+  // Les valeurs viennent des balises elles-mêmes : aucune couleur codée ici.
+  function majCouleurBarre() {
+    const metas = [...document.querySelectorAll('meta[name="theme-color"][media]')];
+    metas.forEach((m) => { if (!m.dataset.couleur) m.dataset.couleur = m.content; });
+    const force = racine.dataset.theme;
+    const modele = force && metas.find((m) => m.media.includes(force));
+    metas.forEach((m) => { m.content = modele ? modele.dataset.couleur : m.dataset.couleur; });
+  }
+
+  // 1) Avant l'affichage : appliquer le choix mémorisé (les balises theme-color
+  //    précèdent ce script dans le <head>)
   const choix = lireChoix();
   if (choix) racine.dataset.theme = choix;
+  majCouleurBarre();
 
   // 2) Une fois le DOM prêt : brancher le bouton de bascule
   function majBouton(bouton) {
@@ -57,6 +70,7 @@
       } else {
         racine.dataset.theme = nouveau;
       }
+      majCouleurBarre();
       majBouton(bouton);
     });
 
@@ -64,6 +78,7 @@
     systeme.addEventListener('change', function () {
       if (!lireChoix()) {
         delete racine.dataset.theme;
+        majCouleurBarre();
         majBouton(bouton);
       }
     });
