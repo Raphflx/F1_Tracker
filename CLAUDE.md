@@ -55,11 +55,12 @@ F1_Tracker/
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── package.json        # Dépendance des tests uniquement (axe-core) — bloqué côté web, comme node_modules/
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
-├── tools/
-│   └── convertir-images.php # Conversion PNG/JPEG → WebP des plans et drapeaux (ligne de commande, bloqué côté web)
+├── tools/              # Ligne de commande uniquement, bloqué côté web
+│   ├── tracer-circuits.php  # Génère les plans img/circuits/*.svg depuis OpenF1 (f1_get_circuit_trace + circuit_svg)
+│   └── convertir-images.php # Conversion PNG/JPEG → WebP des drapeaux
 ├── fonts/              # Police Archivo variable auto-hébergée, axes limités à l'usage du site (+ licence OFL)
 └── img/                # Images statiques
-    ├── circuits/       # Plans de circuit en WebP (1080 × 608, qualité 82)
+    ├── circuits/       # Plans de circuit SVG générés depuis OpenF1 (1080 × 608), nommés d'après le slug du circuit
     ├── drapeaux/       # Drapeaux en WebP (56 × 56, qualité 85)
     └── favicon/        # Favicons + site.webmanifest (liés dans includes/header.php)
 ```
@@ -175,7 +176,12 @@ F1_Tracker/
 - `site_url()` (`lib/text.php`) construit les liens absolus ; l'hôte de la requête est validé (pas d'injection d'en-tête `Host`).
 
 ### Poids des pages et cache navigateur
-- Images : plans de circuit et drapeaux en **WebP** uniquement (`circuit_image_path()` et `country_flag_path()` ne cherchent que des `.webp`). Pour ajouter une image : déposer le PNG ou le JPEG dans `img/circuits/` (nom = slug du circuit) ou `img/drapeaux/` (code ISO à 2 lettres), puis lancer `php tools/convertir-images.php` (GD avec WebP), qui convertit et supprime la source. Le plan visible à l'arrivée (accueil, page d'un GP) a `fetchpriority="high"`.
+- Drapeaux en **WebP** (`country_flag_path()`) : déposer le PNG ou le JPEG dans `img/drapeaux/` (code ISO à 2 lettres), puis `php tools/convertir-images.php` (GD avec WebP), qui convertit et supprime la source.
+- Plans de circuit : **générés**, pas fournis (aucun asset officiel). `php tools/tracer-circuits.php [slug…]` prend, pour chaque circuit couru depuis 2023, le Grand Prix le plus récent (essais de pré-saison à défaut), le meilleur tour complet de la qualification (sinon d'une autre session) et ses positions GPS (`f1_get_circuit_trace()`), puis écrit `img/circuits/<slug>.svg` (`circuit_svg()`, `lib/text.php`). Les fichiers sont commités : rien n'est calculé à l'affichage. Nouveau circuit : relancer l'outil après sa première séance.
+- `circuit_trace_compute()` (fonction pure) : trous de plus de 150 m entre deux positions brutes → tour rejeté (3 tours essayés par session) ; lissage sur 5 points ; rééchantillonnage tous les 6 m (`CIRCUIT_PAS`) ; limites des secteurs d'après `duration_sector_1/2`.
+- `circuit_svg()` reprend le style des plans d'origine : piste noire de 28 px, ligne centrale par secteur (1 rouge `#e10600`, 2 bleu `#2ba7e0`, 3 jaune `#f5c400`), étiquette « SECTEUR n » (la couleur n'est jamais seule), damier à côté de la ligne de chronométrage. Placement automatique des étiquettes hors de la piste et sans chevauchement. Lettres en contours (`CIRCUIT_GLYPHES`, extraits d'Archivo 700 / 125 %) : un SVG en `<img>` ne charge pas de police. Simplification Ramer-Douglas-Peucker à 0,3 px (10 à 14 Ko par plan). Pas de numéros de virage, de zones DRS ni de piège à vitesse : OpenF1 ne les fournit pas (et le DRS n'existe plus depuis 2026).
+- Orientation : `ROTATIONS` dans l'outil (degrés) ; angles calculés une fois en superposant chaque tracé aux anciens plans, pour garder l'orientation habituelle ; Madring : angle qui remplit le mieux le cadre. Un nouveau circuit sans angle garde l'orientation d'OpenF1.
+- Le plan visible à l'arrivée (accueil, page d'un GP) a `fetchpriority="high"`.
 - Police : `fonts/archivo-variable.woff2` limitée à graisse 400–700 et largeur 100–125 % (seules valeurs utilisées, mesurées dans le navigateur), 56 Ko au lieu de 88 Ko. Pour une autre graisse ou largeur, régénérer depuis la police d'origine (Omnibus-Type/Archivo, licence OFL) avec `fontTools.varLib.instancer` et mettre à jour `@font-face`.
 - CSS et JS toujours inclus via `asset('chemin')` (`lib/text.php`) : `?v=date de modification`. Le `.htaccess` les met en cache un an (`immutable`) ; sans version, `no-cache`. Images, police et icônes : 30 jours. Compression `mod_deflate` des réponses texte (HTML, CSS, JS, JSON, iCalendar, SVG). Vérifié par `tests/apache.sh`.
 

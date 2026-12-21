@@ -143,11 +143,14 @@ verifier H10b ".htaccess bloque node_modules/ et package(-lock).json" "2" \
 
 # --- Performance (lot 2 de l'audit) ------------------------------------
 html=""; for p in $PAGES; do html="$html$(page "$p")"; done
-verifier H31 "Plans et drapeaux en WebP : aucun PNG restant ni référencé" "0 0" \
-  "$(ls img/circuits img/drapeaux | grep -ciE '\.(png|jpe?g)$') $(echo "$html" | grep -cE 'img/(circuits|drapeaux)/[^"]*\.png')"
-gros=$(find img/circuits -name '*.webp' -size +150k | wc -l); grosD=$(find img/drapeaux -name '*.webp' -size +3k | wc -l)
-nbW="$(ls img/circuits | grep -c '\.webp$') $(ls img/drapeaux | grep -c '\.webp$')"
-verifier H32 "24 plans et 21 drapeaux en WebP, plans ≤ 150 Ko, drapeaux ≤ 3 Ko" "24 21 0 0" "$nbW $gros $grosD"
+verifier H31 "Plans en SVG générés, drapeaux en WebP : aucune autre image" "0 0 0" \
+  "$(ls img/circuits | grep -vc '\.svg$') $(ls img/drapeaux | grep -vc '\.webp$') $(echo "$html" | grep -cE 'img/(circuits|drapeaux)/[^"]*\.(png|jpe?g)')"
+gros=$(find img/circuits -name '*.svg' -size +20k | wc -l); grosD=$(find img/drapeaux -name '*.webp' -size +3k | wc -l)
+actifs=$(cat img/circuits/*.svg | grep -ciE '<script|<foreignObject|href=| on[a-z]+=')
+nbW="$(ls img/circuits | grep -c '\.svg$') $(ls img/drapeaux | grep -c '\.webp$')"
+verifier H32 "26 plans SVG ≤ 20 Ko sans contenu actif, 21 drapeaux WebP ≤ 3 Ko" "26 21 0 0 0" "$nbW $gros $grosD $actifs"
+verifier H32b "Page d'un GP : plan SVG du circuit affiché" "1" \
+  "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 9))" | grep -c 'src="img/circuits/[a-z-]*\.svg"')"
 nonVersionnes=$(echo "$html" | grep -oE '(<script src|<link rel="stylesheet" href)="[^"]*"' | grep -vc '?v=[0-9]')
 verifier H33 "CSS et JS des pages versionnés (?v=)" "0" "$nonVersionnes"
 verifier H34 "Plan de l'accueil chargé en priorité" "1" "$(page index.php | grep -c 'fetchpriority="high"')"

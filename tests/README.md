@@ -29,7 +29,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U1–U3 | Plage d'un week-end (un mois, deux mois, deux années) | `11–13 déc. 2026`, `28 mars – 1 avr. 2026`, `30 déc. 2026 – 2 janv. 2027` |
 | U4 | Décalages GMT OpenF1 | `-05:00:00` → −300 min, `04:00:00` → 240, vide ou invalide → 0 |
 | U5 | Slug | `São Paulo` → `sao-paulo` |
-| U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas_marina.webp`, inconnu → `null` |
+| U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas-marina-circuit.svg`, inconnu → `null` |
+| U6b | Tracé (`circuit_trace_compute`) | Cercle de 1 257 m en 100 s : ~209 points (un tous les 6 m), limites de secteur à 30 % et 65 % ; 15 s sans position (trou de 190 m) → `null` (échouait avant la vérification sur les positions brutes) ; moins de 100 positions → `null` |
+| U6c | Plan SVG (`circuit_svg`) | Cadre 1080 × 608, une piste, 3 lignes de secteur aux bonnes couleurs, 3 étiquettes « SECTEUR n », damier de 12 cases ; aucun `<script>`, `<text>`, `<foreignObject>`, lien ni gestionnaire d'événement |
 | U7 | Drapeaux | `ITA` → `it.webp`, `UAE` → `ae.webp`, `XXX` ou `../../etc` → `null` |
 | U7b | `asset()` | `style.css` → `style.css?v=<date de modification>`, fichier absent → chemin inchangé |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
@@ -100,8 +102,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H16 | OpenF1 muette, sans cache | Abandon en 3 s environ et message d'erreur |
 | H17 | `cache/` | Ignoré par git |
 | H18 | Code suivi | Aucun secret |
-| H31 | Images | Aucun PNG ou JPEG dans `img/circuits` et `img/drapeaux`, aucun référencé par les pages |
-| H32 | Poids des images | 24 plans et 21 drapeaux en WebP ; plans ≤ 150 Ko, drapeaux ≤ 3 Ko |
+| H31 | Images | `img/circuits` : uniquement des SVG ; `img/drapeaux` : uniquement des WebP ; aucun PNG ou JPEG référencé par les pages |
+| H32 | Poids et contenu des images | 26 plans SVG ≤ 20 Ko sans contenu actif ; 21 drapeaux WebP ≤ 3 Ko |
+| H32b | Page d'un GP | Le plan affiché est le SVG du circuit |
 | H33 | CSS et JS | Toutes les inclusions des 11 pages portent `?v=` |
 | H34 | Accueil | Plan du circuit avec `fetchpriority="high"` |
 | H35 | Police | ≤ 60 Ko (axes limités à ceux du site) |
@@ -141,12 +144,12 @@ Apache isolé (configuration temporaire, port 18480, modules headers, alias, def
 |---|---|---|
 | A1, A2 | CSS et JS avec `?v=` | `Cache-Control: public, max-age=31536000, immutable` |
 | A3 | CSS sans version | `Cache-Control: no-cache` |
-| A4 | WebP, police, favicon | `Cache-Control: public, max-age=2592000` (30 jours) |
-| A5 | CSS et JS | `Content-Encoding: gzip` si le navigateur l'accepte |
+| A4 | Plan SVG, drapeau WebP, police, favicon | `Cache-Control: public, max-age=2592000` (30 jours) |
+| A5 | CSS, JS, plan SVG | `Content-Encoding: gzip` si le navigateur l'accepte |
 | A6 | Image WebP | Pas recompressée |
 | A7 | Fichier statique | En-têtes de sécurité présents (CSP, `nosniff`) |
 | A8 | `tests/`, `cache/`, `package.json`, `package-lock.json`, `node_modules/`, `tools/`, `.git/`, `.md`, `.htaccess` | 404 |
-| A9 | CSS, image, manifest | 200 |
+| A9 | CSS, plan SVG, manifest | 200 ; plan servi en `image/svg+xml` |
 
 ### Contrastes (`contrast.py`)
 
@@ -167,6 +170,7 @@ Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément 
 | R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
 | R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
 | R12 | Faits marquants réels | Dernière course de la saison (temps à l'arrêt entre 1,5 et 6 s) et São Paulo 2023 (voie des stands, après le 1er tour) : valeurs réalistes, pilotes nommés |
+| R14 | Tracé réel | Madring (meeting 1294) : qualification, ≥ 500 points, secteurs dans l'ordre, longueur ≈ 5,4 km |
 | R13 | Fiche pilote réelle | Verstappen 2023 : champion, 19 victoires, 21 podiums, 22 courses ; absences d'Ocon en 2026 comptées ; numéro sans résultat → `null` |
 | R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |
 

@@ -49,13 +49,13 @@ $sansDrapeau = $sansPlan = [];
 foreach ([$annee - 1, $annee] as $a) {
     foreach (f1_get_meetings($a) as $m) {
         if (!country_flag_path($m['country_code'] ?? null)) $sansDrapeau[] = "{$m['country_code']} ({$m['country_name']})";
-        if (!circuit_image_path((string)$m['circuit_slug'])) $sansPlan[$m['meeting_key']] = "{$m['circuit']} (img/circuits/{$m['circuit_slug']}.png ou .jpg, puis php tools/convertir-images.php)";
+        if (!circuit_image_path((string)$m['circuit_slug'])) $sansPlan[$m['meeting_key']] = "{$m['circuit']} (php tools/tracer-circuits.php {$m['circuit_slug']})";
     }
 }
 verifier('R3', 'Chaque pays des deux dernières saisons a son drapeau', [], array_values(array_unique($sansDrapeau)));
 
-// Plan manquant : la page du GP doit afficher le remplacement prévu (les plans sont
-// des images à fournir, pas à générer). La liste est affichée pour information.
+// Plan manquant (circuit nouveau, pas encore couru) : la page du GP doit afficher le
+// remplacement prévu. Une fois couru, php tools/tracer-circuits.php <slug> le génère.
 $remplacementOk = true;
 if ($sansPlan) {
     // Le site, servi par le serveur intégré de PHP sur l'API réelle (même cache temporaire)
@@ -176,6 +176,15 @@ verifier('R13', 'Fiche pilote : Verstappen 2023 (champion, 19 victoires, 21 podi
     [[$ver23['standing']['position'] ?? null, $ver23['stats']['wins'] ?? null, $ver23['stats']['podiums'] ?? null, $ver23['stats']['races'] ?? null],
      $oco26 !== null && count(array_filter($oco26['rounds'], static fn($r) => $r['absent'])) + $oco26['stats']['races'] === count($oco26['rounds']),
      f1_get_driver_season($annee, 2)]);
+
+// Plan de circuit généré depuis OpenF1 : Madring (Spanish Grand Prix 2026, meeting 1294)
+$madring = f1_get_circuit_trace(1294);
+verifier('R14', 'Tracé de Madring : qualification, ≥ 500 points, secteurs dans l\'ordre, longueur ≈ 5,4 km',
+    ['Qualifying', true, true, true],
+    [$madring['session_name'] ?? null, count($madring['points'] ?? []) >= 500,
+     isset($madring['sectors']) && 0 < $madring['sectors'][0] && $madring['sectors'][0] < $madring['sectors'][1]
+        && $madring['sectors'][1] < count($madring['points']),
+     isset($madring['points']) && abs(count($madring['points']) * CIRCUIT_PAS / 10 - 5400) < 600]);
 
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);

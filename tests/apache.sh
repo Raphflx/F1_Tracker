@@ -64,19 +64,23 @@ code() { curl -s -o /dev/null -w '%{http_code}' "$URL/$1"; }
 verifier A1 "CSS versionné (?v=) : cache d'un an, immuable" "public, max-age=31536000, immutable" "$(valeur 'style.css?v=123' Cache-Control)"
 verifier A2 "JS versionné (?v=) : cache d'un an, immuable" "public, max-age=31536000, immutable" "$(valeur 'script/theme.js?v=123' Cache-Control)"
 verifier A3 "CSS sans version : revalidé à chaque visite" "no-cache" "$(valeur style.css Cache-Control)"
-verifier A4 "Images WebP, police, favicon : 30 jours" "public, max-age=2592000 public, max-age=2592000 public, max-age=2592000" \
-  "$(valeur img/circuits/monza.webp Cache-Control) $(valeur fonts/archivo-variable.woff2 Cache-Control) $(valeur img/favicon/favicon.ico Cache-Control)"
-verifier A5 "Compression gzip du CSS et du JS" "gzip gzip" \
-  "$(valeur style.css Content-Encoding -H 'Accept-Encoding: gzip') $(valeur script/classement.js Content-Encoding -H 'Accept-Encoding: gzip')"
-verifier A6 "Pas de recompression des images (déjà compressées)" "" "$(valeur img/circuits/monza.webp Content-Encoding -H 'Accept-Encoding: gzip')"
+verifier A4 "Plans SVG, drapeaux WebP, police, favicon : 30 jours" \
+  "public, max-age=2592000 public, max-age=2592000 public, max-age=2592000 public, max-age=2592000" \
+  "$(valeur img/circuits/monza.svg Cache-Control) $(valeur img/drapeaux/it.webp Cache-Control) $(valeur fonts/archivo-variable.woff2 Cache-Control) $(valeur img/favicon/favicon.ico Cache-Control)"
+verifier A5 "Compression gzip du CSS, du JS et des plans SVG" "gzip gzip gzip" \
+  "$(valeur style.css Content-Encoding -H 'Accept-Encoding: gzip') $(valeur script/classement.js Content-Encoding -H 'Accept-Encoding: gzip') $(valeur img/circuits/monza.svg Content-Encoding -H 'Accept-Encoding: gzip')"
+verifier A6 "Pas de recompression des images WebP (déjà compressées)" "" "$(valeur img/drapeaux/it.webp Content-Encoding -H 'Accept-Encoding: gzip')"
 verifier A7 "En-têtes de sécurité (CSP, nosniff) sur les fichiers statiques" "1 nosniff" \
   "$(valeur style.css Content-Security-Policy | grep -c "default-src 'self'") $(valeur style.css X-Content-Type-Options)"
 bloques=""
 for chemin in tests/run.sh cache/x.php package.json package-lock.json node_modules/axe-core/package.json \
-  tools/convertir-images.php .git/HEAD CLAUDE.md .htaccess; do bloques="$bloques $(code "$chemin")"; done
+  tools/convertir-images.php tools/tracer-circuits.php .git/HEAD CLAUDE.md .htaccess; do
+  # 404 (règle du .htaccess racine) ou 403 (.htaccess « deny » propre à cache/, s'il existe) : bloqué
+  c=$(code "$chemin"); case $c in 403|404) c=bloqué ;; esac; bloques="$bloques $c"; done
 verifier A8 "Fichiers internes jamais servis (tests, cache, npm, outils, .git, .md, .htaccess)" \
-  " 404 404 404 404 404 404 404 404 404" "$bloques"
-verifier A9 "Fichiers publics servis" "200 200 200" "$(code style.css) $(code img/circuits/monza.webp) $(code img/favicon/site.webmanifest)"
+  " bloqué bloqué bloqué bloqué bloqué bloqué bloqué bloqué bloqué bloqué" "$bloques"
+verifier A9 "Fichiers publics servis (plan SVG en image/svg+xml)" "200 200 200 image/svg+xml" \
+  "$(code style.css) $(code img/circuits/monza.svg) $(code img/favicon/site.webmanifest) $(valeur img/circuits/monza.svg Content-Type)"
 
 printf '\n%d tests, %d échec(s)\n' "$TOTAL" "$ECHECS"
 [ "$ECHECS" -eq 0 ]

@@ -45,8 +45,33 @@ verifier('U4', 'Décalages GMT OpenF1', [-300, 240, 0, 0],
      parse_gmt_offset_to_minutes(''), parse_gmt_offset_to_minutes('n/a')]);
 verifier('U5', 'Slug sans accents', 'sao-paulo', slugify('São Paulo'));
 verifier('U6', 'Plans de circuit (variantes de nom de fichier)',
-    ['img/circuits/yas_marina.webp', 'img/circuits/monza.webp', null],
+    ['img/circuits/yas-marina-circuit.svg', 'img/circuits/monza.svg', null],
     [circuit_image_path('yas-marina-circuit'), circuit_image_path('monza'), circuit_image_path('inconnu')]);
+// Tracé de circuit : un cercle de rayon 2000 (≈ 1257 m) parcouru en 100 s, 4 positions par
+// seconde ; secteurs de 30 s et 35 s → limites à 30 % et 65 % du tour
+$tourFictif = ['date_start' => '2026-01-01T12:00:00+00:00', 'duration_sector_1' => 30.0, 'duration_sector_2' => 35.0];
+$cercle = [];
+for ($i = 0; $i < 400; $i++) {
+    $a = 2 * M_PI * $i / 400;
+    $cercle[] = ['date' => (new DateTime('2026-01-01T12:00:00+00:00'))->modify('+' . ($i * 250) . ' milliseconds')->format('Y-m-d\TH:i:s.vP'),
+        'x' => round(2000 * cos($a)), 'y' => round(2000 * sin($a))];
+}
+$trace = circuit_trace_compute($cercle, $tourFictif);
+$troue = $cercle;
+array_splice($troue, 100, 60); // 15 s sans position : 470 m d'un coup
+verifier('U6b', 'Tracé : ~209 points réguliers, secteurs à 30 % et 65 %, null si trou ou trop peu de points',
+    [true, true, true, null, null],
+    [$trace !== null && abs(count($trace['points']) - 209) <= 3,
+     $trace !== null && abs($trace['sectors'][0] / count($trace['points']) - 0.30) < 0.02,
+     $trace !== null && abs($trace['sectors'][1] / count($trace['points']) - 0.65) < 0.02,
+     circuit_trace_compute($troue, $tourFictif), circuit_trace_compute(array_slice($cercle, 0, 80), $tourFictif)]);
+$svg = $trace ? circuit_svg($trace) : '';
+verifier('U6c', 'Plan SVG : cadre 1080 × 608, piste, 3 secteurs colorés, 3 étiquettes, damier, aucun contenu actif',
+    [1, 1, 3, 3, 12, 0],
+    [substr_count($svg, 'viewBox="0 0 1080 608"'), substr_count($svg, '<polygon'),
+     preg_match_all('/<polyline[^>]+stroke="(#e10600|#2ba7e0|#f5c400)"/', $svg),
+     substr_count($svg, 'rx="6"'), substr_count($svg, 'width="6" height="6"'),
+     preg_match_all('/<script|<text|<foreignObject|href=|\son[a-z]+=/i', $svg)]);
 verifier('U7', 'Drapeaux depuis le code pays OpenF1',
     ['img/drapeaux/it.webp', 'img/drapeaux/ae.webp', null, null],
     [country_flag_path('ITA'), country_flag_path('UAE'), country_flag_path('XXX'), country_flag_path('../../etc')]);

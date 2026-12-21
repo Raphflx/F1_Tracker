@@ -3,16 +3,15 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
-| Conversion des images en WebP (ligne de commande uniquement)
+| Conversion des drapeaux en WebP (ligne de commande uniquement)
 |--------------------------------------------------------------------------
 |   php tools/convertir-images.php
 |
-| - img/circuits/*.png|jpg  → .webp à la même taille, qualité 82
-|   (dessins au trait : aucune différence visible, ~ -75 % de poids)
 | - img/drapeaux/*.png|jpg  → .webp 56 × 56 px, qualité 85
 |   (affichés en 20 à 28 px : 56 px couvre les écrans haute densité)
 | Le fichier source est supprimé une fois le WebP écrit. Les pages ne
-| cherchent que des .webp (circuit_image_path(), country_flag_path()).
+| cherchent que des .webp (country_flag_path()). Les plans de circuit ne sont
+| pas des images fournies : ils sont générés par tools/tracer-circuits.php.
 | Prérequis : PHP avec GD compilé avec WebP (imagewebp).
 */
 
@@ -27,7 +26,6 @@ if (!function_exists('imagewebp')) {
 
 $racine = dirname(__DIR__);
 $lots = [
-    'img/circuits' => ['taille' => null, 'qualite' => 82],
     'img/drapeaux' => ['taille' => 56, 'qualite' => 85],
 ];
 

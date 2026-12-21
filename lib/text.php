@@ -75,9 +75,9 @@ function team_colour_hex(mixed $value): ?string
 }
 
 /**
- * Plan du circuit à partir de son slug (ex. "yas-marina-circuit").
- * Essaie aussi les variantes connues des noms de fichiers (tirets bas, suffixe "-circuit").
- * Renvoie le chemin relatif de l'image si elle existe dans img/circuits/, sinon null.
+ * Plan du circuit à partir de son slug (ex. "yas-marina-circuit") : SVG généré depuis
+ * OpenF1 par tools/tracer-circuits.php (nommé d'après le slug). Essaie aussi les
+ * variantes de nom (tirets bas, sans suffixe "-circuit"). Chemin relatif ou null.
  */
 function circuit_image_path(string $slug): ?string
 {
@@ -85,12 +85,172 @@ function circuit_image_path(string $slug): ?string
     $candidates = array_unique([$slug, $base, str_replace('-', '_', $base)]);
 
     foreach ($candidates as $candidate) {
-        $path = "img/circuits/{$candidate}.webp";
+        $path = "img/circuits/{$candidate}.svg";
         if (is_file(__DIR__ . '/../' . $path)) {
             return $path;
         }
     }
     return null;
+}
+
+/**
+ * Plan d'un circuit en SVG (1080 × 608, fond transparent, posé sur --map-bg), dans le
+ * style des plans d'origine : piste noire épaisse, ligne centrale colorée par secteur
+ * (1 rouge, 2 bleu, 3 jaune) avec une étiquette « SECTEUR n » (la couleur n'est jamais
+ * seule à porter l'information), drapeau à damier sur la ligne de chronométrage.
+ * $trace : résultat de circuit_trace_compute() ; $rotation : en degrés (sens horaire).
+ * Aucun texte n'est écrit en <text> (une image SVG ne charge pas de police) : les lettres
+ * sont des contours extraits de la police du site. Aucune donnée externe dans le SVG.
+ */
+const CIRCUIT_COULEURS = ['piste' => '#15151e', 'damier' => '#ffffff',
+    'secteurs' => ['#e10600', '#2ba7e0', '#f5c400']];
+
+const CIRCUIT_GLYPHES = [
+    // Contours générés depuis fonts/archivo-variable.woff2 (graisse 700, largeur 125 %) : [avance, tracé]
+    'S' => [857, 'M440 12Q359 12 289 2Q220 -7 167 -32Q114 -57 85 -101Q56 -146 56 -215Q56 -217 56 -220Q56 -223 57 -225H226Q225 -221 225 -216Q225 -211 225 -205Q225 -174 250 -155Q275 -137 322 -128Q369 -120 432 -120Q459 -120 486 -122Q514 -124 539 -129Q565 -133 585 -141Q605 -149 617 -162Q629 -174 629 -191Q629 -215 605 -230Q582 -244 543 -253Q503 -262 453 -269Q404 -275 351 -284Q298 -292 249 -307Q199 -321 159 -344Q120 -368 96 -405Q73 -442 73 -496Q73 -546 98 -584Q123 -622 170 -648Q217 -674 283 -686Q350 -699 433 -699Q517 -699 582 -686Q647 -672 691 -647Q736 -621 758 -583Q781 -546 781 -498V-483H613V-494Q613 -516 591 -532Q570 -549 531 -559Q493 -569 442 -569Q375 -569 333 -560Q291 -552 271 -538Q251 -523 251 -506Q251 -484 275 -471Q298 -458 338 -450Q377 -442 427 -435Q476 -429 529 -420Q582 -411 632 -398Q681 -384 721 -360Q760 -336 784 -301Q807 -265 807 -212Q807 -131 760 -82Q713 -32 631 -10Q548 12 440 12Z'],
+    'E' => [865, 'M92 0V-687H796V-551H265V-416H734V-282H265V-137H804V0Z'],
+    'C' => [944, 'M488 12Q347 12 252 -28Q157 -69 110 -148Q62 -228 62 -344Q62 -514 171 -607Q280 -699 487 -699Q604 -699 693 -665Q782 -631 832 -568Q882 -505 882 -418H713Q713 -464 685 -497Q656 -529 605 -546Q553 -563 484 -563Q408 -563 353 -538Q298 -513 269 -467Q240 -421 240 -357V-332Q240 -268 269 -221Q298 -175 353 -150Q408 -125 484 -125Q557 -125 609 -141Q661 -157 690 -189Q718 -221 718 -267H883Q883 -182 834 -119Q785 -56 697 -22Q608 12 488 12Z'],
+    'T' => [828, 'M328 0V-541H25V-687H802V-541H500V0Z'],
+    'U' => [954, 'M477 12Q345 12 259 -28Q172 -68 130 -142Q87 -216 87 -318V-687H260V-326Q260 -230 316 -177Q373 -125 477 -125Q581 -125 637 -177Q694 -230 694 -326V-687H866V-318Q866 -216 824 -142Q782 -68 695 -28Q609 12 477 12Z'],
+    'R' => [925, 'M92 0V-687H647Q721 -687 769 -657Q816 -627 840 -578Q864 -529 864 -469Q864 -407 832 -353Q801 -300 737 -269L880 0H686L565 -238H265V0ZM265 -374H596Q638 -374 662 -400Q687 -425 687 -465Q687 -493 676 -512Q665 -531 645 -541Q625 -551 596 -551H265Z'],
+    ' ' => [313, ''],
+    '1' => [683, 'M74 0V-130H297V-498H74V-589Q131 -593 186 -605Q241 -617 293 -638Q344 -659 389 -689H453V-130H659V0Z'],
+    '2' => [765, 'M53 0V-41Q53 -91 76 -131Q98 -172 136 -205Q174 -238 220 -266Q266 -295 314 -320Q371 -351 422 -378Q472 -405 504 -434Q536 -462 536 -496Q536 -522 520 -542Q503 -561 470 -572Q436 -583 384 -583Q327 -583 290 -568Q252 -553 234 -528Q216 -504 216 -473V-447H61Q60 -454 59 -460Q58 -466 58 -474Q58 -546 99 -596Q141 -646 218 -673Q295 -699 400 -699Q467 -699 523 -687Q578 -675 619 -650Q659 -625 681 -588Q703 -550 703 -500Q703 -450 680 -410Q657 -370 618 -339Q580 -307 534 -281Q488 -256 441 -235Q403 -218 367 -202Q331 -186 303 -171Q276 -155 261 -137H710V0Z'],
+    '3' => [772, 'M387 12Q272 12 196 -14Q120 -40 83 -85Q45 -131 45 -188V-206H201V-190Q201 -149 244 -126Q288 -102 370 -102Q464 -102 511 -130Q558 -157 558 -208Q558 -242 537 -260Q517 -279 483 -287Q449 -294 409 -294H298V-403H399Q434 -403 465 -412Q497 -421 517 -441Q538 -461 538 -493Q538 -521 518 -542Q498 -563 463 -574Q428 -585 381 -585Q338 -585 301 -574Q265 -563 243 -544Q221 -525 221 -499V-486H70V-509Q70 -562 109 -605Q148 -648 220 -674Q293 -699 393 -699Q488 -699 556 -676Q625 -652 661 -610Q698 -569 698 -513Q698 -472 680 -441Q662 -410 632 -390Q602 -370 566 -359V-355Q637 -342 679 -303Q721 -263 721 -186Q721 -129 682 -84Q644 -39 569 -13Q495 12 387 12Z'],
+];
+
+function circuit_svg(array $trace, float $rotation = 0.0): string
+{
+    [$W, $H, $marge] = [1080, 608, 72];
+    $pts = $trace['points'];
+    $n   = count($pts);
+    [$i2, $i3] = $trace['sectors'];
+
+    // Rotation puis mise à l'échelle centrée ; y inversé (repère OpenF1 vers le haut)
+    $a = deg2rad($rotation);
+    $tournes = array_map(static fn($p) => [$p[0] * cos($a) + $p[1] * sin($a), $p[0] * sin($a) - $p[1] * cos($a)], $pts);
+    $xs = array_column($tournes, 0);
+    $ys = array_column($tournes, 1);
+    $echelle = min(($W - 2 * $marge) / max(max($xs) - min($xs), 1), ($H - 2 * $marge) / max(max($ys) - min($ys), 1));
+    $dx = ($W - (max($xs) - min($xs)) * $echelle) / 2 - min($xs) * $echelle;
+    $dy = ($H - (max($ys) - min($ys)) * $echelle) / 2 - min($ys) * $echelle;
+    $P = array_map(static fn($p) => [$p[0] * $echelle + $dx, $p[1] * $echelle + $dy], $tournes);
+
+    // Simplification (Ramer-Douglas-Peucker, 0,3 px) : invisible, et 3 à 4 fois moins de points
+    $simplifier = static function (array $l) use (&$simplifier): array {
+        $c = count($l);
+        if ($c < 3) return $l;
+        [$a, $b] = [$l[0], $l[$c - 1]];
+        $long = max(hypot($b[0] - $a[0], $b[1] - $a[1]), 1e-9);
+        $max = 0.0;
+        $iMax = 0;
+        for ($i = 1; $i < $c - 1; $i++) {
+            $d = abs(($b[0] - $a[0]) * ($a[1] - $l[$i][1]) - ($a[0] - $l[$i][0]) * ($b[1] - $a[1])) / $long;
+            if ($d > $max) { $max = $d; $iMax = $i; }
+        }
+        if ($max <= 0.3) return [$a, $b];
+        return array_merge(array_slice($simplifier(array_slice($l, 0, $iMax + 1)), 0, -1), $simplifier(array_slice($l, $iMax)));
+    };
+    $liste = static fn(array $l): string => implode(' ', array_map(static fn($p) => sprintf('%.1f,%.1f', $p[0], $p[1]), $simplifier($l)));
+    // Normale (unitaire) au point i
+    $normale = static function (int $i) use ($P, $n): array {
+        $a = $P[($i - 1 + $n) % $n];
+        $b = $P[($i + 1) % $n];
+        $l = max(hypot($b[0] - $a[0], $b[1] - $a[1]), 1e-9);
+        return [-($b[1] - $a[1]) / $l, ($b[0] - $a[0]) / $l];
+    };
+    // Plus petite distance d'un rectangle (centre, demi-largeur, demi-hauteur) à la piste
+    $distancePiste = static function (float $cx, float $cy, float $dl, float $dh) use ($P): float {
+        $min = INF;
+        foreach ($P as $p) {
+            $ex = max(abs($p[0] - $cx) - $dl, 0);
+            $ey = max(abs($p[1] - $cy) - $dh, 0);
+            $min = min($min, hypot($ex, $ey));
+        }
+        return $min;
+    };
+
+    $rendu = [];
+    $rendu[] = sprintf('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">', $W, $H, $W, $H);
+    $troncons = [array_slice($P, 0, $i2 + 1), array_slice($P, $i2, $i3 - $i2 + 1), array_merge(array_slice($P, $i3), [$P[0]])];
+    // Piste : les trois tronçons simplifiés bout à bout (mêmes sommets que les lignes colorées)
+    $rendu[] = sprintf('<polygon points="%s" fill="none" stroke="%s" stroke-width="28" stroke-linejoin="round"/>',
+        implode(' ', array_map($liste, $troncons)), CIRCUIT_COULEURS['piste']);
+    foreach ($troncons as $k => $t) {
+        $rendu[] = sprintf('<polyline points="%s" fill="none" stroke="%s" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>',
+            $liste($t), CIRCUIT_COULEURS['secteurs'][$k]);
+    }
+
+    // Emplacements déjà pris (étiquettes, damier) : [cx, cy, demi-largeur, demi-hauteur]
+    $pris = [];
+    $libre = static function (float $cx, float $cy, float $dl, float $dh) use (&$pris, $W, $H): bool {
+        if ($cx - $dl < 4 || $cx + $dl > $W - 4 || $cy - $dh < 4 || $cy + $dh > $H - 4) return false;
+        foreach ($pris as [$x, $y, $l, $h]) {
+            if (abs($cx - $x) < $dl + $l + 6 && abs($cy - $y) < $dh + $h + 6) return false;
+        }
+        return true;
+    };
+    // Cherche, autour du point i puis de ses voisins, un emplacement hors de la piste
+    $placer = static function (int $i, float $dl, float $dh, int $portee) use ($P, $n, $normale, $distancePiste, $libre): ?array {
+        foreach ([0, 4, -4, 8, -8, 12, -12, 18, -18, 24, -24] as $decalage) {
+            if (abs($decalage) > $portee) continue;
+            $j = ($i + $decalage + $n) % $n;
+            [$nx, $ny] = $normale($j);
+            foreach ([26, 40, 56] as $ecart) {
+                foreach ([1, -1] as $cote) {
+                    $d  = $ecart + max($dl * abs($nx), $dh * abs($ny));
+                    $cx = $P[$j][0] + $cote * $nx * $d;
+                    $cy = $P[$j][1] + $cote * $ny * $d;
+                    if ($distancePiste($cx, $cy, $dl, $dh) >= 20 && $libre($cx, $cy, $dl, $dh)) {
+                        return [$cx, $cy];
+                    }
+                }
+            }
+        }
+        return null;
+    };
+
+    // Drapeau à damier (4 × 3 cases) à côté de la ligne de chronométrage
+    [$cx, $cy] = $placer(0, 12, 9, 0) ?? $placer(0, 12, 9, 8) ?? [$P[0][0], $P[0][1] - 30];
+    $pris[] = [$cx, $cy, 12, 9];
+    $cases = '';
+    for ($r = 0; $r < 3; $r++) {
+        for ($c = 0; $c < 4; $c++) {
+            $cases .= sprintf('<rect x="%.1f" y="%.1f" width="6" height="6" fill="%s"/>', $cx - 12 + $c * 6, $cy - 9 + $r * 6,
+                ($r + $c) % 2 ? CIRCUIT_COULEURS['damier'] : CIRCUIT_COULEURS['piste']);
+        }
+    }
+    $rendu[] = sprintf('<g stroke="%s" stroke-width="0.6">%s</g>', CIRCUIT_COULEURS['piste'], $cases);
+
+    // Étiquettes « SECTEUR n » au milieu de chaque secteur
+    $taille = 18;                      // hauteur de corps (px)
+    $k = $taille / 1000;               // unités de police → px
+    $milieux = [intdiv($i2, 2), intdiv($i2 + $i3, 2), intdiv($i3 + $n, 2) % $n];
+    foreach ($milieux as $s => $m) {
+        $texte = 'SECTEUR ' . ($s + 1);
+        $largeur = 0;
+        foreach (str_split($texte) as $ch) $largeur += CIRCUIT_GLYPHES[$ch][0];
+        $dl = $largeur * $k / 2 + 10;
+        $dh = 0.686 * $taille / 2 + 7;
+        $pos = $placer($m, $dl, $dh, 24);
+        if ($pos === null) continue;   // pas de place : le secteur reste repérable par sa couleur et sa position
+        [$cx, $cy] = $pos;
+        $pris[] = [$cx, $cy, $dl, $dh];
+        $glyphes = '';
+        $x = $cx - $largeur * $k / 2;
+        foreach (str_split($texte) as $ch) {
+            [$avance, $trace_] = CIRCUIT_GLYPHES[$ch];
+            if ($trace_ !== '') {
+                $glyphes .= sprintf('<path transform="translate(%.1f %.1f) scale(%.4f)" d="%s"/>', $x, $cy + 0.686 * $taille / 2, $k, $trace_);
+            }
+            $x += $avance * $k;
+        }
+        $rendu[] = sprintf('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="6" fill="%s"/><g fill="%s">%s</g>',
+            $cx - $dl, $cy - $dh, 2 * $dl, 2 * $dh, CIRCUIT_COULEURS['piste'], CIRCUIT_COULEURS['secteurs'][$s], $glyphes);
+    }
+
+    $rendu[] = '</svg>';
+    return implode("\n", $rendu) . "\n";
 }
 
 /**
