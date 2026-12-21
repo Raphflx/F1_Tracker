@@ -57,7 +57,11 @@ $complete = $championnat['complete'] ?? false;
 // numéros connus seulement ; emplacement de couleur = ordre du choix.
 $numerosEvolution = array_map(static fn($p) => (int)$p['key'], $evolution['drivers'] ?? []);
 $demandes = $_GET['pilotes'] ?? null;
-if ($demandes === null) {
+// « Tout » : toutes les lignes en évidence et étiquetées, sans couleur de série
+$modeTout = $demandes === 'tout';
+if ($modeTout) {
+    $choisis = [];
+} elseif ($demandes === null) {
     $choisis = array_slice($numerosEvolution, 0, 5);
 } else {
     $brut = is_array($demandes) ? $demandes : explode(',', (string)$demandes);
@@ -70,9 +74,9 @@ $choixEvolution = [];
 foreach ($choisis as $i => $n) {
     $choixEvolution[$n] = $i + 1;
 }
-$lienEvolution = static function (array $numeros) use ($year, $meeting): string {
+$lienEvolution = static function (array|string $numeros) use ($year, $meeting): string {
     return 'championship.php?year=' . (int)$year . ($meeting ? '&amp;apres=' . (int)$meeting['meeting_key'] : '')
-        . '&amp;pilotes=' . implode(',', array_map('intval', $numeros)) . '#evolution';
+        . '&amp;pilotes=' . ($numeros === 'tout' ? 'tout' : implode(',', array_map('intval', $numeros))) . '#evolution';
 };
 ?>
 
@@ -261,14 +265,19 @@ $lienEvolution = static function (array $numeros) use ($year, $meeting): string 
         <div class="evo-actions">
           <button type="submit" class="btn btn--secondary btn--small" data-evo-afficher>Afficher</button>
           <a class="btn btn--secondary btn--small" href="<?= $lienEvolution(array_slice($numerosEvolution, 0, 5)) ?>" data-evo-preset="5">Les 5 premiers</a>
+          <a class="btn btn--secondary btn--small" href="<?= $lienEvolution('tout') ?>" data-evo-preset="tout">Tout</a>
           <a class="btn btn--secondary btn--small" href="<?= $lienEvolution([]) ?>" data-evo-preset="0">Aucun</a>
           <p class="evo-message meta" role="status" data-evo-message></p>
         </div>
+        <p class="evo-aide meta" data-evo-aide<?= $modeTout ? '' : ' hidden' ?>>
+          Tous les pilotes : survolez une ligne pour la mettre en avant (au clavier, flèches haut et bas).
+          Cochez un pilote pour revenir à une sélection en couleur.
+        </p>
       </form>
 
       <figure class="evo-figure">
         <div class="evo-scroll" tabindex="0" role="group" aria-label="Graphique de l’évolution des points. Flèches gauche et droite : parcourir les manches." data-evo-graphique>
-          <?= championship_chart_svg($evolution['rounds'], $evolution['drivers'], $choixEvolution) ?>
+          <?= championship_chart_svg($evolution['rounds'], $evolution['drivers'], $choixEvolution, $modeTout) ?>
           <div class="evo-tooltip" hidden></div>
         </div>
         <figcaption class="meta">Chaque ligne grise est un pilote ; survolez ou touchez le graphique pour lire les points d’une manche. Les données sont aussi dans le tableau ci-dessous.</figcaption>

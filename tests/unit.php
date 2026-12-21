@@ -120,6 +120,23 @@ verifier('U8e', 'Graphique SVG : 3 lignes, 1 mise en avant (couleur 1), 1 étiqu
     [3, 1, 1, 2, 1, 0],
     [substr_count($evoSvg, '<path class="evo-line'), substr_count($evoSvg, 'is-selected" '), substr_count($evoSvg, 'data-slot="1"'),
      substr_count($evoSvg, ' hidden>'), substr_count($evoSvg, 'Pilote &lt;A&gt;'), preg_match_all('/<script|\son[a-z]+=/i', $evoSvg)]);
+// Mode « Tout » : 25 pilotes, tous étiquetés, sans couleur de série, étiquettes écartées
+$tousPilotes = [];
+for ($k = 1; $k <= 25; $k++) {   // 10 pilotes bien espacés (20 pts d'écart), 15 groupés à 0-2 pts
+    $tousPilotes[] = ['key' => $k, 'acronym' => 'P' . $k, 'name' => 'Pilote ' . $k,
+        'serie' => [0, $k <= 10 ? 400 - 20 * $k : $k % 3]];
+}
+$svgTout = function_exists('championship_chart_svg') ? championship_chart_svg(
+    [['round' => 1, 'meeting_name' => 'A'], ['round' => 2, 'meeting_name' => 'B']], $tousPilotes, [], true) : '';
+preg_match_all('/<text class="evo-label" x="[\d.]+" y="([\d.]+)" data-numero="\d+">/', $svgTout, $ysTout);
+$ysT = array_map('floatval', $ysTout[1]);
+sort($ysT);
+$ecartMin = INF;
+for ($k = 1; $k < count($ysT); $k++) $ecartMin = min($ecartMin, $ysT[$k] - $ysT[$k - 1]);
+verifier('U8f', 'Mode « Tout » : is-tout ; acronymes au bout des lignes s\'il y a la place (10 espacés + 1 du groupe), écart ≥ 12, aucun trait de rappel ni couleur',
+    [1, 11, true, 0, 0], [substr_count($svgTout, 'class="evo-chart is-tout"'), count($ysT), $ecartMin >= 12,
+     preg_match_all('/<line class="evo-leader"/', $svgTout) - preg_match_all('/<line class="evo-leader"[^>]* hidden\/>/', $svgTout),
+     substr_count($svgTout, 'data-slot=')]);
 verifier('U8', 'Couleur d\'écurie assainie',
     ['#3671c6', '#e8590c', null, null, null],
     [team_colour_hex('3671C6'), team_colour_hex('#E8590C'), team_colour_hex('red'),

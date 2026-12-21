@@ -124,6 +124,9 @@ verifier H38b "Évolution : choix par l'adresse, valeurs inconnues ignorées, 8 
   "$(ch '&pilotes=12,30' | sel) $(ch '&pilotes=99,abc,12' | sel) $(ch '&pilotes=11,12,13,14,15,16,17,18,19,20' | sel) $(ch '&pilotes=' | sel) $(ch '&pilotes%5B%5D=12&pilotes%5B%5D=13' | sel)"
 verifier H38c "Évolution : couleurs dans l'ordre du choix (n° 30 → 1, n° 12 → 2)" '30:1 12:2 ' \
   "$(ch '&pilotes=30,12' | grep -oE 'data-numero="[0-9]+"[^>]*data-slot="[0-9]"' | sed -E 's/data-numero="([0-9]+)".*data-slot="([0-9])"/\1:\2/' | sort -t: -k2 | tr '\n' ' ')"
+nbEtiq=$(ch '&pilotes=tout' | grep -o '<text class="evo-label"[^>]*>' | grep -vc ' hidden')
+verifier H38d "Évolution « Tout » : ?pilotes=tout → toutes les lignes, acronymes là où il y a la place (1 à 19), aucune couleur, lien « Tout »" "1 oui 0 1" \
+  "$(ch '&pilotes=tout' | grep -c 'class="evo-chart is-tout"') $([ "$nbEtiq" -ge 1 ] && [ "$nbEtiq" -lt 20 ] && echo oui || echo "$nbEtiq") $(ch '&pilotes=tout' | sel) $(ch '' | grep -c 'pilotes=tout#evolution')"
 verifier H30 "OpenF1 « No results found » (404) traité comme une liste vide : saison sans GP → 200 et []" '200 {"data":[],"error":null}' \
   "$(code 'api/meetings.php?year=2031') $(page 'api/meetings.php?year=2031')"
 

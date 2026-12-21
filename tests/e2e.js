@@ -33,7 +33,7 @@ function verifier(id, libelle, attendu, obtenu) {
     (ok ? '' : `\n       attendu : ${JSON.stringify(attendu)}\n       obtenu  : ${JSON.stringify(obtenu)}`));
 }
 
-const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', 'championship.php', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', 'championship.php', 'championship.php?pilotes=tout', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
   `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(18, 20, 23)';
@@ -111,7 +111,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (12 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (13 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
 
@@ -245,7 +245,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         }
         await ctx.close();
       }
-      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (12 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (13 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
     }
 
     // --- E22 Pilotes : barre d'onglets mobile limitée à 5, clic sur un pilote → sa fiche ---
@@ -324,6 +324,40 @@ const CLAIR = 'rgb(241, 242, 243)';
         [Object.keys(defaut).length,
          Object.entries(apres).every(([num, slot]) => defaut[num] === undefined || defaut[num] === slot) && Object.keys(apres).length === 5,
          refus, url ? url.split(',').length : 0, etiquettes, bulle, clavier]);
+      await p.close();
+    }
+
+    // --- E25 Évolution, « Tout » : toutes les lignes, survol = une ligne en avant, flèches haut/bas ---
+    {
+      const p = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
+      await p.goto(BASE + 'championship.php', { waitUntil: 'networkidle' });
+      const lien = p.locator('[data-evo-preset="tout"]');
+      if (await lien.count()) await lien.click();
+      const etat = await p.evaluate(() => [document.querySelector('.evo-chart').classList.contains('is-tout'),
+        [...document.querySelectorAll('.evo-label')].filter((t) => t.getBoundingClientRect().width > 0).length,
+        document.querySelectorAll('.evo-line.is-selected').length, new URL(location.href).searchParams.get('pilotes')]);
+      // Survol à la hauteur de la ligne du 1er au classement, à la dernière manche
+      const cible = await p.evaluate(() => {
+        const l = document.querySelector('.evo-line[data-numero="12"]');
+        const r = l.getBoundingClientRect();
+        return { x: r.right - 2, y: r.top + 2 };
+      });
+      await p.mouse.move(cible.x, cible.y);
+      await p.waitForTimeout(150);
+      const survol = await p.evaluate(() => [document.querySelectorAll('.evo-line.is-hover').length,
+        document.querySelector('.evo-line.is-hover')?.dataset.numero,
+        document.querySelector('.evo-tooltip li.is-cible')?.textContent.includes('P02'),
+        document.querySelector('.evo-label[data-numero="12"]').getBoundingClientRect().width > 0]);
+      await p.focus('[data-evo-graphique]');
+      await p.keyboard.press('ArrowDown');
+      const bas = await p.evaluate(() => document.querySelector('.evo-line.is-hover')?.dataset.numero);
+      // Cocher un pilote quitte le mode « Tout »
+      await p.locator('input[name="pilotes[]"]').nth(3).check();
+      const sortie = await p.evaluate(() => [document.querySelector('.evo-chart').classList.contains('is-tout'),
+        document.querySelectorAll('.evo-line.is-selected').length]);
+      verifier('E25', 'Évolution « Tout » : acronymes là où il y a la place, aucune couleur ; survol → 1 ligne en avant (P02) et son acronyme ; ↓ → pilote suivant ; cocher → sortie',
+        [[true, true, 0, 'tout'], [1, '12', true, true], true, [false, 1]],
+        [[etat[0], etat[1] >= 1 && etat[1] < 20, etat[2], etat[3]], survol, bas !== undefined && bas !== '12', sortie]);
       await p.close();
     }
 

@@ -2380,6 +2380,59 @@ h3 {
 .evo-dots [data-slot="8"] { fill: var(--serie-8); }
 .evo-swatch[data-slot="8"], .evo-key[data-slot="8"] { background: var(--serie-8); }
 
+/* Mode « Tout » : toutes les lignes à la même encre, toutes étiquetées ; au survol, la
+   ligne visée prend la 1re couleur de série et les autres s'estompent */
+.evo-chart.is-tout .evo-line {
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+
+.evo-chart.is-tout.has-hover .evo-line:not(.is-hover) {
+  stroke: var(--line-strong);
+}
+
+.evo-chart.is-tout .evo-line.is-hover {
+  stroke: var(--serie-1);
+  stroke-width: 3;
+}
+
+.evo-leader {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.evo-chart.is-tout .evo-label {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.evo-chart.is-tout .evo-label.is-hover {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.evo-dots .is-cible {
+  fill: var(--serie-1);
+}
+
+.evo-key {
+  background: var(--line-strong);
+}
+
+.evo-tooltip li.is-cible .evo-key {
+  background: var(--serie-1);
+}
+
+.evo-tooltip li.is-cible span {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.evo-aide {
+  margin: 0;
+}
+
 /* Infobulle : la valeur d'abord, le pilote ensuite ; trait de couleur comme clé */
 .evo-tooltip {
   position: absolute;
