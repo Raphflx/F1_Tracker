@@ -76,9 +76,11 @@ function nav_active(string $page, string $section): string {
       <!-- Sur mobile, cette navigation devient une barre d'onglets en bas d'écran (à portée de pouce) -->
       <a href="index.php"<?= nav_active('index.php', $_navSection) ?>><?= icon('home') ?><span>Accueil</span></a>
       <a href="calendar_year.php"<?= nav_active('calendar_year.php', $_navSection) ?>><?= icon('calendar') ?><span>Calendrier</span></a>
+      <a href="drivers.php"<?= nav_active('drivers.php', $_navSection) ?>><?= icon('helmet') ?><span>Pilotes</span></a>
       <a href="championship.php"<?= nav_active('championship.php', $_navSection) ?>><?= icon('trophy') ?><span>Championnat</span></a>
       <a href="livetiming.php"<?= nav_active('livetiming.php', $_navSection) ?>><?= icon('timer') ?><span>Live timing</span></a>
-      <a href="credits.php"<?= nav_active('credits.php', $_navSection) ?>><?= icon('info') ?><span>Crédits</span></a>
+      <!-- Crédits : masqué de la barre d'onglets mobile (5 onglets au plus), lien dans le pied de page -->
+      <a class="nav-secondaire" href="credits.php"<?= nav_active('credits.php', $_navSection) ?>><?= icon('info') ?><span>Crédits</span></a>
     </nav>
 
     <div class="header-tools">

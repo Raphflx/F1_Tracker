@@ -34,7 +34,7 @@ if (!is_int($number)) {
     }
 }
 
-$navSection = 'championship.php';
+$navSection = 'drivers.php';
 $pageTitle = ($fiche ? $fiche['driver']['name'] . ' – Saison ' . $year : 'Pilote') . ' – F1 Tracker';
 if ($fiche) {
     $pageDescription = 'Saison ' . $year . ' de ' . $fiche['driver']['name'] . ' : résultats Grand Prix par Grand Prix, victoires, podiums et place au championnat.';
@@ -48,13 +48,13 @@ $statuts = ['dnf' => 'Abandon', 'dns' => 'Non partant', 'dsq' => 'Disqualifié']
 $position = static fn(?array $r): string => $r === null ? '' : ($r['status'] !== 'classified' ? $statuts[$r['status']] : (string)($r['position'] ?? '—'));
 ?>
 
-<a class="back-link" href="championship.php?year=<?= (int)$year ?>"><?= icon('chevron-left') ?>Championnat <?= (int)$year ?></a>
+<a class="back-link" href="drivers.php?year=<?= (int)$year ?>"><?= icon('chevron-left') ?>Pilotes <?= (int)$year ?></a>
 
 <?php if ($errorMessage): ?>
   <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
 <?php elseif (!$fiche): ?>
   <div class="empty-state">
-    <p>Aucun résultat pour ce pilote en <?= (int)$year ?>. Choisissez un pilote depuis le championnat.</p>
+    <p>Aucun résultat pour ce pilote en <?= (int)$year ?>. Choisissez un pilote dans la <a href="drivers.php?year=<?= (int)$year ?>">liste des pilotes <?= (int)$year ?></a>.</p>
   </div>
 <?php else: ?>
   <?php $p = $fiche['driver']; $st = $fiche['stats']; ?>

@@ -981,6 +981,84 @@ function f1_get_championship(int $year, ?int $meetingKey = null): array
 }
 
 /**
+ * Pilotes regroupés par écurie (fonction pure, page des pilotes).
+ * $pilotes : lignes de f1_get_championship()['drivers'] (key = numéro, name, acronym, team,
+ * team_colour, position, points) ; $ecuries : ['teams'] (key = nom, position, points).
+ * Écuries dans l'ordre du championnat des constructeurs (celles absentes du classement à
+ * la fin, par ordre alphabétique) ; pilotes d'une écurie dans l'ordre du championnat.
+ * Un pilote qui a changé d'écurie apparaît dans sa dernière écurie.
+ */
+function drivers_by_team(array $pilotes, array $ecuries): array
+{
+    $rang = [];
+    foreach ($ecuries as $e) {
+        $rang[(string)$e['key']] = $e;
+    }
+
+    $groupes = [];
+    foreach ($pilotes as $p) {
+        $nom = (string)($p['team'] ?? '') ?: 'Écurie inconnue';
+        $groupes[$nom] ??= [
+            'team'        => $nom,
+            'team_colour' => $rang[$nom]['team_colour'] ?? null,
+            'position'    => isset($rang[$nom]['position']) ? (int)$rang[$nom]['position'] : null,
+            'points'      => $rang[$nom]['points'] ?? null,
+            'drivers'     => [],
+        ];
+        $groupes[$nom]['team_colour'] ??= $p['team_colour'] ?? null;
+        $groupes[$nom]['drivers'][] = $p;
+    }
+
+    $ordre = static fn(?int $pos): int => $pos ?? PHP_INT_MAX;
+    foreach ($groupes as &$g) {
+        usort($g['drivers'], static fn($a, $b) => [$ordre($a['position'] ?? null), (int)$a['key']]
+            <=> [$ordre($b['position'] ?? null), (int)$b['key']]);
+    }
+    unset($g);
+    usort($groupes, static fn($a, $b) => [$ordre($a['position']), $a['team']] <=> [$ordre($b['position']), $b['team']]);
+    return $groupes;
+}
+
+/**
+ * Pilotes d'une saison, par écurie (drivers.php) : ceux du championnat après le dernier
+ * Grand Prix couru (place et points). Avant la première course, les engagés du dernier
+ * week-end disputé (essais de pré-saison), sans classement. Aucun appel OpenF1 en plus
+ * du championnat (même cache), sauf dans ce cas de repli.
+ *   teams[] : drivers_by_team() ; meeting : Grand Prix du classement (null si repli)
+ */
+function f1_get_drivers_list(int $year): array
+{
+    $championnat = f1_get_championship($year);
+    if ($championnat['drivers']) {
+        return ['year' => $year, 'meeting' => $championnat['meeting'], 'complete' => $championnat['complete'],
+            'teams' => drivers_by_team($championnat['drivers'], $championnat['teams'])];
+    }
+
+    // Repli : dernier week-end commencé de la saison (essais compris)
+    $commences = array_filter(f1_get_meetings($year), static fn($m) => !$m['is_cancelled']
+        && $m['weekend_start'] && strtotime($m['weekend_start']) <= time());
+    usort($commences, static fn($a, $b) => strtotime((string)$a['weekend_start']) <=> strtotime((string)$b['weekend_start']));
+    $dernier = $commences ? end($commences) : null;
+    $pilotes = [];
+    if ($dernier) {
+        foreach (openf1_get('drivers?meeting_key=' . (int)$dernier['meeting_key']) as $d) {
+            $n = (int)($d['driver_number'] ?? 0);
+            if ($n <= 0) continue;
+            $pilotes[$n] = [
+                'key'         => $n,
+                'acronym'     => (string)($d['name_acronym'] ?? $n),
+                'name'        => trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: (string)($d['full_name'] ?? ('Pilote ' . $n)),
+                'team'        => (string)($d['team_name'] ?? ''),
+                'team_colour' => team_colour_hex($d['team_colour'] ?? null),
+                'position'    => null,
+                'points'      => null,
+            ];
+        }
+    }
+    return ['year' => $year, 'meeting' => null, 'complete' => false, 'teams' => drivers_by_team(array_values($pilotes), [])];
+}
+
+/**
  * Sessions à exporter vers un agenda (.ics) : tout un Grand Prix ($meetingKey) ou toute
  * une saison ($year). $coursesSeules : uniquement les courses et les sprints.
  * Les sessions annulées restent présentes (STATUS:CANCELLED) pour que les agendas abonnés

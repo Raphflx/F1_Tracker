@@ -186,6 +186,14 @@ verifier('R14', 'Tracé de Madring : qualification, ≥ 500 points, secteurs dan
         && $madring['sectors'][1] < count($madring['points']),
      isset($madring['points']) && abs(count($madring['points']) * CIRCUIT_PAS / 10 - 5400) < 600]);
 
+// Pilotes de la saison passée complète (annee - 1) : tous rattachés à une écurie classée
+$pilotesSaison = f1_get_drivers_list($annee - 1);
+$nbPilotes = array_sum(array_map(static fn($e) => count($e['drivers']), $pilotesSaison['teams']));
+verifier('R15', 'Pilotes de la saison passée : ≥ 20 pilotes, ≥ 10 écuries classées, écuries dans l\'ordre 1, 2, 3…',
+    [true, true, true],
+    [$nbPilotes >= 20, count(array_filter($pilotesSaison['teams'], static fn($e) => $e['position'] !== null)) >= 10,
+     array_slice(array_column($pilotesSaison['teams'], 'position'), 0, 3) === [1, 2, 3]]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);

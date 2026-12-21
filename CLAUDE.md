@@ -19,6 +19,7 @@ F1_Tracker/
 ├── calendar.php        # Calendrier des courses
 ├── calendar_year.php   # Vue calendrier par saison
 ├── championship.php    # Championnats pilotes et constructeurs (?year=, ?apres=meeting_key)
+├── drivers.php         # Pilotes d'une saison par écurie (?year=), lien vers chaque fiche
 ├── driver.php          # Fiche pilote : saison d'un pilote (?year=, ?number=)
 ├── livetiming.php      # Page live timing
 ├── credits.php         # Crédits
@@ -104,6 +105,7 @@ F1_Tracker/
 | Ajout à l'agenda (.ics par Grand Prix, abonnement à la saison) | ✅ Terminé |
 | Faits marquants d'une course (meilleur tour, vitesse de pointe, arrêt le plus rapide, dépassements) | ✅ Terminé |
 | Fiche pilote (bilan de saison, résultats Grand Prix par Grand Prix, depuis 2023) | ✅ Terminé |
+| Page des pilotes (tous les pilotes d'une saison par écurie, onglet « Pilotes ») | ✅ Terminé |
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
@@ -161,7 +163,11 @@ F1_Tracker/
 - Service `f1_get_driver_season($annee, $numero)` : un seul appel pour toute la saison grâce aux filtres OpenF1 (`session_result?driver_number=&meeting_key>=&meeting_key<=`), idem pour l'identité (`drivers?…`). Les numéros de Grand Prix d'une saison ne se suivent pas (essais de pré-saison numérotés après) : les lignes sont refiltrées sur les sessions de la saison. Place au championnat : `f1_get_championship()` (même cache). Cache : 30 j si la saison est terminée, sinon 1 h.
 - Bilan : place et points au championnat, victoires, podiums, pole positions, abandons (sur N courses), meilleur résultat. Tableau Grand Prix par Grand Prix : qualification, sprint (colonne seulement s'il y en a eu), course, points du week-end ; « Absent » si le pilote n'a pas participé. En mobile : manche, Grand Prix, course, points.
 - Grand numéro du pilote à la couleur de son écurie (texte de grande taille : 3:1 suffit en AA).
-- Accès : chaque pilote des tableaux du championnat et des résultats d'un Grand Prix (depuis 2023) est un lien vers sa fiche (cellule entière, 44 px). Onglet actif : « Championnat ».
+- Accès : page des pilotes (onglet « Pilotes »), et chaque pilote des tableaux du championnat et des résultats d'un Grand Prix (depuis 2023) : lien vers sa fiche (cellule entière, 44 px). Onglet actif : « Pilotes » ; lien retour vers la liste de la saison.
+
+### Page des pilotes (`drivers.php`)
+- Service `f1_get_drivers_list($annee)` : réutilise `f1_get_championship()` (même cache, aucun appel en plus). Avant la première course d'une saison : engagés du dernier week-end disputé (essais), sans classement. `drivers_by_team()` (fonction pure) : écuries dans l'ordre des constructeurs, pilotes dans l'ordre du championnat ; un pilote ayant changé d'écurie apparaît dans la dernière.
+- Affichage : une carte par écurie (couleur, place, points), une ligne cliquable par pilote (grand numéro à la couleur de l'écurie, nom, place et points au championnat, ≥ 64 px). Choix de la saison (formulaire GET). Pas de photos : celles d'OpenF1 sont des assets officiels.
 
 ### Championnat (`championship.php`)
 - Service `f1_get_championship($annee, $meetingKey)` : `championship_drivers` et `championship_teams` du Grand Prix choisi (par défaut le dernier couru ; s'il n'est pas encore publié, le précédent), plus `drivers?meeting_key=` pour les noms et couleurs. Les pilotes classés mais absents de ce week-end sont retrouvés par `drivers?driver_number=&meeting_key>=&meeting_key<=` (dernière apparition dans la saison). Cache : 30 j une fois le week-end fini depuis plus de 6 h, sinon 10 min.
@@ -200,7 +206,8 @@ F1_Tracker/
 - Pulsation : le JS compare chaque réponse à la précédente et ajoute `.pulse` (600 ms) sur la ligne ou la cellule modifiée ; aucune animation si `prefers-reduced-motion`.
 - Actualisation automatique (`livetiming.js` 30 s, `classement.js` 10 s) : en pause quand l'onglet est caché (`visibilitychange`), actualisation immédiate au retour. Toute nouvelle actualisation périodique doit faire de même.
 - Heures affichées par le JS : toujours en heure de Paris via `Intl.DateTimeFormat` (`timeZone: 'Europe/Paris'`), comme le serveur, jamais l'heure locale du navigateur.
-- Mobile (< 640 px) : la `<nav>` de l'en-tête devient une barre d'onglets fixe en bas ; actions fréquentes du live dans `.live-actions` (collante) ; toute cible isolée fait au moins 44 × 44 px.
+- Navigation : 6 liens (Accueil, Calendrier, Pilotes, Championnat, Live timing, Crédits). Jusqu'à 760 px, la `<nav>` devient une barre d'onglets fixe en bas, limitée à 5 onglets (règle « bottom nav ≤ 5 ») : « Crédits » (`.nav-secondaire`) n'y figure pas et reste dans le pied de page ; entre 761 et 960 px, en-tête resserré, sans « Crédits ». Icône de l'onglet Pilotes : `icon('helmet')`.
+- Mobile (< 640 px) : mise en page du contenu ; actions fréquentes du live dans `.live-actions` (collante, au-dessus des onglets jusqu'à 760 px) ; toute cible isolée fait au moins 44 × 44 px.
 - Focus non masqué (WCAG 2.4.11) : `scroll-padding-bottom` sur `:root` réserve la hauteur de la barre d'onglets (mobile) et de `.live-actions` (`--live-actions-h`). Tout nouvel élément fixe ou collant en bas d'écran doit s'y ajouter.
 - Fenêtres modales : `<dialog>` natif ouvert par `showModal()` (focus retenu, Échap, page inerte), fond par `::backdrop`, focus rendu au déclencheur à la fermeture.
 

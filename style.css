@@ -2166,6 +2166,112 @@ h3 {
   margin-top: 8px;
 }
 
+/* Page des pilotes (drivers.php) : une carte par écurie, une ligne cliquable par pilote */
+.drivers-picker {
+  grid-template-columns: 160px auto;
+  justify-content: start;
+}
+
+.drivers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+
+.team-card {
+  padding: 16px 8px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+
+.team-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+
+.team-card-name {
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.team-card-rank {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.driver-cards {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.driver-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border-radius: var(--r-control);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.driver-card:hover {
+  background: var(--sunken);
+}
+
+.driver-card:focus-visible {
+  outline-offset: -2px;
+}
+
+.driver-card-number {
+  /* 2 chiffres mesurés dans la police du numéro : noms alignés d'une ligne à l'autre */
+  width: 2ch;
+  color: var(--team, var(--ink-3));
+  font-stretch: 125%;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-align: right;
+}
+
+.driver-card-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.driver-card-name {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.driver-card-meta {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.driver-card .icon {
+  color: var(--ink-3);
+}
+
+.driver-card:hover .icon {
+  color: var(--ink);
+}
+
 .driver-stats {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
@@ -2597,7 +2703,9 @@ h3 {
   }
 }
 
-@media (max-width: 640px) {
+/* Barre d'onglets en bas d'écran jusqu'à 760 px : au-delà de 5 entrées l'en-tête ne tient
+   plus sur une ligne (tablette en portrait) ; le reste du mobile commence à 640 px */
+@media (max-width: 760px) {
   /* Barre d'onglets en bas d'écran, à portée de pouce (loi de Fitts) */
   /* Tabulation au clavier : la page défile assez pour que l'élément focalisé
      reste au-dessus de la barre (WCAG 2.4.11, focus non masqué) */
@@ -2629,6 +2737,11 @@ h3 {
     border-top: 1px solid var(--line);
   }
 
+  /* 5 onglets au plus (règle « bottom nav ≤ 5 ») : Crédits reste dans le pied de page */
+  .site-nav .nav-secondaire {
+    display: none;
+  }
+
   .site-nav a {
     flex-direction: column;
     justify-content: center;
@@ -2652,6 +2765,34 @@ h3 {
     right: 28%;
   }
 
+  /* Actions du live : pleine largeur, au-dessus des onglets */
+  .live-actions {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
+    width: 100%;
+  }
+
+  .live-actions .btn {
+    flex: 1 1 0;
+  }
+}
+
+/* Tablette en paysage / petit écran : en-tête resserré, Crédits dans le pied de page */
+@media (min-width: 761px) and (max-width: 960px) {
+  .site-header-inner {
+    gap: 20px;
+  }
+
+  .site-nav a {
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+
+  .site-nav .nav-secondaire {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
   /* Cibles tactiles : 44 px minimum */
   .btn--small,
   .demo-form select,
@@ -2665,16 +2806,6 @@ h3 {
 
   .schedule-head span::first-letter {
     text-transform: uppercase;
-  }
-
-  /* Actions du live : pleine largeur, au-dessus des onglets */
-  .live-actions {
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
-    width: 100%;
-  }
-
-  .live-actions .btn {
-    flex: 1 1 0;
   }
 
   .lead {
