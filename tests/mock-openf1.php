@@ -18,6 +18,11 @@ declare(strict_types=1);
 | Pilotage (dossier $MOCK_CTRL, /tmp/f1-mock par défaut) :
 |   delay_ms : latence ajoutée à chaque réponse (ms)
 |   down     : si le fichier existe, toutes les réponses sont des erreurs 503
+|   news_down: si le fichier existe, le flux d'actualités répond 503
+|
+| Actualités (/rss/search?q=, comme Google Actualités) : 10 articles fictifs reprenant la
+| recherche, dont un titre piégé (<script>) et un lien javascript: (à écarter), datés
+| d'aujourd'hui à il y a 10 jours, dans le désordre.
 */
 
 // Uniquement avec le serveur intégré de PHP : jamais servi par le site (nginx ou Apache)
@@ -40,6 +45,25 @@ if (is_file($ctrl . '/down')) {
 
 $path = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 parse_str((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $q);
+
+if ($path === '/rss/search') {
+    if (is_file($ctrl . '/news_down')) {
+        http_response_code(503);
+        return true;
+    }
+    header('Content-Type: application/rss+xml; charset=utf-8');
+    $recherche = htmlspecialchars((string)($q['q'] ?? ''), ENT_XML1);
+    $items = '';
+    foreach ([3, 0, 7, 1, 10, 5, 2, 9, 4, 6] as $i => $jours) {
+        $titre = $i === 1 ? '&lt;script&gt;alert(1)&lt;/script&gt; Titre piégé' : "Article $i sur $recherche";
+        $lien  = $i === 2 ? 'javascript:alert(1)' : "https://media.exemple/article-$i";
+        $items .= '<item><title>' . $titre . ' - Média ' . $i . '</title><link>' . $lien . '</link>'
+            . '<pubDate>' . gmdate(DATE_RSS, time() - $jours * 86400 - 3600) . '</pubDate>'
+            . '<source url="https://media.exemple">Média ' . $i . '</source></item>';
+    }
+    echo '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>' . $recherche . '</title>' . $items . '</channel></rss>';
+    return true;
+}
 
 // [nom, pays, code, lieu, circuit, décalage GMT]
 $calendrier = [
@@ -199,12 +223,23 @@ foreach ($sessions as $s) {
     }
 }
 
+// Classements de toute une plage de Grands Prix (meeting_key>= / <=, comme OpenF1) :
+// on les produit tous, le filtre générique ci-dessous garde la plage demandée
+$championnats = static function (string $type) use ($q, $meetings, $championnat): array {
+    if (isset($q['meeting_key'])) return $championnat((int)$q['meeting_key'], $type);
+    $tout = [];
+    foreach ($meetings as $m) {
+        array_push($tout, ...$championnat((int)$m['meeting_key'], $type));
+    }
+    return $tout;
+};
+
 $reponse = match ($path) {
     '/v1/meetings' => $meetings,
     '/v1/sessions' => $sessions,
     '/v1/session_result' => $resultats,
-    '/v1/championship_drivers' => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'drivers') : [],
-    '/v1/championship_teams'   => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'teams') : [],
+    '/v1/championship_drivers' => $championnats('drivers'),
+    '/v1/championship_teams'   => $championnats('teams'),
     '/v1/laps', '/v1/pit', '/v1/overtakes' => isset($q['session_key']) && $courseTerminee((int)$q['session_key'])
         ? $faitsCourse(substr($path, 4), (int)$q['session_key']) : [],
     '/v1/drivers'  => isset($q['meeting_key']) && !isset($q['driver_number']) ? $pilotesDuMeeting($q['meeting_key']) : $pilotesSaison,

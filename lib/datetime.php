@@ -160,3 +160,27 @@ function format_gap(mixed $gap): string
     }
     return '—';
 }
+
+/**
+ * Date relative en français (actualités) : « à l’instant », « il y a 3 h », « hier »,
+ * « il y a 4 jours », puis « 12 déc. » (et l'année si elle diffère). $maintenant : tests.
+ */
+function format_relative_fr(string $iso, ?int $maintenant = null): string
+{
+    $t = strtotime($iso);
+    if ($t === false) return '';
+    $maintenant ??= time();
+    $ecart = max(0, $maintenant - $t);
+    if ($ecart < 3600) return 'à l’instant';
+    if ($ecart < 86400) return 'il y a ' . intdiv($ecart, 3600) . ' h';
+    $paris = new DateTimeZone('Europe/Paris');
+    $jour = (new DateTime('@' . $t))->setTimezone($paris)->setTime(0, 0);
+    $auj  = (new DateTime('@' . $maintenant))->setTimezone($paris)->setTime(0, 0);
+    $jours = (int)$jour->diff($auj)->days;
+    if ($jours <= 1) return 'hier';
+    if ($jours < 7) return 'il y a ' . $jours . ' jours';
+    $d = (new DateTime('@' . $t))->setTimezone($paris);
+    return (int)$d->format('j') . ' ' . month_short_fr((int)$d->format('n'))
+        . ($d->format('Y') !== (new DateTime('@' . $maintenant))->setTimezone($paris)->format('Y') ? ' ' . $d->format('Y') : '');
+}
+

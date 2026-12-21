@@ -19,7 +19,8 @@ F1_Tracker/
 ├── calendar.php        # Calendrier des courses
 ├── calendar_year.php   # Vue calendrier par saison
 ├── championship.php    # Championnats pilotes et constructeurs (?year=, ?apres=meeting_key)
-├── drivers.php         # Pilotes d'une saison par écurie (?year=), lien vers chaque fiche
+├── drivers.php         # Pilotes et écuries d'une saison (?year=), liens vers les fiches pilote et écurie
+├── team.php            # Fiche écurie : saison, pilotes, GP par GP, dernières actualités (?year=, ?nom=)
 ├── driver.php          # Fiche pilote : saison d'un pilote (?year=, ?number=)
 ├── livetiming.php      # Page live timing
 ├── credits.php         # Crédits
@@ -38,6 +39,7 @@ F1_Tracker/
 │   └── agenda.php            # ?meeting_key= | ?year=[&type=courses] — export iCalendar (.ics), seule réponse non JSON
 ├── lib/
 │   ├── openf1.php      # ← Tous les appels à l'API F1 (OpenF1) + services métier (f1_get_*)
+│   ├── news.php        # Actualités des écuries (flux RSS Google Actualités, cache 1 h) — seule source hors OpenF1
 │   ├── cache.php       # Cache fichier des réponses OpenF1 (durées par type + stale-while-revalidate)
 │   ├── api.php         # api_response() (JSON { data, error } + en-têtes) et validation des paramètres GET
 │   ├── simulation.php  # Simulateur OpenF1 du mode démo (?demo=… + valeurs forcées : piste, temp_piste, temp_air, humidite, vent, tour ; classement fictif)
@@ -52,6 +54,7 @@ F1_Tracker/
 │   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — grandprix.php, championship.php, livetiming.php
 │   ├── highlights.js     # Faits marquants d'une course, chargés en asynchrone, « Réessayer » en cas d'échec (grandprix.php)
 │   ├── copier.js         # Bouton « Copier l'adresse » de l'abonnement à l'agenda (calendar.php)
+│   ├── championship-chart.js # Graphique d'évolution du championnat : choix des pilotes, survol, clavier (championship.php)
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── package.json        # Dépendances de développement : axe-core (tests), flag-icons (drapeaux) — bloqué côté web, comme node_modules/
@@ -102,10 +105,12 @@ F1_Tracker/
 | Détail d'un week-end (sessions, horaires) | ✅ Terminé |
 | Résultats des sessions terminées (essais, qualifications, sprint, course) | ✅ Terminé |
 | Championnats pilotes et constructeurs (après chaque Grand Prix, depuis 2023) | ✅ Terminé |
+| Évolution du championnat (graphique des points manche par manche, pilotes au choix) | ✅ Terminé |
 | Ajout à l'agenda (.ics par Grand Prix, abonnement à la saison) | ✅ Terminé |
 | Faits marquants d'une course (meilleur tour, vitesse de pointe, arrêt le plus rapide, dépassements) | ✅ Terminé |
 | Fiche pilote (bilan de saison, résultats Grand Prix par Grand Prix, depuis 2023) | ✅ Terminé |
-| Page des pilotes (tous les pilotes d'une saison par écurie, onglet « Pilotes ») | ✅ Terminé |
+| Pilotes et écuries (tous les pilotes d'une saison par écurie, onglet « Pilotes et écuries ») | ✅ Terminé |
+| Fiche écurie (bilan, pilotes, GP par GP, dernières actualités) | ✅ Terminé |
 | Live timing — compte à rebours | ✅ Terminé |
 | Live timing — météo | ✅ Terminé |
 | Live timing — état de piste | ✅ Terminé |
@@ -140,7 +145,7 @@ F1_Tracker/
 - Les URL doivent être stables pour être cachables (ex. `race_control` : `date>=` arrondi aux 5 minutes).
 - `cache/` est dans `.gitignore`, bloqué par le `.htaccess` racine (+ `.htaccess` « deny » créé avec le dossier) et protégé par la garde PHP de chaque fichier.
 - OpenF1 répond **404 `{"detail":"No results found."}`** quand un filtre ne trouve rien (et pour une route inconnue) : `openf1_fetch()` le traite comme une liste vide. Les autres erreurs (5xx, délai dépassé) restent des pannes.
-- Variables d'environnement facultatives (aucune clé) : `F1_OPENF1_BASE_URL` (autre URL d'API, ex. fausse API des tests), `F1_CACHE_DIR` (autre dossier de cache), `https_proxy` (proxy sortant, que `file_get_contents` n'utilise pas tout seul).
+- Variables d'environnement facultatives (aucune clé) : `F1_OPENF1_BASE_URL` (autre URL d'API, ex. fausse API des tests), `F1_NEWS_BASE_URL` (autre source d'actualités, ex. fausse API des tests), `F1_CACHE_DIR` (autre dossier de cache), `https_proxy` (proxy sortant, que `file_get_contents` n'utilise pas tout seul).
 
 ### Grands Prix et sessions annulés
 - OpenF1 signale `is_cancelled` sur le meeting et sur ses sessions. `f1_get_meetings()` le renvoie (meeting annulé, ou toutes ses sessions annulées).
@@ -165,15 +170,29 @@ F1_Tracker/
 - Grand numéro du pilote à la couleur de son écurie (texte de grande taille : 3:1 suffit en AA).
 - Accès : page des pilotes (onglet « Pilotes »), et chaque pilote des tableaux du championnat et des résultats d'un Grand Prix (depuis 2023) : lien vers sa fiche (cellule entière, 44 px). Onglet actif : « Pilotes » ; lien retour vers la liste de la saison.
 
-### Page des pilotes (`drivers.php`)
+### Pilotes et écuries (`drivers.php`)
 - Service `f1_get_drivers_list($annee)` : réutilise `f1_get_championship()` (même cache, aucun appel en plus). Avant la première course d'une saison : engagés du dernier week-end disputé (essais), sans classement. `drivers_by_team()` (fonction pure) : écuries dans l'ordre des constructeurs, pilotes dans l'ordre du championnat ; un pilote ayant changé d'écurie apparaît dans la dernière.
-- Affichage : une carte par écurie (couleur, place, points), une ligne cliquable par pilote (grand numéro à la couleur de l'écurie, nom, place et points au championnat, ≥ 64 px). Choix de la saison (formulaire GET). Pas de photos : celles d'OpenF1 sont des assets officiels.
+- Affichage : une carte par écurie (couleur, place, points ; **nom = lien vers sa fiche**, `team.php?year=&nom=`, 44 px), une ligne cliquable par pilote (grand numéro à la couleur de l'écurie, nom, place et points au championnat, ≥ 64 px). Choix de la saison (formulaire GET). Pas de photos : celles d'OpenF1 sont des assets officiels.
+
+### Fiche écurie (`team.php`)
+- Service `f1_get_team_season($annee, $nom)` (nom OpenF1 exact) : l'écurie dans `f1_get_drivers_list()`, puis `f1_get_driver_season()` de chacun de ses pilotes (mêmes caches) ; `team_season_compute()` (pure) cumule le bilan (victoires, podiums, poles, abandons, GP disputés) et donne, Grand Prix par Grand Prix, le meilleur résultat en course de l'écurie (et le pilote) et les points du week-end (sprint compris) ; « Absente » si aucun de ses pilotes n'y était. Vérifié sur les vraies données : Σ points des GP = total constructeurs.
+- Page : en-tête à la couleur de l'écurie, place et points constructeurs, tuiles du bilan (mêmes que la fiche pilote), pilotes (lignes de `drivers.php`), « Dernières actualités », tableau Grand Prix par Grand Prix. 400 sans nom, 404 si l'écurie n'existe pas cette saison. Onglet actif : « Pilotes et écuries ».
+- **Actualités** (`lib/news.php`, seule source hors OpenF1, d'où un fichier à part) : flux RSS de Google Actualités en français, recherche `"<nom court>" F1 when:30d` (`team_news_query()`, pure : « Red Bull Racing » → `"Red Bull" F1`). `news_parse_rss()` (pure) : tri par date, suffixe « - Média » retiré, liens http(s) seulement (un `javascript:` est écarté), doublons retirés, lecture sans réseau (`LIBXML_NONET`). Seuls titre, média, date (`format_relative_fr()`) et lien sont affichés : aucun texte ni image d'article. Liens `target="_blank" rel="noopener noreferrer"`. Cache 1 h (propre, sans l'avis « OpenF1 ne répond pas ») ; flux en panne → dernière copie, nouvel essai 10 min plus tard, sinon message. Le serveur doit pouvoir joindre `news.google.com` (environnement cloud : hôte ajouté à la liste autorisée).
 
 ### Championnat (`championship.php`)
 - Service `f1_get_championship($annee, $meetingKey)` : `championship_drivers` et `championship_teams` du Grand Prix choisi (par défaut le dernier couru ; s'il n'est pas encore publié, le précédent), plus `drivers?meeting_key=` pour les noms et couleurs. Les pilotes classés mais absents de ce week-end sont retrouvés par `drivers?driver_number=&meeting_key>=&meeting_key<=` (dernière apparition dans la saison). Cache : 30 j une fois le week-end fini depuis plus de 6 h, sinon 10 min.
 - `championship_standings()` (fonction pure) : un week-end avec sprint a deux sessions ; le départ vient de la première, l'état actuel de la dernière. Les « points ce GP » comptent donc le sprint.
 - Affichage : pilotes (7/12) et constructeurs (5/12) côte à côte, empilés sous 1024 px ; places gagnées ou perdues en flèche + nombre + texte pour les lecteurs d'écran ; points en fine barre `<progress>` proportionnelle au leader (gris, rouge pour le leader, pas de style en ligne) ; « Champion : … » quand la saison est terminée et que la dernière manche est affichée. Données OpenF1 disponibles depuis 2023.
-- Navigation : 5e onglet « Championnat » ; liens depuis le calendrier et depuis les résultats d'un Grand Prix (`?apres=`).
+- Navigation : onglet « Championnat » ; liens depuis le calendrier et depuis les résultats d'un Grand Prix (`?apres=`).
+
+### Évolution du championnat (graphique, `championship.php#evolution`)
+- Service `f1_get_championship_progression($annee, $meetingKey)` : **un seul appel** `championship_drivers?meeting_key>=&meeting_key<=` pour la saison, refiltré sur ses manches, jusqu'au Grand Prix affiché. `championship_progression_compute()` (fonction pure) : dernière séance du week-end (sprint compté), pilote absent → points repris, avant sa première course → `null` (la ligne commence plus tard). Séries rangées dans `serie` / `serie_positions` (la clé `points` reste le total). Cache : 30 j pour une saison finie ou une manche passée, sinon 10 min.
+- Méthode du skill dataviz, « mise en avant + contexte » : plus de 8 séries ne prennent jamais 25 couleurs. Chaque pilote est une fine ligne grise (`--line-strong`) ; les pilotes choisis (5 premiers par défaut, **8 au plus**) prennent une couleur de la palette catégorielle validée (`--serie-1…8`, paliers clairs et sombres dans les blocs de thème ; validateur : tout passe, avertissement de contraste en clair pour 4 teintes → compensé par les acronymes au bout des lignes et le tableau). Pas de couleurs d'écuries (coéquipiers identiques, bleus indiscernables).
+- La couleur suit le pilote, pas son rang : un emplacement reste attribué tant que le pilote est choisi ; un nouvel ajout prend le premier emplacement libre.
+- Mode « Tout » (`?pilotes=tout`, lien « Tout ») : toutes les lignes à la même encre (`--ink-3`), jamais 25 couleurs. Étiquettes directes **sélectives** (`labels_select()`, pure) : un acronyme seulement là où il a la place, exactement au bout de sa ligne, dans l'ordre du classement ; les lignes groupées (bas du classement) s'identifient au survol. Survol / flèches haut-bas : la ligne visée passe en `--serie-1`, les autres s'estompent, son acronyme apparaît, l'infobulle montre ses voisins au classement de la manche. Cocher un pilote quitte « Tout ». En mode sélection, un trait de rappel (`.evo-leader`) relie un acronyme déplacé à sa ligne.
+- `championship_chart_svg()` (`lib/text.php`) rend le SVG côté serveur (fonctionne sans JS : formulaire GET `pilotes[]`, liens « Les 5 premiers » / « Aucun ») ; `labels_layout()` (pure) écarte les acronymes de 14 px. `?pilotes=12,63` (ordre = emplacements) ; numéros inconnus ignorés.
+- `script/championship-chart.js` : choix sans recharger, adresse mise à jour (`history.replaceState`), ligne verticale + points + infobulle (valeur en gras, puis pilote ; textes par `textContent`) au survol, au toucher et au clavier (flèches, Échap). Sur un élément SVG, `.hidden` ne marche pas : `toggleAttribute('hidden')`.
+- Tableau des points manche par manche dans un `<details>` (vue sans graphique). Mobile : rangée de pilotes défilante (`position: relative` pour contenir les noms masqués, `min-inline-size: 0` sur le `fieldset`), graphique de 600 px min. défilant, ouvert sur la fin de saison.
 
 ### Ajout à l'agenda (`api/agenda.php`)
 - Service `f1_get_agenda($annee, $meetingKey, $coursesSeules)` : sessions d'un Grand Prix ou de toute une saison (option « courses et sprints seulement »). Mise en forme par `ics_build_calendar()`, `ics_escape()` et `ics_fold()` (`lib/text.php`, RFC 5545 : CRLF, lignes ≤ 75 octets sans couper l'UTF-8).
@@ -206,7 +225,7 @@ F1_Tracker/
 - Pulsation : le JS compare chaque réponse à la précédente et ajoute `.pulse` (600 ms) sur la ligne ou la cellule modifiée ; aucune animation si `prefers-reduced-motion`.
 - Actualisation automatique (`livetiming.js` 30 s, `classement.js` 10 s) : en pause quand l'onglet est caché (`visibilitychange`), actualisation immédiate au retour. Toute nouvelle actualisation périodique doit faire de même.
 - Heures affichées par le JS : toujours en heure de Paris via `Intl.DateTimeFormat` (`timeZone: 'Europe/Paris'`), comme le serveur, jamais l'heure locale du navigateur.
-- Navigation : 6 liens (Accueil, Calendrier, Pilotes, Championnat, Live timing, Crédits). Jusqu'à 760 px, la `<nav>` devient une barre d'onglets fixe en bas, limitée à 5 onglets (règle « bottom nav ≤ 5 ») : « Crédits » (`.nav-secondaire`) n'y figure pas et reste dans le pied de page ; entre 761 et 960 px, en-tête resserré, sans « Crédits ». Icône de l'onglet Pilotes : `icon('helmet')`.
+- Navigation : 6 liens (Accueil, Calendrier, Pilotes et écuries, Championnat, Live timing, Crédits). Libellé « Pilotes et écuries » au-delà de 1180 px, « Pilotes » en dessous (`.nav-suite` masquée). Jusqu'à 760 px, la `<nav>` devient une barre d'onglets fixe en bas, limitée à 5 onglets (règle « bottom nav ≤ 5 ») : « Crédits » (`.nav-secondaire`) n'y figure pas et reste dans le pied de page ; entre 761 et 960 px, en-tête resserré, sans « Crédits ». Icône de l'onglet Pilotes : `icon('helmet')`.
 - Mobile (< 640 px) : mise en page du contenu ; actions fréquentes du live dans `.live-actions` (collante, au-dessus des onglets jusqu'à 760 px) ; toute cible isolée fait au moins 44 × 44 px.
 - Focus non masqué (WCAG 2.4.11) : `scroll-padding-bottom` sur `:root` réserve la hauteur de la barre d'onglets (mobile) et de `.live-actions` (`--live-actions-h`). Tout nouvel élément fixe ou collant en bas d'écran doit s'y ajouter.
 - Fenêtres modales : `<dialog>` natif ouvert par `showModal()` (focus retenu, Échap, page inerte), fond par `::backdrop`, focus rendu au déclencheur à la fermeture.

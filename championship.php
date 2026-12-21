@@ -20,6 +20,7 @@ $year = $yearChoisi ? $year : (int)date('Y');
 
 $errorMessage = null;
 $championnat = null;
+$evolution = null;
 $years = [];
 
 try {
@@ -31,6 +32,10 @@ try {
     }
     // Les classements OpenF1 commencent en 2023
     $years = array_values(array_filter(f1_get_years(), static fn($y) => $y >= 2023));
+    // Évolution manche par manche, jusqu'au Grand Prix affiché (un appel pour la saison)
+    $evolution = $championnat['meeting']
+        ? f1_get_championship_progression($year, (int)$championnat['meeting']['meeting_key'])
+        : null;
 } catch (Throwable $e) {
     error_log('[F1Tracker] championship.php : ' . $e->getMessage());
     $errorMessage = 'Le championnat n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
@@ -46,6 +51,33 @@ $meeting  = $championnat['meeting'] ?? null;
 $pilotes  = $championnat['drivers'] ?? [];
 $equipes  = $championnat['teams'] ?? [];
 $complete = $championnat['complete'] ?? false;
+
+// Pilotes mis en avant dans le graphique : ?pilotes=12,63 (lien, script) ou pilotes[]=12
+// (formulaire sans JS). Absent : les 5 premiers du classement. Vide : aucun. 8 au plus,
+// numéros connus seulement ; emplacement de couleur = ordre du choix.
+$numerosEvolution = array_map(static fn($p) => (int)$p['key'], $evolution['drivers'] ?? []);
+$demandes = $_GET['pilotes'] ?? null;
+// « Tout » : toutes les lignes en évidence et étiquetées, sans couleur de série
+$modeTout = $demandes === 'tout';
+if ($modeTout) {
+    $choisis = [];
+} elseif ($demandes === null) {
+    $choisis = array_slice($numerosEvolution, 0, 5);
+} else {
+    $brut = is_array($demandes) ? $demandes : explode(',', (string)$demandes);
+    $choisis = array_slice(array_values(array_unique(array_filter(
+        array_map(static fn($v) => filter_var($v, FILTER_VALIDATE_INT) ?: 0, $brut),
+        static fn($n) => in_array($n, $numerosEvolution, true)
+    ))), 0, 8);
+}
+$choixEvolution = [];
+foreach ($choisis as $i => $n) {
+    $choixEvolution[$n] = $i + 1;
+}
+$lienEvolution = static function (array|string $numeros) use ($year, $meeting): string {
+    return 'championship.php?year=' . (int)$year . ($meeting ? '&amp;apres=' . (int)$meeting['meeting_key'] : '')
+        . '&amp;pilotes=' . ($numeros === 'tout' ? 'tout' : implode(',', array_map('intval', $numeros))) . '#evolution';
+};
 ?>
 
 <header class="page-head">
@@ -205,6 +237,80 @@ $complete = $championnat['complete'] ?? false;
       « Ce GP » : points marqués pendant ce week-end, sprint compris.
       <a href="grandprix.php?meeting_key=<?= (int)$meeting['meeting_key'] ?>">Voir les résultats de ce Grand Prix</a>
     </p>
+  <?php endif; ?>
+
+  <?php if (!empty($evolution['drivers']) && count($evolution['rounds']) >= 2): ?>
+    <!-- Évolution des points : tous les pilotes en gris, les pilotes choisis en couleur -->
+    <section class="championship-panel evo" id="evolution" aria-labelledby="titre-evolution">
+      <div class="championship-head">
+        <h2 id="titre-evolution">Évolution des points</h2>
+        <p class="meta">Points cumulés après chaque manche, sprint compris (manches 1 à <?= (int)end($evolution['rounds'])['round'] ?>).</p>
+      </div>
+
+      <form class="evo-form" method="get" action="championship.php#evolution" data-evo-form>
+        <input type="hidden" name="year" value="<?= (int)$year ?>">
+        <?php if ($meeting): ?><input type="hidden" name="apres" value="<?= (int)$meeting['meeting_key'] ?>"><?php endif; ?>
+        <fieldset class="evo-choix">
+          <legend>Pilotes mis en avant <span class="meta">(8 au plus)</span></legend>
+          <div class="evo-options">
+            <?php foreach ($evolution['drivers'] as $p): $n = (int)$p['key']; ?>
+              <label class="evo-option" title="<?= htmlspecialchars($p['name'], ENT_QUOTES) ?>">
+                <input type="checkbox" name="pilotes[]" value="<?= $n ?>"<?= isset($choixEvolution[$n]) ? ' checked' : '' ?>>
+                <span class="evo-swatch" aria-hidden="true"<?= isset($choixEvolution[$n]) ? ' data-slot="' . $choixEvolution[$n] . '"' : '' ?>></span>
+                <span><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?><span class="visually-hidden"> (<?= htmlspecialchars($p['name'], ENT_QUOTES) ?>)</span></span>
+              </label>
+            <?php endforeach; ?>
+          </div>
+        </fieldset>
+        <div class="evo-actions">
+          <button type="submit" class="btn btn--secondary btn--small" data-evo-afficher>Afficher</button>
+          <a class="btn btn--secondary btn--small" href="<?= $lienEvolution(array_slice($numerosEvolution, 0, 5)) ?>" data-evo-preset="5">Les 5 premiers</a>
+          <a class="btn btn--secondary btn--small" href="<?= $lienEvolution('tout') ?>" data-evo-preset="tout">Tout</a>
+          <a class="btn btn--secondary btn--small" href="<?= $lienEvolution([]) ?>" data-evo-preset="0">Aucun</a>
+          <p class="evo-message meta" role="status" data-evo-message></p>
+        </div>
+        <p class="evo-aide meta" data-evo-aide<?= $modeTout ? '' : ' hidden' ?>>
+          Tous les pilotes : survolez une ligne pour la mettre en avant (au clavier, flèches haut et bas).
+          Cochez un pilote pour revenir à une sélection en couleur.
+        </p>
+      </form>
+
+      <figure class="evo-figure">
+        <div class="evo-scroll" tabindex="0" role="group" aria-label="Graphique de l’évolution des points. Flèches gauche et droite : parcourir les manches." data-evo-graphique>
+          <?= championship_chart_svg($evolution['rounds'], $evolution['drivers'], $choixEvolution, $modeTout) ?>
+          <div class="evo-tooltip" hidden></div>
+        </div>
+        <figcaption class="meta">Chaque ligne grise est un pilote ; survolez ou touchez le graphique pour lire les points d’une manche. Les données sont aussi dans le tableau ci-dessous.</figcaption>
+      </figure>
+
+      <details class="evo-table">
+        <summary>Tableau des points manche par manche</summary>
+        <div class="results-scroll">
+          <table class="results-table">
+            <caption class="visually-hidden">Points cumulés de chaque pilote après chaque manche, <?= (int)$year ?></caption>
+            <thead>
+              <tr>
+                <th scope="col">Pilote</th>
+                <?php foreach ($evolution['rounds'] as $m): ?>
+                  <th scope="col" class="rt-num"><abbr title="<?= htmlspecialchars($m['meeting_name'], ENT_QUOTES) ?>"><?= (int)$m['round'] ?></abbr></th>
+                <?php endforeach; ?>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($evolution['drivers'] as $p): ?>
+                <tr>
+                  <th scope="row"><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?><span class="visually-hidden"> (<?= htmlspecialchars($p['name'], ENT_QUOTES) ?>)</span></th>
+                  <?php foreach ($p['serie'] as $v): ?>
+                    <td class="rt-num"><?= $v === null ? '—' : htmlspecialchars(format_points((float)$v) ?: '0', ENT_QUOTES) ?></td>
+                  <?php endforeach; ?>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <script src="<?= asset('script/championship-chart.js') ?>"></script>
   <?php endif; ?>
 
   <script src="<?= asset('script/team-colours.js') ?>"></script>

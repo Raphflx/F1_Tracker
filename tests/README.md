@@ -35,6 +35,14 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U7c | Pilotes par écurie (`drivers_by_team`) | Écuries dans l'ordre des constructeurs (Y, X), pilotes dans l'ordre du championnat (3 avant 1), pilote sans écurie → « Écurie inconnue » en dernier |
 | U7 | Drapeaux | `ITA` → `it.webp`, `UAE` → `ae.webp`, `XXX` ou `../../etc` → `null` |
 | U7b | `asset()` | `style.css` → `style.css?v=<date de modification>`, fichier absent → chemin inchangé |
+| U8c | Évolution (`championship_progression_compute`) | Sprint puis course → dernière séance comptée ; pilote absent → points repris (42) ; arrivé en cours → `null` avant |
+| U8d | `labels_layout` | Écart de 14 ; étiquettes remontées pour rester dans le cadre |
+| U8e | `championship_chart_svg` | 3 lignes, 1 mise en avant (emplacement 1), 1 acronyme visible, nom échappé, aucun script |
+| U8f | Mode « Tout » | `is-tout` ; 10 pilotes espacés + 15 groupés → 11 acronymes, au bout de leur ligne, écart ≥ 12, aucun trait de rappel, aucune couleur de série |
+| U8g | `team_season_compute` | Bilan cumulé (1 victoire, 3 podiums, 1 pole, 1 abandon, meilleur 1, 2 GP) ; meilleur résultat par GP (abandon ignoré : P5 de BBB), points sprint compris (8,5), GP sans pilote → absent |
+| U8h | `team_news_query` | « Red Bull Racing » → `"Red Bull" F1`, « Haas F1 Team » → `"Haas" F1`, « Racing Bulls », « Ferrari » |
+| U8i | `news_parse_rss` | Tri par date, suffixe « - Média » retiré, lien `javascript:` écarté, doublon retiré, titre avec `<script>` gardé en texte (échappé à l'affichage), flux illisible → `[]` |
+| U8j | `format_relative_fr` | à l'instant, il y a 5 h, hier, il y a 4 jours, 2 déc., 20 nov. 2025 |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
@@ -85,6 +93,14 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H31a | Page des pilotes | 20 liens vers les fiches, 10 écuries, dans le même ordre que le championnat des constructeurs |
 | H31e | Onglet « Pilotes » | Présent sur les 11 pages, actif sur la liste et sur une fiche pilote |
 | H31f | Saison invalide, retour | `?year=abc` → 200 (saison par défaut) ; la fiche renvoie vers la liste de sa saison |
+| H38 | Évolution du championnat | 20 lignes, 5 pilotes mis en avant par défaut, tableau 20 pilotes × 7 manches |
+| H38b | Choix des pilotes | `?pilotes=12,30` → 2 ; inconnus ignorés → 1 ; 10 demandés → 8 ; vide → 0 ; `pilotes[]` (formulaire sans JS) → 2 |
+| H38c | Couleurs | Emplacements dans l'ordre du choix (n° 30 → 1, n° 12 → 2) |
+| H38d | « Tout » | `?pilotes=tout` → `is-tout`, 1 à 19 acronymes (là où il y a la place), aucune ligne en couleur ; lien « Tout » présent |
+| H39 | Pilotes et écuries | Titre et `<h1>` « Pilotes et écuries », 10 liens vers `team.php` |
+| H39b | Fiche Écurie 1 | 200 ; 2 pilotes ; 7 GP ; 8 actualités, la plus récente « Article 3 » après le titre piégé ; 8 liens `target="_blank" rel="noopener noreferrer"` ; aucun `javascript:` ; `<script>` du titre échappé |
+| H39c | Erreurs | Sans nom → 400 ; écurie inconnue → 404 + « Aucune écurie… » ; nom piégé jamais renvoyé tel quel |
+| H39d | Flux en panne | Page 200, « actualités ne sont pas disponibles », pilotes affichés |
 | H30 | OpenF1 « No results found » (404) | Traité comme une liste vide : saison sans GP → 200 et `[]` (avant la correction, H3, H3i et H21 échouaient aussi) |
 | H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
 | H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
@@ -123,7 +139,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E1 | Thème | Système sombre → fond sombre au 1er rendu ; clic → clair mémorisé, appliqué dès le 1er rendu suivant ; 2e clic → retour au système (stockage vidé) |
 | E2 | 11 pages × 2 thèmes × 2 largeurs | Aucune erreur JS |
 | E3 | 375 px | Aucun débordement horizontal |
-| E4 | 375 px | Toute cible isolée fait au moins 44 × 44 px |
+| E4 | 375 px | Toute cible isolée fait au moins 44 × 44 px (case à cocher : son étiquette entière, qui forme une seule cible avec elle) |
 | E5 | Pulsation | Dépassement (▲/▼), arrêt au stand et meilleur tour pulsent |
 | E6 | `prefers-reduced-motion` | Aucune pulsation |
 | E7 | « Actualiser » | Une ligne dépliée le reste |
@@ -134,6 +150,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E14 | axe-core | 0 défaut sur les 11 pages, en clair à 1440 px et en sombre à 375 px, blocs `<details>` ouverts |
 | E22 | Pilotes en mobile | Barre d'onglets : Accueil, Calendrier, Pilotes, Championnat, Live timing (5, sans Crédits) ; onglet → liste → clic sur le 1er pilote → sa fiche (titre = son nom) |
 | E23 | En-tête sur tablette | 660, 768, 900 et 1024 px : pas de débordement, aucun libellé sur deux lignes (échouait à 660 et 768 px avant la barre d'onglets jusqu'à 760 px) |
+| E24 | Évolution, navigateur | 5 par défaut ; ajout puis retrait : les autres gardent leur couleur ; 9e refusé avec message ; adresse `pilotes=` à 8 ; 8 acronymes visibles ; survol de la manche 7 : infobulle triée (8 lignes), 8 points, ligne verticale visible ; flèches : manche 5 (échouait avant `toggleAttribute`) |
+| E25 | « Tout », navigateur | Clic sur « Tout » : acronymes partiels, aucune couleur, adresse `pilotes=tout` ; survol de la ligne du 1er : 1 ligne en avant (P02), son acronyme visible, mis en avant dans l'infobulle ; ↓ : pilote suivant ; cocher un pilote : retour à la sélection |
+| E26 | Fiche écurie, navigateur | 1440 px : onglet « Pilotes et écuries » ; clic sur la 1re écurie → sa fiche (titre = nom, 8 actualités en nouvel onglet, onglet actif) ; 1024 px : onglet « Pilotes » |
 | E15 | Live, onglet caché | Horloge simulée : en 30 s visibles, ≥ 1 statut et ≥ 3 classements ; 2 min cachées → 0 requête ; au retour → 1 statut et 1 classement immédiatement |
 | E16 | Données de secours | Navigateur à New York, `stale_since` 13:05 UTC → « …données du 16/12 à 14:05. » (heure de Paris) |
 | E17 | `theme-color` | Système sombre `#ffffff`/`#121417` ; thème clair forcé → `#ffffff` sur les deux balises (aussi après rechargement) ; retour au système → valeurs d'origine |
@@ -179,6 +198,8 @@ Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément 
 | R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
 | R12 | Faits marquants réels | Dernière course de la saison (temps à l'arrêt entre 1,5 et 6 s) et São Paulo 2023 (voie des stands, après le 1er tour) : valeurs réalistes, pilotes nommés |
 | R15 | Pilotes réels | Saison passée : ≥ 20 pilotes, ≥ 10 écuries classées, écuries dans l'ordre 1, 2, 3 |
+| R16 | Évolution réelle | Saison passée : ≥ 20 manches, ≥ 20 pilotes, dernier point de chaque série = classement |
+| R17 | Fiche écurie réelle | Championne de la saison passée : ≥ 2 pilotes, ≥ 20 GP, Σ points des GP = total constructeurs ; Google Actualités : ≥ 1 article daté, lien https |
 | R14 | Tracé réel | Madring (meeting 1294) : qualification, ≥ 500 points, secteurs dans l'ordre, longueur ≈ 5,4 km |
 | R13 | Fiche pilote réelle | Verstappen 2023 : champion, 19 victoires, 21 podiums, 22 courses ; absences d'Ocon en 2026 comptées ; numéro sans résultat → `null` |
 | R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |

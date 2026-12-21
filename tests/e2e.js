@@ -21,6 +21,7 @@ const env = {
   MOCK_CTRL: fs.mkdtempSync(path.join(os.tmpdir(), 'f1-mock-')),
   F1_CACHE_DIR: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'f1-cache-')), 'openf1'),
   F1_OPENF1_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/v1`,
+  F1_NEWS_BASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
 };
 
 let total = 0;
@@ -33,7 +34,7 @@ function verifier(id, libelle, attendu, obtenu) {
     (ok ? '' : `\n       attendu : ${JSON.stringify(attendu)}\n       obtenu  : ${JSON.stringify(obtenu)}`));
 }
 
-const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', 'championship.php', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', `team.php?year=${ANNEE}&nom=%C3%89curie+1`, 'championship.php', 'championship.php?pilotes=tout', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
   `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(18, 20, 23)';
@@ -101,6 +102,8 @@ const CLAIR = 'rgb(241, 242, 243)';
             return [...document.querySelectorAll(sel)]
               .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
               .filter((el) => !el.classList.contains('visually-hidden') && !dansPhrase(el))
+              // Case à cocher dans son étiquette : la cible est l'étiquette entière
+              .map((el) => (el.matches('input[type=checkbox], input[type=radio]') && el.closest('label')) || el)
               .filter((el) => { const r = el.getBoundingClientRect(); return r.width < 44 || r.height < 44; })
               .map((el) => `${el.tagName.toLowerCase()} « ${el.textContent.trim().slice(0, 20)} »`);
           });
@@ -109,7 +112,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (12 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (14 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
 
@@ -243,7 +246,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         }
         await ctx.close();
       }
-      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (12 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (14 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
     }
 
     // --- E22 Pilotes : barre d'onglets mobile limitée à 5, clic sur un pilote → sa fiche ---
@@ -252,7 +255,7 @@ const CLAIR = 'rgb(241, 242, 243)';
       const p = await ctx.newPage();
       await p.goto(BASE + 'index.php');
       const onglets = await p.$$eval('.site-nav a', (l) => l.filter((a) => a.getBoundingClientRect().width > 0)
-        .map((a) => a.textContent.trim()));
+        .map((a) => a.innerText.trim()));  // texte visible (« Pilotes » seul en mobile)
       const onglet = p.locator('.site-nav a[href="drivers.php"]');
       if (await onglet.count()) { await onglet.click(); await p.waitForLoadState('networkidle'); }
       const premier = p.locator('.driver-card').first();
@@ -283,6 +286,99 @@ const CLAIR = 'rgb(241, 242, 243)';
         await p.close();
       }
       verifier('E23', 'Tablette (660 à 1024 px) : en-tête sans débordement, libellés sur une ligne', [], defauts);
+    }
+
+    // --- E24 Évolution du championnat : choix stable, limite de 8, adresse, infobulle, clavier ---
+    {
+      const p = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
+      await p.goto(BASE + 'championship.php', { waitUntil: 'networkidle' });
+      const etat = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.evo-line.is-selected')]
+        .map((l) => [l.dataset.numero, l.dataset.slot])));
+      const defaut = await etat();
+      const cases = p.locator('input[name="pilotes[]"]');
+      await cases.nth(5).check();              // 6e : emplacement 6
+      await cases.nth(0).uncheck();            // le 1er libère l'emplacement 1, les autres gardent le leur
+      const apres = await etat();
+      for (const k of [6, 7, 8]) await cases.nth(k).check();     // 8 choisis (l'emplacement 1 est repris)
+      await cases.nth(9).click();                                 // 9e : refusé (la case reste décochée)
+      const refus = [await cases.nth(9).isChecked(), (await p.textContent('[data-evo-message]')).trim() !== '',
+        Object.keys(await etat()).length];
+      const url = new URL(p.url()).searchParams.get('pilotes');
+      // Acronymes visibles au bout des lignes = pilotes choisis (mis à jour sans recharger)
+      const etiquettes = await p.evaluate(() => [...document.querySelectorAll('.evo-label')]
+        .filter((t) => t.getBoundingClientRect().width > 0).length);
+      // Survol de la dernière manche, puis flèche gauche au clavier
+      const box = await p.locator('.evo-chart').boundingBox();
+      await p.mouse.move(box.x + box.width * (696 / 760), box.y + box.height / 2);
+      const bulle = await p.evaluate(() => {
+        const vals = [...document.querySelectorAll('.evo-tooltip li strong')].map((s) => parseFloat(s.textContent.replace(',', '.')));
+        return [document.querySelector('.evo-tooltip-titre').textContent.startsWith('Manche 7'), vals.length,
+          vals.every((v, i) => i === 0 || vals[i - 1] >= v), document.querySelectorAll('.evo-dots circle').length,
+          document.querySelector('.evo-crosshair').getBoundingClientRect().height > 0];
+      });
+      await p.focus('[data-evo-graphique]');
+      await p.keyboard.press('ArrowLeft');
+      await p.keyboard.press('ArrowLeft');
+      const clavier = (await p.textContent('.evo-tooltip-titre')).startsWith('Manche 5'); // 7 → 6 → 5
+      verifier('E24', 'Évolution : 5 par défaut ; ajout/retrait sans changer les couleurs des autres ; 9e refusé ; adresse ; infobulle triée ; clavier',
+        [5, true, [false, true, 8], 8, 8, [true, 8, true, 8, true], true],
+        [Object.keys(defaut).length,
+         Object.entries(apres).every(([num, slot]) => defaut[num] === undefined || defaut[num] === slot) && Object.keys(apres).length === 5,
+         refus, url ? url.split(',').length : 0, etiquettes, bulle, clavier]);
+      await p.close();
+    }
+
+    // --- E25 Évolution, « Tout » : toutes les lignes, survol = une ligne en avant, flèches haut/bas ---
+    {
+      const p = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
+      await p.goto(BASE + 'championship.php', { waitUntil: 'networkidle' });
+      const lien = p.locator('[data-evo-preset="tout"]');
+      if (await lien.count()) await lien.click();
+      const etat = await p.evaluate(() => [document.querySelector('.evo-chart').classList.contains('is-tout'),
+        [...document.querySelectorAll('.evo-label')].filter((t) => t.getBoundingClientRect().width > 0).length,
+        document.querySelectorAll('.evo-line.is-selected').length, new URL(location.href).searchParams.get('pilotes')]);
+      // Survol à la hauteur de la ligne du 1er au classement, à la dernière manche
+      const cible = await p.evaluate(() => {
+        const l = document.querySelector('.evo-line[data-numero="12"]');
+        const r = l.getBoundingClientRect();
+        return { x: r.right - 2, y: r.top + 2 };
+      });
+      await p.mouse.move(cible.x, cible.y);
+      await p.waitForTimeout(150);
+      const survol = await p.evaluate(() => [document.querySelectorAll('.evo-line.is-hover').length,
+        document.querySelector('.evo-line.is-hover')?.dataset.numero,
+        document.querySelector('.evo-tooltip li.is-cible')?.textContent.includes('P02'),
+        document.querySelector('.evo-label[data-numero="12"]').getBoundingClientRect().width > 0]);
+      await p.focus('[data-evo-graphique]');
+      await p.keyboard.press('ArrowDown');
+      const bas = await p.evaluate(() => document.querySelector('.evo-line.is-hover')?.dataset.numero);
+      // Cocher un pilote quitte le mode « Tout »
+      await p.locator('input[name="pilotes[]"]').nth(3).check();
+      const sortie = await p.evaluate(() => [document.querySelector('.evo-chart').classList.contains('is-tout'),
+        document.querySelectorAll('.evo-line.is-selected').length]);
+      verifier('E25', 'Évolution « Tout » : acronymes là où il y a la place, aucune couleur ; survol → 1 ligne en avant (P02) et son acronyme ; ↓ → pilote suivant ; cocher → sortie',
+        [[true, true, 0, 'tout'], [1, '12', true, true], true, [false, 1]],
+        [[etat[0], etat[1] >= 1 && etat[1] < 20, etat[2], etat[3]], survol, bas !== undefined && bas !== '12', sortie]);
+      await p.close();
+    }
+
+    // --- E26 Pilotes et écuries → fiche écurie ; libellé de l'onglet selon la largeur ---------
+    {
+      const p = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+      await p.goto(BASE + 'drivers.php', { waitUntil: 'networkidle' });
+      const onglet1440 = (await p.locator('.site-nav a[href="drivers.php"]').innerText()).trim();
+      const lienEcurie = p.locator('.team-card-link').first();
+      const nom = (await lienEcurie.count()) ? (await lienEcurie.innerText()).trim() : null;
+      if (nom) { await lienEcurie.click(); await p.waitForLoadState('networkidle'); }
+      const fiche = await p.evaluate(() => [document.querySelector('h1')?.textContent.trim(),
+        document.querySelectorAll('.news-item').length,
+        [...document.querySelectorAll('.news-link')].every((a) => a.target === '_blank' && a.rel === 'noopener noreferrer'),
+        document.querySelector('.site-nav a[aria-current="page"]')?.getAttribute('href')]);
+      await p.setViewportSize({ width: 1024, height: 900 });
+      const onglet1024 = (await p.locator('.site-nav a[href="drivers.php"]').innerText()).trim();
+      verifier('E26', 'Pilotes et écuries : clic sur une écurie → sa fiche (8 actualités, nouvel onglet), onglet « Pilotes et écuries » / « Pilotes » à 1024 px',
+        ['Pilotes et écuries', [nom, 8, true, 'drivers.php'], 'Pilotes'], [onglet1440, fiche, onglet1024]);
+      await p.close();
     }
 
     // --- E15 Live : aucune requête tant que l'onglet est caché, reprise au retour -----

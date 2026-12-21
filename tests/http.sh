@@ -11,6 +11,7 @@ APP_PORT=${APP_PORT:-18090}
 export MOCK_CTRL=$(mktemp -d)
 export F1_CACHE_DIR=$(mktemp -d)/openf1
 export F1_OPENF1_BASE_URL="http://127.0.0.1:$MOCK_PORT/v1"
+export F1_NEWS_BASE_URL="http://127.0.0.1:$MOCK_PORT"   # flux d'actualités fictif (même fausse API)
 APP="http://127.0.0.1:$APP_PORT"
 ANNEE=$(date -u +%Y)
 DERNIER_GP=$((ANNEE * 100 + 9))
@@ -108,13 +109,37 @@ verifier H29 "Fiche pilote : sans numéro → 400, pilote sans résultat → 404
 # --- Page des pilotes ------------------------------------------------------
 pp=$(page "drivers.php?year=$ANNEE")
 ordreCh=$(page "championship.php?year=$ANNEE" | grep -oE 'class="ch-team-name">[^<]+' | sed 's/.*>//' | tr '\n' '|')
-ordreP=$(echo "$pp" | grep -oE 'class="team-card-name">[^<]+' | sed 's/.*>//' | tr '\n' '|')
+ordreP=$(echo "$pp" | grep -oE 'class="team-card-link"[^>]*>[^<]+' | sed 's/.*>//' | tr '\n' '|')
 verifier H31a "Pilotes : 20 liens vers les fiches, 10 écuries dans l'ordre des constructeurs" "20 10 oui" \
   "$(echo "$pp" | grep -oE "href=\"driver\.php\?year=$ANNEE&amp;number=[0-9]+\"" | sort -u | wc -l | tr -d ' ') $(echo "$pp" | grep -c 'class="team-card-name"') $([ -n "$ordreP" ] && [ "$ordreP" = "$ordreCh" ] && echo oui || echo "« $ordreP » ≠ « $ordreCh »")"
+# --- Écuries ------------------------------------------------------------------
+verifier H39 "Pilotes et écuries : titre, 10 liens vers les fiches écurie" "1 1 10" \
+  "$(echo "$pp" | grep -c '<title>Pilotes et écuries') $(echo "$pp" | grep -c '<h1[^>]*>Pilotes et écuries') $(echo "$pp" | grep -oE 'href="team\.php\?year=[0-9]+&amp;nom=[^"]+"' | sort -u | wc -l | tr -d ' ')"
+fe=$(page "team.php?year=$ANNEE&nom=%C3%89curie+1")
+verifier H39b "Fiche Écurie 1 : 200, 2 pilotes, 7 GP, 8 actualités triées, liens sûrs, titre piégé échappé" "200 2 7 8 Article_3 8 0 0 1" \
+  "$(code "team.php?year=$ANNEE&nom=%C3%89curie+1") $(echo "$fe" | grep -oE 'href="driver\.php\?year=[0-9]+&amp;number=[0-9]+"' | sort -u | wc -l | tr -d ' ') $(echo "$fe" | grep -c 'class="team-round"') $(echo "$fe" | grep -c 'class="news-item"') $(echo "$fe" | grep -oE 'class="news-link"[^>]*>Article [0-9]+' | head -1 | grep -oE 'Article [0-9]+' | tr ' ' _) $(echo "$fe" | grep -c 'target="_blank" rel="noopener noreferrer"') $(echo "$fe" | grep -c 'javascript:') $(echo "$fe" | grep -c '<script>alert') $(echo "$fe" | grep -c '&lt;script&gt;alert(1)&lt;/script&gt;')"
+verifier H39c "Fiche écurie : sans nom → 400, inconnue → 404 + message, nom piégé jamais renvoyé tel quel" "400 404 1 0" \
+  "$(code "team.php?year=$ANNEE") $(code "team.php?year=$ANNEE&nom=Inconnue") $(page "team.php?year=$ANNEE&nom=Inconnue" | grep -c 'Aucune écurie') $(page "team.php?year=$ANNEE&nom=%3Cscript%3Ex%3C%2Fscript%3E" | grep -c '<script>x')"
+touch "$MOCK_CTRL/news_down"
+verifier H39d "Flux d'actualités en panne : page 200, message, le reste de la fiche affiché" "200 1 2" \
+  "$(code "team.php?year=$ANNEE&nom=%C3%89curie+2") $(page "team.php?year=$ANNEE&nom=%C3%89curie+2" | grep -c 'actualités ne sont pas disponibles') $(page "team.php?year=$ANNEE&nom=%C3%89curie+2" | grep -oE 'href="driver\.php\?year=[0-9]+&amp;number=[0-9]+"' | sort -u | wc -l | tr -d ' ')"
+rm -f "$MOCK_CTRL/news_down"
 verifier H31e "Onglet « Pilotes » : sur toutes les pages, actif sur la liste et sur une fiche" "11 1 1" \
   "$(for p in $PAGES; do page "$p" | grep -c 'href="drivers.php"'; done | awk '{t+=$1} END{print t}') $(echo "$pp" | grep -c 'href="drivers.php" aria-current="page"') $(page "driver.php?year=$ANNEE&number=12" | grep -c 'href="drivers.php" aria-current="page"')"
 verifier H31f "Pilotes : saison invalide ignorée (200), fiche → retour vers la liste de sa saison" "200 1" \
   "$(code 'drivers.php?year=abc') $(page "driver.php?year=$ANNEE&number=12" | grep -c "class=\"back-link\" href=\"drivers.php?year=$ANNEE\"")"
+# --- Évolution du championnat (graphique) -------------------------------------
+ch() { page "championship.php?year=$ANNEE$1"; }
+sel() { grep -o 'class="evo-line is-selected"' | wc -l | tr -d ' '; }
+verifier H38 "Évolution : 20 lignes, 5 pilotes mis en avant par défaut, tableau de 20 pilotes × 7 manches" "20 5 20 140" \
+  "$(ch '' | grep -c '<path class="evo-line') $(ch '' | sel) $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<th scope="row"') $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<td class="rt-num"')"
+verifier H38b "Évolution : choix par l'adresse, valeurs inconnues ignorées, 8 au plus, vide = aucun, formulaire sans JS" "2 1 8 0 2" \
+  "$(ch '&pilotes=12,30' | sel) $(ch '&pilotes=99,abc,12' | sel) $(ch '&pilotes=11,12,13,14,15,16,17,18,19,20' | sel) $(ch '&pilotes=' | sel) $(ch '&pilotes%5B%5D=12&pilotes%5B%5D=13' | sel)"
+verifier H38c "Évolution : couleurs dans l'ordre du choix (n° 30 → 1, n° 12 → 2)" '30:1 12:2 ' \
+  "$(ch '&pilotes=30,12' | grep -oE 'data-numero="[0-9]+"[^>]*data-slot="[0-9]"' | sed -E 's/data-numero="([0-9]+)".*data-slot="([0-9])"/\1:\2/' | sort -t: -k2 | tr '\n' ' ')"
+nbEtiq=$(ch '&pilotes=tout' | grep -o '<text class="evo-label"[^>]*>' | grep -vc ' hidden')
+verifier H38d "Évolution « Tout » : ?pilotes=tout → toutes les lignes, acronymes là où il y a la place (1 à 19), aucune couleur, lien « Tout »" "1 oui 0 1" \
+  "$(ch '&pilotes=tout' | grep -c 'class="evo-chart is-tout"') $([ "$nbEtiq" -ge 1 ] && [ "$nbEtiq" -lt 20 ] && echo oui || echo "$nbEtiq") $(ch '&pilotes=tout' | sel) $(ch '' | grep -c 'pilotes=tout#evolution')"
 verifier H30 "OpenF1 « No results found » (404) traité comme une liste vide : saison sans GP → 200 et []" '200 {"data":[],"error":null}' \
   "$(code 'api/meetings.php?year=2031') $(page 'api/meetings.php?year=2031')"
 

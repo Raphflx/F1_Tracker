@@ -258,6 +258,153 @@ function circuit_svg(array $trace, float $rotation = 0.0): string
 }
 
 /**
+ * Positions verticales d'étiquettes sans chevauchement (fonction pure) : chaque étiquette
+ * reste au plus près de sa position voulue, à $ecart au moins de ses voisines, entre $haut
+ * et $bas. $ys : [clé => y voulu] ; renvoie [clé => y placé] (mêmes clés).
+ */
+function labels_layout(array $ys, float $ecart, float $haut, float $bas): array
+{
+    asort($ys);
+    $cles = array_keys($ys);
+    $pos  = array_values($ys);
+    $n = count($pos);
+    for ($i = 0; $i < $n; $i++) {           // de haut en bas : pousser vers le bas
+        $pos[$i] = max($pos[$i], $haut, $i > 0 ? $pos[$i - 1] + $ecart : $haut);
+    }
+    for ($i = $n - 1; $i >= 0; $i--) {      // puis remonter ce qui dépasse en bas
+        $pos[$i] = min($pos[$i], $i < $n - 1 ? $pos[$i + 1] - $ecart : $bas);
+    }
+    return array_combine($cles, $pos);
+}
+
+/**
+ * Étiquettes directes sélectives (fonction pure, mode « Tout » du graphique) : chaque
+ * étiquette reste exactement à sa position voulue, et seulement s'il y a la place. Les clés
+ * sont essayées dans l'ordre de $ys (priorité : ordre du classement) ; une étiquette à moins
+ * de $ecart d'une étiquette déjà gardée est écartée. Renvoie [clé => y] des étiquettes gardées.
+ */
+function labels_select(array $ys, float $ecart): array
+{
+    $gardees = [];
+    foreach ($ys as $cle => $y) {
+        foreach ($gardees as $autre) {
+            if (abs($autre - $y) < $ecart) continue 2;
+        }
+        $gardees[$cle] = $y;
+    }
+    return $gardees;
+}
+
+/**
+ * Graphique de l'évolution du championnat des pilotes (SVG en ligne, championship.php),
+ * selon la méthode « mise en avant + contexte » : chaque pilote est une fine ligne grise,
+ * les pilotes choisis ($choix : [numéro => emplacement 1..8]) prennent une couleur de la
+ * palette catégorielle (--serie-1…8, validée en clair et en sombre) et leur acronyme au bout
+ * de la ligne (l'identité ne repose jamais sur la couleur seule). Couleurs, épaisseurs et
+ * survol : style.css et script/championship-chart.js (données lues dans data-points).
+ * $manches : rounds de f1_get_championship_progression() ; $pilotes : ses drivers.
+ * $tout : mode « Tout » : toutes les lignes à la même encre, toutes étiquetées (jamais 25
+ * couleurs) ; le survol met une ligne en avant (script/championship-chart.js).
+ */
+function championship_chart_svg(array $manches, array $pilotes, array $choix, bool $tout = false): string
+{
+    if ($tout) {
+        $choix = [];
+    }
+    [$W, $H] = [760, 400];
+    [$g, $d, $h, $b] = [44, 64, 14, 34];    // marges : gauche (axe), droite (étiquettes), haut, bas
+    $largeur = $W - $g - $d;
+    $hauteur = $H - $h - $b;
+    $n = count($manches);
+    $max = 0.0;
+    foreach ($pilotes as $p) {
+        foreach ($p['serie'] as $v) $max = max($max, (float)$v);
+    }
+    // Graduation « ronde » : 4 à 6 lignes
+    $pas = 1;
+    foreach ([5, 10, 25, 50, 100, 150, 200, 250, 500, 1000] as $candidat) {
+        $pas = $candidat;
+        if ($max / $candidat <= 6) break;
+    }
+    $haut = max($pas, ceil($max / $pas) * $pas);
+    $x = static fn(int $i): float => $g + ($n > 1 ? $i * $largeur / ($n - 1) : $largeur / 2);
+    $y = static fn(float $v): float => $h + $hauteur * (1 - $v / $haut);
+    $f = static fn(float $v): string => rtrim(rtrim(sprintf('%.1f', $v), '0'), '.');
+
+    $svg = [sprintf('<svg class="evo-chart%s" viewBox="0 0 %d %d" data-gauche="%d" data-droite="%d" data-haut="%d" data-bas="%d" data-max="%s" data-manches="%s" data-noms="%s" aria-hidden="true" focusable="false">',
+        $tout ? ' is-tout' : '', $W, $H, $g, $W - $d, $h, $H - $b, $f($haut),
+        implode('|', array_map(static fn($m) => (int)$m['round'], $manches)),
+        htmlspecialchars(implode('|', array_map(static fn($m) => str_replace('|', ' ', (string)$m['meeting_name']), $manches)), ENT_QUOTES))];
+
+    // Grille et axes (traits fins, discrets)
+    $svg[] = '<g class="evo-grid">';
+    for ($v = 0; $v <= $haut; $v += $pas) {
+        $svg[] = sprintf('<line x1="%d" x2="%d" y1="%s" y2="%s"/><text class="evo-axis" x="%d" y="%s" text-anchor="end">%s</text>',
+            $g, $W - $d, $f($y($v)), $f($y($v)), $g - 8, $f($y($v) + 4), $f($v));
+    }
+    foreach ($manches as $i => $m) {
+        $svg[] = sprintf('<text class="evo-axis" x="%s" y="%d" text-anchor="middle">%d</text>', $f($x($i)), $H - $b + 18, (int)$m['round']);
+    }
+    $svg[] = sprintf('<text class="evo-axis evo-axis-title" x="%s" y="%d" text-anchor="middle">Manche</text>', $f($g + $largeur / 2), $H - 2);
+    $svg[] = '</g>';
+
+    // Lignes : contexte d'abord, pilotes choisis par-dessus
+    $tri = $pilotes;
+    usort($tri, static fn($a, $b2) => isset($choix[(int)$a['key']]) <=> isset($choix[(int)$b2['key']]));
+    $svg[] = '<g class="evo-lines">';
+    $fins = [];
+    foreach ($tri as $p) {
+        $num = (int)$p['key'];
+        $chemin = '';
+        $dernier = null;
+        foreach ($p['serie'] as $i => $v) {
+            if ($v === null) continue;
+            $chemin .= ($chemin === '' ? 'M' : 'L') . $f($x($i)) . ' ' . $f($y((float)$v));
+            $dernier = [$i, (float)$v];
+        }
+        if ($chemin === '') continue;
+        $slot = $choix[$num] ?? null;
+        $svg[] = sprintf('<path class="evo-line%s" d="%s" data-numero="%d" data-acronyme="%s" data-nom="%s" data-points="%s"%s/>',
+            $slot ? ' is-selected' : '', $chemin, $num, htmlspecialchars((string)$p['acronym'], ENT_QUOTES),
+            htmlspecialchars((string)$p['name'], ENT_QUOTES),
+            implode(',', array_map(static fn($v) => $v === null ? '' : $f((float)$v), $p['serie'])),
+            $slot ? ' data-slot="' . (int)$slot . '"' : '');
+        $fins[$num] = $dernier;
+    }
+    $svg[] = '</g>';
+
+    // Acronymes : pilotes choisis → au bout de leur ligne, écartés s'ils se chevauchent ;
+    // mode « Tout » → seulement là où il y a la place (dans l'ordre du classement), sans
+    // déplacement ; les lignes groupées restent identifiables au survol et dans l'infobulle
+    $voulus = [];
+    foreach ($pilotes as $p) {
+        $num = (int)$p['key'];
+        if (isset($fins[$num]) && ($tout || isset($choix[$num]))) $voulus[$num] = $y($fins[$num][1]);
+    }
+    $places = $tout ? labels_select($voulus, 14) : labels_layout($voulus, 14, $h + 4, $H - $b);
+    $svg[] = '<g class="evo-labels">';
+    foreach ($tri as $p) {
+        $num = (int)$p['key'];
+        if (!isset($fins[$num])) continue;
+        // Trait de rappel de la fin de la ligne vers son acronyme, quand celui-ci a été déplacé
+        $yFin = $y($fins[$num][1]);
+        $yEtiq = $places[$num] ?? $yFin;
+        $svg[] = sprintf('<line class="evo-leader" x1="%s" y1="%s" x2="%s" y2="%s" data-numero="%d"%s/>',
+            $f($x($fins[$num][0]) + 1), $f($yFin), $f($x($fins[$num][0]) + 6), $f($yEtiq), $num,
+            isset($choix[$num]) && abs($yEtiq - $yFin) > 3 ? '' : ' hidden');
+        $svg[] = sprintf('<text class="evo-label" x="%s" y="%s" data-numero="%d"%s>%s</text>',
+            $f($x($fins[$num][0]) + 8), $f(($places[$num] ?? $y($fins[$num][1])) + 4), $num,
+            isset($places[$num]) ? '' : ' hidden', htmlspecialchars((string)$p['acronym'], ENT_QUOTES));
+    }
+    $svg[] = '</g>';
+
+    // Survol (script/championship-chart.js) : ligne verticale et points de la manche visée
+    $svg[] = sprintf('<line class="evo-crosshair" y1="%d" y2="%d" hidden/><g class="evo-dots"></g>', $h, $H - $b);
+    $svg[] = '</svg>';
+    return implode("\n", $svg) . "\n";
+}
+
+/**
  * Icône (trait 1,5 px, 16 px) en SVG inline : pas de dépendance externe (CSP 'self').
  * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon' | 'home' | 'calendar' | 'helmet' | 'trophy' | 'timer' | 'info' | 'refresh' | 'list'
  */
