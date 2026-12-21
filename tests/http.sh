@@ -105,6 +105,16 @@ verifier H28 "Fiche P20 (n° 30) : 7 abandons ; liens vers les fiches depuis le 
   "$(page "driver.php?year=$ANNEE&number=30" | grep -A2 '>Abandons</dt>' | grep -o 'ds-value">[0-9]*' | grep -o '[0-9]*$') $(page championship.php | grep -c 'href="driver.php?year=') $([ "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'href="driver.php?year=')" -ge 20 ] && echo 1)"
 verifier H29 "Fiche pilote : sans numéro → 400, pilote sans résultat → 404 + message" "400 404 1" \
   "$(code driver.php) $(code "driver.php?year=$ANNEE&number=99") $(page "driver.php?year=$ANNEE&number=99" | grep -c 'Aucun résultat pour ce pilote')"
+# --- Page des pilotes ------------------------------------------------------
+pp=$(page "drivers.php?year=$ANNEE")
+ordreCh=$(page "championship.php?year=$ANNEE" | grep -oE 'class="ch-team-name">[^<]+' | sed 's/.*>//' | tr '\n' '|')
+ordreP=$(echo "$pp" | grep -oE 'class="team-card-name">[^<]+' | sed 's/.*>//' | tr '\n' '|')
+verifier H31a "Pilotes : 20 liens vers les fiches, 10 écuries dans l'ordre des constructeurs" "20 10 oui" \
+  "$(echo "$pp" | grep -oE "href=\"driver\.php\?year=$ANNEE&amp;number=[0-9]+\"" | sort -u | wc -l | tr -d ' ') $(echo "$pp" | grep -c 'class="team-card-name"') $([ -n "$ordreP" ] && [ "$ordreP" = "$ordreCh" ] && echo oui || echo "« $ordreP » ≠ « $ordreCh »")"
+verifier H31e "Onglet « Pilotes » : sur toutes les pages, actif sur la liste et sur une fiche" "11 1 1" \
+  "$(for p in $PAGES; do page "$p" | grep -c 'href="drivers.php"'; done | awk '{t+=$1} END{print t}') $(echo "$pp" | grep -c 'href="drivers.php" aria-current="page"') $(page "driver.php?year=$ANNEE&number=12" | grep -c 'href="drivers.php" aria-current="page"')"
+verifier H31f "Pilotes : saison invalide ignorée (200), fiche → retour vers la liste de sa saison" "200 1" \
+  "$(code 'drivers.php?year=abc') $(page "driver.php?year=$ANNEE&number=12" | grep -c "class=\"back-link\" href=\"drivers.php?year=$ANNEE\"")"
 verifier H30 "OpenF1 « No results found » (404) traité comme une liste vide : saison sans GP → 200 et []" '200 {"data":[],"error":null}' \
   "$(code 'api/meetings.php?year=2031') $(page 'api/meetings.php?year=2031')"
 

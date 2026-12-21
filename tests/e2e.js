@@ -33,7 +33,7 @@ function verifier(id, libelle, attendu, obtenu) {
     (ok ? '' : `\n       attendu : ${JSON.stringify(attendu)}\n       obtenu  : ${JSON.stringify(obtenu)}`));
 }
 
-const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'championship.php', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
+const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', 'championship.php', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
   `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(18, 20, 23)';
@@ -109,7 +109,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (11 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (12 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
 
@@ -243,7 +243,46 @@ const CLAIR = 'rgb(241, 242, 243)';
         }
         await ctx.close();
       }
-      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (11 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (12 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+    }
+
+    // --- E22 Pilotes : barre d'onglets mobile limitée à 5, clic sur un pilote → sa fiche ---
+    {
+      const ctx = await navigateur.newContext({ viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true });
+      const p = await ctx.newPage();
+      await p.goto(BASE + 'index.php');
+      const onglets = await p.$$eval('.site-nav a', (l) => l.filter((a) => a.getBoundingClientRect().width > 0)
+        .map((a) => a.textContent.trim()));
+      const onglet = p.locator('.site-nav a[href="drivers.php"]');
+      if (await onglet.count()) { await onglet.click(); await p.waitForLoadState('networkidle'); }
+      const premier = p.locator('.driver-card').first();
+      const nom = premier.locator('.driver-card-name');
+      const attendu = (await nom.count()) ? (await nom.textContent()).trim() : null;
+      if (attendu) { await premier.click(); await p.waitForLoadState('networkidle'); }
+      verifier('E22', 'Mobile : 5 onglets dont « Pilotes » ; liste → clic sur le 1er pilote → sa fiche',
+        [['Accueil', 'Calendrier', 'Pilotes', 'Championnat', 'Live timing'], true],
+        [onglets, attendu !== null && (await p.textContent('h1')).trim() === attendu]);
+      await ctx.close();
+    }
+
+    // --- E23 Tablette : l'en-tête (marque, 6 liens, outils) tient sans débordement ni retour à la ligne ---
+    {
+      const defauts = [];
+      for (const largeur of [660, 768, 900, 1024]) {
+        const p = await navigateur.newPage({ viewport: { width: largeur, height: 600 } });
+        await p.goto(BASE + 'drivers.php', { waitUntil: 'networkidle' });
+        const r = await p.evaluate(() => {
+          const entete = document.querySelector('.site-header-inner');
+          const liens = [...document.querySelectorAll('.site-nav a')].filter((a) => a.getBoundingClientRect().width > 0);
+          return { coupe: entete.scrollWidth > entete.clientWidth || document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            surDeuxLignes: liens.filter((a) => a.querySelector('span').getClientRects().length > 1
+              || a.querySelector('span').getBoundingClientRect().height > 30).map((a) => a.textContent.trim()) };
+        });
+        if (r.coupe) defauts.push(`${largeur} px : en-tête coupé`);
+        r.surDeuxLignes.forEach((t) => defauts.push(`${largeur} px : « ${t} » sur deux lignes`));
+        await p.close();
+      }
+      verifier('E23', 'Tablette (660 à 1024 px) : en-tête sans débordement, libellés sur une ligne', [], defauts);
     }
 
     // --- E15 Live : aucune requête tant que l'onglet est caché, reprise au retour -----

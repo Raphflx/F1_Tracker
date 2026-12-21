@@ -72,6 +72,18 @@ verifier('U6c', 'Plan SVG : cadre 1080 × 608, piste, 3 secteurs colorés, 3 ét
      preg_match_all('/<polyline[^>]+stroke="(#e10600|#2ba7e0|#f5c400)"/', $svg),
      substr_count($svg, 'rx="6"'), substr_count($svg, 'width="6" height="6"'),
      preg_match_all('/<script|<text|<foreignObject|href=|\son[a-z]+=/i', $svg)]);
+// Pilotes par écurie : écuries dans l'ordre des constructeurs (sans classement : à la fin),
+// pilotes dans l'ordre du championnat, sans écurie → « Écurie inconnue »
+$groupes = function_exists('drivers_by_team') ? drivers_by_team([
+    ['key' => 1, 'team' => 'X', 'position' => 3, 'team_colour' => '#111111'],
+    ['key' => 2, 'team' => 'Y', 'position' => 1, 'team_colour' => '#222222'],
+    ['key' => 3, 'team' => 'X', 'position' => 2, 'team_colour' => '#111111'],
+    ['key' => 4, 'team' => '', 'position' => null],
+], [['key' => 'Y', 'position' => 1, 'points' => 50.0, 'team_colour' => '#222222'],
+    ['key' => 'X', 'position' => 2, 'points' => 30.0, 'team_colour' => '#111111']]) : [];
+verifier('U7c', 'Pilotes par écurie : ordre des constructeurs puis du championnat, écurie inconnue à la fin',
+    [['Y', 1, [2]], ['X', 2, [3, 1]], ['Écurie inconnue', null, [4]]],
+    array_map(static fn($g) => [$g['team'], $g['position'], array_column($g['drivers'], 'key')], $groupes));
 verifier('U7', 'Drapeaux depuis le code pays OpenF1',
     ['img/drapeaux/it.webp', 'img/drapeaux/ae.webp', null, null],
     [country_flag_path('ITA'), country_flag_path('UAE'), country_flag_path('XXX'), country_flag_path('../../etc')]);

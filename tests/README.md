@@ -32,6 +32,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U6 | Plans de circuit | `yas-marina-circuit` → `img/circuits/yas-marina-circuit.svg`, inconnu → `null` |
 | U6b | Tracé (`circuit_trace_compute`) | Cercle de 1 257 m en 100 s : ~209 points (un tous les 6 m), limites de secteur à 30 % et 65 % ; 15 s sans position (trou de 190 m) → `null` (échouait avant la vérification sur les positions brutes) ; moins de 100 positions → `null` |
 | U6c | Plan SVG (`circuit_svg`) | Cadre 1080 × 608, une piste, 3 lignes de secteur aux bonnes couleurs, 3 étiquettes « SECTEUR n », damier de 12 cases ; aucun `<script>`, `<text>`, `<foreignObject>`, lien ni gestionnaire d'événement |
+| U7c | Pilotes par écurie (`drivers_by_team`) | Écuries dans l'ordre des constructeurs (Y, X), pilotes dans l'ordre du championnat (3 avant 1), pilote sans écurie → « Écurie inconnue » en dernier |
 | U7 | Drapeaux | `ITA` → `it.webp`, `UAE` → `ae.webp`, `XXX` ou `../../etc` → `null` |
 | U7b | `asset()` | `style.css` → `style.css?v=<date de modification>`, fichier absent → chemin inchangé |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
@@ -81,6 +82,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H27 | Fiche pilote (P02) | 1er au championnat, 3 victoires, 7 podiums, 0 pole, 0 abandon, sur 7 courses |
 | H28 | Fiche pilote (P20) et liens | 7 abandons ; liens vers les fiches depuis le championnat (20) et depuis les résultats d'un GP |
 | H29 | Fiche pilote, erreurs | Sans numéro → 400 ; pilote sans résultat → 404 et message |
+| H31a | Page des pilotes | 20 liens vers les fiches, 10 écuries, dans le même ordre que le championnat des constructeurs |
+| H31e | Onglet « Pilotes » | Présent sur les 11 pages, actif sur la liste et sur une fiche pilote |
+| H31f | Saison invalide, retour | `?year=abc` → 200 (saison par défaut) ; la fiche renvoie vers la liste de sa saison |
 | H30 | OpenF1 « No results found » (404) | Traité comme une liste vide : saison sans GP → 200 et `[]` (avant la correction, H3, H3i et H21 échouaient aussi) |
 | H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
 | H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
@@ -128,6 +132,8 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
 | E13 | Focus non masqué (WCAG 2.4.11) | À 375 px, 60 tabulations sur 5 pages (championnat, fiche pilote, calendrier, résultats, live) : aucun élément focalisé ne chevauche la barre d'onglets ni la barre d'actions collante du live |
 | E14 | axe-core | 0 défaut sur les 11 pages, en clair à 1440 px et en sombre à 375 px, blocs `<details>` ouverts |
+| E22 | Pilotes en mobile | Barre d'onglets : Accueil, Calendrier, Pilotes, Championnat, Live timing (5, sans Crédits) ; onglet → liste → clic sur le 1er pilote → sa fiche (titre = son nom) |
+| E23 | En-tête sur tablette | 660, 768, 900 et 1024 px : pas de débordement, aucun libellé sur deux lignes (échouait à 660 et 768 px avant la barre d'onglets jusqu'à 760 px) |
 | E15 | Live, onglet caché | Horloge simulée : en 30 s visibles, ≥ 1 statut et ≥ 3 classements ; 2 min cachées → 0 requête ; au retour → 1 statut et 1 classement immédiatement |
 | E16 | Données de secours | Navigateur à New York, `stale_since` 13:05 UTC → « …données du 16/12 à 14:05. » (heure de Paris) |
 | E17 | `theme-color` | Système sombre `#ffffff`/`#121417` ; thème clair forcé → `#ffffff` sur les deux balises (aussi après rechargement) ; retour au système → valeurs d'origine |
@@ -172,6 +178,7 @@ Chaque couple texte/fond (dont le vert des places gagnées) et chaque élément 
 | R9 | Championnat de la saison en cours | Points décroissants, leader à 0, tous les pilotes nommés (même ceux absents du dernier GP), au moins 10 constructeurs |
 | R10 | Championnat 2023 après São Paulo | Verstappen 1er, +33 points (sprint + course) |
 | R12 | Faits marquants réels | Dernière course de la saison (temps à l'arrêt entre 1,5 et 6 s) et São Paulo 2023 (voie des stands, après le 1er tour) : valeurs réalistes, pilotes nommés |
+| R15 | Pilotes réels | Saison passée : ≥ 20 pilotes, ≥ 10 écuries classées, écuries dans l'ordre 1, 2, 3 |
 | R14 | Tracé réel | Madring (meeting 1294) : qualification, ≥ 500 points, secteurs dans l'ordre, longueur ≈ 5,4 km |
 | R13 | Fiche pilote réelle | Verstappen 2023 : champion, 19 victoires, 21 podiums, 22 courses ; absences d'Ocon en 2026 comptées ; numéro sans résultat → `null` |
 | R11 | Agenda de la saison réelle | Une entrée par session, sessions annulées marquées, lignes de 75 octets maximum |

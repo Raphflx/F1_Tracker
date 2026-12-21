@@ -259,7 +259,7 @@ function circuit_svg(array $trace, float $rotation = 0.0): string
 
 /**
  * Icône (trait 1,5 px, 16 px) en SVG inline : pas de dépendance externe (CSP 'self').
- * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon' | 'home' | 'calendar' | 'trophy' | 'timer' | 'info' | 'refresh' | 'list'
+ * $name : 'chevron-left' | 'chevron-right' | 'expand' | 'sun' | 'moon' | 'home' | 'calendar' | 'helmet' | 'trophy' | 'timer' | 'info' | 'refresh' | 'list'
  */
 function icon(string $name): string
 {
@@ -271,6 +271,7 @@ function icon(string $name): string
         'moon'          => '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z"/>',
         'home'          => '<path d="M2.5 7 8 2.5 13.5 7v6a.5.5 0 0 1-.5.5H10v-4H6v4H3a.5.5 0 0 1-.5-.5Z"/>',
         'calendar'      => '<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+        'helmet'        => '<path d="M2.5 12V9.5a5.5 5.5 0 0 1 11 0v1a1.5 1.5 0 0 1-1.5 1.5Z"/><path d="M8.5 6.5h4.6M8.5 6.5V9h5"/>',
         'trophy'        => '<path d="M5 2.5h6v3.5a3 3 0 0 1-6 0Z"/><path d="M5 4H3a2 2 0 0 0 2 3M11 4h2a2 2 0 0 1-2 3M8 9v3M5.5 13.5h5"/>',
         'timer'         => '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 1.5h3"/>',
         'info'          => '<circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5h.01"/>',
