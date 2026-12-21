@@ -194,6 +194,13 @@ verifier('R15', 'Pilotes de la saison passée : ≥ 20 pilotes, ≥ 10 écuries 
     [$nbPilotes >= 20, count(array_filter($pilotesSaison['teams'], static fn($e) => $e['position'] !== null)) >= 10,
      array_slice(array_column($pilotesSaison['teams'], 'position'), 0, 3) === [1, 2, 3]]);
 
+// Évolution du championnat : points finaux de chaque série = classement, une valeur par manche
+$evo = f1_get_championship_progression($annee - 1);
+$ecarts = array_filter($evo['drivers'], static fn($p) => (float)end($p['serie']) !== (float)$p['points']
+    || count($p['serie']) !== count($evo['rounds']));
+verifier('R16', 'Évolution réelle (saison passée) : ≥ 20 manches, ≥ 20 pilotes, dernier point de chaque série = classement',
+    [true, true, []], [count($evo['rounds']) >= 20, count($evo['drivers']) >= 20, array_column($ecarts, 'acronym')]);
+
 printf("\nDurée (cache vide, API réelle) : %.1f s\n", microtime(true) - $t0);
 printf("%d tests, %d échec(s)\n", $total, $echecs);
 exit($echecs > 0 ? 1 : 0);

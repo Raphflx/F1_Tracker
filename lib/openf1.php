@@ -981,6 +981,98 @@ function f1_get_championship(int $year, ?int $meetingKey = null): array
 }
 
 /**
+ * Évolution du championnat des pilotes, manche par manche (fonction pure).
+ * $lignes : `championship_drivers` de toute la saison (une ligne par pilote et par séance
+ * qui compte : course, et sprint les week-ends qui en ont) ; $manches : Grands Prix courus
+ * dans l'ordre ([meeting_key, …]). Pour chaque manche, la dernière séance du week-end
+ * (sprint compris) donne les points et la place. Un pilote absent d'une manche garde ses
+ * points et sa place précédents ; avant sa première apparition : null (pas de ligne).
+ * Renvoie [numéro => ['points' => [...], 'positions' => [...]]] (un indice par manche).
+ */
+function championship_progression_compute(array $lignes, array $manches): array
+{
+    $derniere = []; // meeting_key => session_key de la dernière séance du week-end
+    foreach ($lignes as $l) {
+        $mk = (int)($l['meeting_key'] ?? 0);
+        $derniere[$mk] = max($derniere[$mk] ?? 0, (int)($l['session_key'] ?? 0));
+    }
+    $parManche = [];
+    foreach ($lignes as $l) {
+        $mk = (int)($l['meeting_key'] ?? 0);
+        $n  = (int)($l['driver_number'] ?? 0);
+        if ($n > 0 && (int)($l['session_key'] ?? 0) === $derniere[$mk]) {
+            $parManche[$mk][$n] = [(float)($l['points_current'] ?? 0), isset($l['position_current']) ? (int)$l['position_current'] : null];
+        }
+    }
+
+    $series = [];
+    foreach ($manches as $i => $mk) {
+        foreach ($parManche[(int)$mk] ?? [] as $n => [$pts, $pos]) {
+            $series[$n] ??= ['points' => array_fill(0, count($manches), null), 'positions' => array_fill(0, count($manches), null)];
+            $series[$n]['points'][$i] = $pts;
+            $series[$n]['positions'][$i] = $pos;
+        }
+    }
+    // Absent d'une manche après sa première apparition : valeurs reprises de la précédente
+    foreach ($series as &$s) {
+        for ($i = 1, $c = count($manches); $i < $c; $i++) {
+            if ($s['points'][$i] === null && $s['points'][$i - 1] !== null) {
+                $s['points'][$i] = $s['points'][$i - 1];
+                $s['positions'][$i] = $s['positions'][$i - 1];
+            }
+        }
+    }
+    unset($s);
+    return $series;
+}
+
+/**
+ * Évolution du championnat des pilotes jusqu'au Grand Prix affiché (championship.php) :
+ *   rounds[]  : round, meeting_key, meeting_name
+ *   drivers[] : pilotes du classement affiché (même ordre, mêmes champs), plus serie[]
+ *               (points cumulés) et serie_positions[] : un indice par manche, null avant
+ *               leur première course
+ * Un seul appel OpenF1 pour la saison (`championship_drivers` filtré sur les numéros de
+ * Grand Prix), refiltré sur les manches de la saison. Même cache que le championnat.
+ */
+function f1_get_championship_progression(int $year, ?int $meetingKey = null): array
+{
+    $championnat = f1_get_championship($year, $meetingKey);
+    $vide = ['year' => $year, 'rounds' => [], 'drivers' => []];
+    if (!$championnat['drivers'] || !$championnat['meeting']) {
+        return $vide;
+    }
+    // Manches jusqu'à celle du classement affiché
+    $manches = [];
+    foreach ($championnat['meetings'] as $m) {
+        $manches[] = $m;
+        if ($m['meeting_key'] === $championnat['meeting']['meeting_key']) break;
+    }
+    $cles = array_map(static fn($m) => (int)$m['meeting_key'], $manches);
+
+    // Saison finie, ou classement d'une manche passée : plus rien ne bouge
+    $derniere = end($championnat['meetings']);
+    $ttl = $championnat['complete'] || $derniere['meeting_key'] !== $championnat['meeting']['meeting_key'] ? CACHE_TTL_FINISHED : 600;
+    $lignes = array_filter(
+        openf1_get(sprintf('championship_drivers?meeting_key>=%d&meeting_key<=%d', min($cles), max($cles)), $ttl),
+        static fn($l) => in_array((int)($l['meeting_key'] ?? 0), $cles, true)
+    );
+    $series = championship_progression_compute(array_values($lignes), $cles);
+
+    $pilotes = [];
+    foreach ($championnat['drivers'] as $d) {
+        if (!isset($series[(int)$d['key']])) continue;
+        $s = $series[(int)$d['key']];
+        $pilotes[] = $d + ['serie' => $s['points'], 'serie_positions' => $s['positions']];
+    }
+    return [
+        'year'    => $year,
+        'rounds'  => $manches,
+        'drivers' => $pilotes,
+    ];
+}
+
+/**
  * Pilotes regroupés par écurie (fonction pure, page des pilotes).
  * $pilotes : lignes de f1_get_championship()['drivers'] (key = numéro, name, acronym, team,
  * team_colour, position, points) ; $ecuries : ['teams'] (key = nom, position, points).

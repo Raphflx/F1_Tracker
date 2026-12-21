@@ -199,12 +199,23 @@ foreach ($sessions as $s) {
     }
 }
 
+// Classements de toute une plage de Grands Prix (meeting_key>= / <=, comme OpenF1) :
+// on les produit tous, le filtre générique ci-dessous garde la plage demandée
+$championnats = static function (string $type) use ($q, $meetings, $championnat): array {
+    if (isset($q['meeting_key'])) return $championnat((int)$q['meeting_key'], $type);
+    $tout = [];
+    foreach ($meetings as $m) {
+        array_push($tout, ...$championnat((int)$m['meeting_key'], $type));
+    }
+    return $tout;
+};
+
 $reponse = match ($path) {
     '/v1/meetings' => $meetings,
     '/v1/sessions' => $sessions,
     '/v1/session_result' => $resultats,
-    '/v1/championship_drivers' => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'drivers') : [],
-    '/v1/championship_teams'   => isset($q['meeting_key']) ? $championnat((int)$q['meeting_key'], 'teams') : [],
+    '/v1/championship_drivers' => $championnats('drivers'),
+    '/v1/championship_teams'   => $championnats('teams'),
     '/v1/laps', '/v1/pit', '/v1/overtakes' => isset($q['session_key']) && $courseTerminee((int)$q['session_key'])
         ? $faitsCourse(substr($path, 4), (int)$q['session_key']) : [],
     '/v1/drivers'  => isset($q['meeting_key']) && !isset($q['driver_number']) ? $pilotesDuMeeting($q['meeting_key']) : $pilotesSaison,

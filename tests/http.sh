@@ -115,6 +115,15 @@ verifier H31e "Onglet « Pilotes » : sur toutes les pages, actif sur la liste e
   "$(for p in $PAGES; do page "$p" | grep -c 'href="drivers.php"'; done | awk '{t+=$1} END{print t}') $(echo "$pp" | grep -c 'href="drivers.php" aria-current="page"') $(page "driver.php?year=$ANNEE&number=12" | grep -c 'href="drivers.php" aria-current="page"')"
 verifier H31f "Pilotes : saison invalide ignorée (200), fiche → retour vers la liste de sa saison" "200 1" \
   "$(code 'drivers.php?year=abc') $(page "driver.php?year=$ANNEE&number=12" | grep -c "class=\"back-link\" href=\"drivers.php?year=$ANNEE\"")"
+# --- Évolution du championnat (graphique) -------------------------------------
+ch() { page "championship.php?year=$ANNEE$1"; }
+sel() { grep -o 'class="evo-line is-selected"' | wc -l | tr -d ' '; }
+verifier H38 "Évolution : 20 lignes, 5 pilotes mis en avant par défaut, tableau de 20 pilotes × 7 manches" "20 5 20 140" \
+  "$(ch '' | grep -c '<path class="evo-line') $(ch '' | sel) $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<th scope="row"') $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<td class="rt-num"')"
+verifier H38b "Évolution : choix par l'adresse, valeurs inconnues ignorées, 8 au plus, vide = aucun, formulaire sans JS" "2 1 8 0 2" \
+  "$(ch '&pilotes=12,30' | sel) $(ch '&pilotes=99,abc,12' | sel) $(ch '&pilotes=11,12,13,14,15,16,17,18,19,20' | sel) $(ch '&pilotes=' | sel) $(ch '&pilotes%5B%5D=12&pilotes%5B%5D=13' | sel)"
+verifier H38c "Évolution : couleurs dans l'ordre du choix (n° 30 → 1, n° 12 → 2)" '30:1 12:2 ' \
+  "$(ch '&pilotes=30,12' | grep -oE 'data-numero="[0-9]+"[^>]*data-slot="[0-9]"' | sed -E 's/data-numero="([0-9]+)".*data-slot="([0-9])"/\1:\2/' | sort -t: -k2 | tr '\n' ' ')"
 verifier H30 "OpenF1 « No results found » (404) traité comme une liste vide : saison sans GP → 200 et []" '200 {"data":[],"error":null}' \
   "$(code 'api/meetings.php?year=2031') $(page 'api/meetings.php?year=2031')"
 

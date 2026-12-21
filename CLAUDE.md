@@ -52,6 +52,7 @@ F1_Tracker/
 │   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — grandprix.php, championship.php, livetiming.php
 │   ├── highlights.js     # Faits marquants d'une course, chargés en asynchrone, « Réessayer » en cas d'échec (grandprix.php)
 │   ├── copier.js         # Bouton « Copier l'adresse » de l'abonnement à l'agenda (calendar.php)
+│   ├── championship-chart.js # Graphique d'évolution du championnat : choix des pilotes, survol, clavier (championship.php)
 │   └── session-picker.js # Navigation saison > Grand Prix > session (livetiming.php, hors démo)
 ├── tests/              # Tests (unitaires, HTTP, navigateur, contrastes, données réelles) — cf. tests/README.md
 ├── package.json        # Dépendances de développement : axe-core (tests), flag-icons (drapeaux) — bloqué côté web, comme node_modules/
@@ -102,6 +103,7 @@ F1_Tracker/
 | Détail d'un week-end (sessions, horaires) | ✅ Terminé |
 | Résultats des sessions terminées (essais, qualifications, sprint, course) | ✅ Terminé |
 | Championnats pilotes et constructeurs (après chaque Grand Prix, depuis 2023) | ✅ Terminé |
+| Évolution du championnat (graphique des points manche par manche, pilotes au choix) | ✅ Terminé |
 | Ajout à l'agenda (.ics par Grand Prix, abonnement à la saison) | ✅ Terminé |
 | Faits marquants d'une course (meilleur tour, vitesse de pointe, arrêt le plus rapide, dépassements) | ✅ Terminé |
 | Fiche pilote (bilan de saison, résultats Grand Prix par Grand Prix, depuis 2023) | ✅ Terminé |
@@ -173,7 +175,15 @@ F1_Tracker/
 - Service `f1_get_championship($annee, $meetingKey)` : `championship_drivers` et `championship_teams` du Grand Prix choisi (par défaut le dernier couru ; s'il n'est pas encore publié, le précédent), plus `drivers?meeting_key=` pour les noms et couleurs. Les pilotes classés mais absents de ce week-end sont retrouvés par `drivers?driver_number=&meeting_key>=&meeting_key<=` (dernière apparition dans la saison). Cache : 30 j une fois le week-end fini depuis plus de 6 h, sinon 10 min.
 - `championship_standings()` (fonction pure) : un week-end avec sprint a deux sessions ; le départ vient de la première, l'état actuel de la dernière. Les « points ce GP » comptent donc le sprint.
 - Affichage : pilotes (7/12) et constructeurs (5/12) côte à côte, empilés sous 1024 px ; places gagnées ou perdues en flèche + nombre + texte pour les lecteurs d'écran ; points en fine barre `<progress>` proportionnelle au leader (gris, rouge pour le leader, pas de style en ligne) ; « Champion : … » quand la saison est terminée et que la dernière manche est affichée. Données OpenF1 disponibles depuis 2023.
-- Navigation : 5e onglet « Championnat » ; liens depuis le calendrier et depuis les résultats d'un Grand Prix (`?apres=`).
+- Navigation : onglet « Championnat » ; liens depuis le calendrier et depuis les résultats d'un Grand Prix (`?apres=`).
+
+### Évolution du championnat (graphique, `championship.php#evolution`)
+- Service `f1_get_championship_progression($annee, $meetingKey)` : **un seul appel** `championship_drivers?meeting_key>=&meeting_key<=` pour la saison, refiltré sur ses manches, jusqu'au Grand Prix affiché. `championship_progression_compute()` (fonction pure) : dernière séance du week-end (sprint compté), pilote absent → points repris, avant sa première course → `null` (la ligne commence plus tard). Séries rangées dans `serie` / `serie_positions` (la clé `points` reste le total). Cache : 30 j pour une saison finie ou une manche passée, sinon 10 min.
+- Méthode du skill dataviz, « mise en avant + contexte » : plus de 8 séries ne prennent jamais 25 couleurs. Chaque pilote est une fine ligne grise (`--line-strong`) ; les pilotes choisis (5 premiers par défaut, **8 au plus**) prennent une couleur de la palette catégorielle validée (`--serie-1…8`, paliers clairs et sombres dans les blocs de thème ; validateur : tout passe, avertissement de contraste en clair pour 4 teintes → compensé par les acronymes au bout des lignes et le tableau). Pas de couleurs d'écuries (coéquipiers identiques, bleus indiscernables).
+- La couleur suit le pilote, pas son rang : un emplacement reste attribué tant que le pilote est choisi ; un nouvel ajout prend le premier emplacement libre.
+- `championship_chart_svg()` (`lib/text.php`) rend le SVG côté serveur (fonctionne sans JS : formulaire GET `pilotes[]`, liens « Les 5 premiers » / « Aucun ») ; `labels_layout()` (pure) écarte les acronymes de 14 px. `?pilotes=12,63` (ordre = emplacements) ; numéros inconnus ignorés.
+- `script/championship-chart.js` : choix sans recharger, adresse mise à jour (`history.replaceState`), ligne verticale + points + infobulle (valeur en gras, puis pilote ; textes par `textContent`) au survol, au toucher et au clavier (flèches, Échap). Sur un élément SVG, `.hidden` ne marche pas : `toggleAttribute('hidden')`.
+- Tableau des points manche par manche dans un `<details>` (vue sans graphique). Mobile : rangée de pilotes défilante (`position: relative` pour contenir les noms masqués, `min-inline-size: 0` sur le `fieldset`), graphique de 600 px min. défilant, ouvert sur la fin de saison.
 
 ### Ajout à l'agenda (`api/agenda.php`)
 - Service `f1_get_agenda($annee, $meetingKey, $coursesSeules)` : sessions d'un Grand Prix ou de toute une saison (option « courses et sprints seulement »). Mise en forme par `ics_build_calendar()`, `ics_escape()` et `ics_fold()` (`lib/text.php`, RFC 5545 : CRLF, lignes ≤ 75 octets sans couper l'UTF-8).

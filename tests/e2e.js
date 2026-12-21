@@ -101,6 +101,8 @@ const CLAIR = 'rgb(241, 242, 243)';
             return [...document.querySelectorAll(sel)]
               .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
               .filter((el) => !el.classList.contains('visually-hidden') && !dansPhrase(el))
+              // Case à cocher dans son étiquette : la cible est l'étiquette entière
+              .map((el) => (el.matches('input[type=checkbox], input[type=radio]') && el.closest('label')) || el)
               .filter((el) => { const r = el.getBoundingClientRect(); return r.width < 44 || r.height < 44; })
               .map((el) => `${el.tagName.toLowerCase()} « ${el.textContent.trim().slice(0, 20)} »`);
           });
@@ -283,6 +285,46 @@ const CLAIR = 'rgb(241, 242, 243)';
         await p.close();
       }
       verifier('E23', 'Tablette (660 à 1024 px) : en-tête sans débordement, libellés sur une ligne', [], defauts);
+    }
+
+    // --- E24 Évolution du championnat : choix stable, limite de 8, adresse, infobulle, clavier ---
+    {
+      const p = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
+      await p.goto(BASE + 'championship.php', { waitUntil: 'networkidle' });
+      const etat = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.evo-line.is-selected')]
+        .map((l) => [l.dataset.numero, l.dataset.slot])));
+      const defaut = await etat();
+      const cases = p.locator('input[name="pilotes[]"]');
+      await cases.nth(5).check();              // 6e : emplacement 6
+      await cases.nth(0).uncheck();            // le 1er libère l'emplacement 1, les autres gardent le leur
+      const apres = await etat();
+      for (const k of [6, 7, 8]) await cases.nth(k).check();     // 8 choisis (l'emplacement 1 est repris)
+      await cases.nth(9).click();                                 // 9e : refusé (la case reste décochée)
+      const refus = [await cases.nth(9).isChecked(), (await p.textContent('[data-evo-message]')).trim() !== '',
+        Object.keys(await etat()).length];
+      const url = new URL(p.url()).searchParams.get('pilotes');
+      // Acronymes visibles au bout des lignes = pilotes choisis (mis à jour sans recharger)
+      const etiquettes = await p.evaluate(() => [...document.querySelectorAll('.evo-label')]
+        .filter((t) => t.getBoundingClientRect().width > 0).length);
+      // Survol de la dernière manche, puis flèche gauche au clavier
+      const box = await p.locator('.evo-chart').boundingBox();
+      await p.mouse.move(box.x + box.width * (696 / 760), box.y + box.height / 2);
+      const bulle = await p.evaluate(() => {
+        const vals = [...document.querySelectorAll('.evo-tooltip li strong')].map((s) => parseFloat(s.textContent.replace(',', '.')));
+        return [document.querySelector('.evo-tooltip-titre').textContent.startsWith('Manche 7'), vals.length,
+          vals.every((v, i) => i === 0 || vals[i - 1] >= v), document.querySelectorAll('.evo-dots circle').length,
+          document.querySelector('.evo-crosshair').getBoundingClientRect().height > 0];
+      });
+      await p.focus('[data-evo-graphique]');
+      await p.keyboard.press('ArrowLeft');
+      await p.keyboard.press('ArrowLeft');
+      const clavier = (await p.textContent('.evo-tooltip-titre')).startsWith('Manche 5'); // 7 → 6 → 5
+      verifier('E24', 'Évolution : 5 par défaut ; ajout/retrait sans changer les couleurs des autres ; 9e refusé ; adresse ; infobulle triée ; clavier',
+        [5, true, [false, true, 8], 8, 8, [true, 8, true, 8, true], true],
+        [Object.keys(defaut).length,
+         Object.entries(apres).every(([num, slot]) => defaut[num] === undefined || defaut[num] === slot) && Object.keys(apres).length === 5,
+         refus, url ? url.split(',').length : 0, etiquettes, bulle, clavier]);
+      await p.close();
     }
 
     // --- E15 Live : aucune requête tant que l'onglet est caché, reprise au retour -----

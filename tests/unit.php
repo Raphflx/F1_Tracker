@@ -92,6 +92,34 @@ verifier('U7b', 'CSS et JS versionnés par leur date de modification (cache navi
      'script/inexistant.js'],
     [function_exists('asset') ? asset('style.css') : null, function_exists('asset') ? asset('script/theme.js') : null,
      function_exists('asset') ? asset('script/inexistant.js') : null]);
+// Évolution du championnat : A (course), B (sprint puis course, n° 3 arrive), C (n° 2 absent)
+$evo = function_exists('championship_progression_compute') ? championship_progression_compute([
+    ['meeting_key' => 1, 'session_key' => 1, 'driver_number' => 1, 'points_current' => 25, 'position_current' => 1],
+    ['meeting_key' => 1, 'session_key' => 1, 'driver_number' => 2, 'points_current' => 18, 'position_current' => 2],
+    ['meeting_key' => 2, 'session_key' => 2, 'driver_number' => 1, 'points_current' => 33, 'position_current' => 1],
+    ['meeting_key' => 2, 'session_key' => 2, 'driver_number' => 2, 'points_current' => 24, 'position_current' => 2],
+    ['meeting_key' => 2, 'session_key' => 3, 'driver_number' => 1, 'points_current' => 51, 'position_current' => 1],
+    ['meeting_key' => 2, 'session_key' => 3, 'driver_number' => 2, 'points_current' => 42, 'position_current' => 2],
+    ['meeting_key' => 2, 'session_key' => 3, 'driver_number' => 3, 'points_current' => 10, 'position_current' => 3],
+    ['meeting_key' => 3, 'session_key' => 4, 'driver_number' => 1, 'points_current' => 60, 'position_current' => 1],
+    ['meeting_key' => 3, 'session_key' => 4, 'driver_number' => 3, 'points_current' => 22, 'position_current' => 3],
+], [1, 2, 3]) : [];
+verifier('U8c', 'Évolution : dernière séance du week-end (sprint compté), absent → points repris, arrivée en cours → null avant',
+    [1 => [25.0, 51.0, 60.0], 2 => [18.0, 42.0, 42.0], 3 => [null, 10.0, 22.0]],
+    array_map(static fn($s) => $s['points'], $evo));
+verifier('U8d', 'Étiquettes sans chevauchement : écartées de 14, gardées dans le cadre',
+    [['a' => 100.0, 'b' => 114.0, 'c' => 300.0], ['x' => 296.0, 'y' => 310.0]],
+    function_exists('labels_layout') ? [labels_layout(['a' => 100.0, 'b' => 105.0, 'c' => 300.0], 14, 10, 310),
+        labels_layout(['x' => 305.0, 'y' => 309.0], 14, 10, 310)] : null);
+$evoSvg = function_exists('championship_chart_svg') ? championship_chart_svg(
+    [['round' => 1, 'meeting_name' => 'GP A'], ['round' => 2, 'meeting_name' => 'GP B'], ['round' => 3, 'meeting_name' => 'GP C']],
+    [['key' => 1, 'acronym' => 'AAA', 'name' => 'Pilote <A>', 'serie' => [25, 51, 60]],
+     ['key' => 2, 'acronym' => 'BBB', 'name' => 'Pilote B', 'serie' => [18, 42, 42]],
+     ['key' => 3, 'acronym' => 'CCC', 'name' => 'Pilote C', 'serie' => [null, 10, 22]]], [1 => 1]) : '';
+verifier('U8e', 'Graphique SVG : 3 lignes, 1 mise en avant (couleur 1), 1 étiquette visible, nom échappé, aucun script',
+    [3, 1, 1, 2, 1, 0],
+    [substr_count($evoSvg, '<path class="evo-line'), substr_count($evoSvg, 'is-selected" '), substr_count($evoSvg, 'data-slot="1"'),
+     substr_count($evoSvg, ' hidden>'), substr_count($evoSvg, 'Pilote &lt;A&gt;'), preg_match_all('/<script|\son[a-z]+=/i', $evoSvg)]);
 verifier('U8', 'Couleur d\'écurie assainie',
     ['#3671c6', '#e8590c', null, null, null],
     [team_colour_hex('3671C6'), team_colour_hex('#E8590C'), team_colour_hex('red'),
