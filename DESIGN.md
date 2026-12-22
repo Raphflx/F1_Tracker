@@ -10,7 +10,7 @@ Les identifiants A1 à A21 renvoient aux constats de l'audit du 22/12/2026.
 - **Pour qui** : des passionnés de F1 qui revivent une session terminée, sur ordinateur et sur mobile (hypothèse).
 - **Tâche n°1** : trouver une session et comprendre en quelques secondes ce qui s'y est passé (hypothèse).
 - **Caractère** : feuille de stratégie d'un ingénieur. Dense, exact, calme. L'interface est neutre, la couleur appartient aux données.
-- **Signature** : le **ruban**. Une ligne par pilote, l'axe horizontal est le nombre de tours, un segment par train de pneus. **[fait]** sur la page session, podium de l'accueil **[à venir]**.
+- **Signature** : le **ruban**. Une ligne par pilote, l'axe horizontal est le nombre de tours, un segment par train de pneus. **[fait]** sur la page session et le podium de l'accueil.
 - **Où le ruban a le droit d'apparaître** : tableau d'une course ou d'un sprint, podium de l'accueil. Nulle part ailleurs : ni décor, ni chargement, ni en-tête, ni qualifications, ni essais.
 
 ## 2. Tokens
@@ -96,17 +96,17 @@ Les deux blocs du thème sombre (système et choix manuel) gardent les mêmes va
 
 - Fonctions : `format_lap_time()`, `format_race_duration()`, `format_gap()` (`lib/datetime.php`), `format_points()` (`lib/text.php`). Ne pas formater dans une page.
 - Le point est réservé aux chronos, la virgule à tout le reste.
-- Sessions, pays et Grands Prix sont affichés **en français**, par une table unique dans `lib/text.php`. Valeur inconnue : texte d'OpenF1. `session_name_fr()`, `country_name_fr()`, `meeting_name_fr()`. **[fait]** sur la page session.
+- Sessions, pays et Grands Prix sont affichés **en français**, par une table unique dans `lib/text.php`. Valeur inconnue : texte d'OpenF1. `session_name_fr()`, `country_name_fr()`, `meeting_name_fr()`. **[fait]** partout, agenda compris ; les adresses gardent les noms d'OpenF1.
 - Libellés courts des onglets à 390 px : EL1, Qualif. sprint, Sprint, Qualif., Course ; le nom complet reste lu par les lecteurs d'écran.
 
 ## 6. Mise en page
 
 - Largeur maximale `--maxw`, marges `--gutter`. Tout espacement est un token `--e-*`.
-- Points de rupture : **640, 760, 1024 px**. Pas de nouveau palier ; les anciens (900, 960, 1180) sont supprimés page par page.
+- Points de rupture : **640, 760, 1024 px**. Pas de nouveau palier. **[fait]**
 - Aucun défilement horizontal de la page, à aucune largeur.
 - **Structure d'une page** : lien retour, titre, faits (date, circuit), choix ou onglets, donnée principale, détail, contexte.
 - Le titre et les faits tiennent en deux lignes ; aucun chiffre clé ni plan avant la donnée principale.
-- La 1re ligne de données est à **480 px du haut au plus**, à 1440 comme à 390 px (842 et 1 021 px à l'audit, A3). **[fait]** : 344 à 365 px, test E27.
+- La 1re ligne de données est à **480 px du haut au plus**, à 1440 comme à 390 px (842 et 1 021 px à l'audit, A3). **[fait]** : 252 à 480 px selon la page, tests E27 et E28.
 - Un tableau est posé sur `--surface`, sans carte dans une carte. Les panneaux arrondis sont réservés aux contenus indépendants.
 - Entre deux sections : `--e-6` ou `--e-7`. Dans un groupe : `--e-2` à `--e-4`.
 - Mobile : barre de navigation en bas, 5 onglets au plus. Tout élément collant du bas s'ajoute à `scroll-padding-bottom`. **[fait]**
@@ -121,17 +121,19 @@ Cible tactile : 44 × 44 px minimum jusqu'à 760 px ; 36 px de haut au-delà.
 | Onglets de sessions | Passer d'une session à l'autre dans un week-end | Filtrer un tableau | Actif, à venir (`--ink-3`), annulée (barrée) | [fait] `.session-tabs` |
 | Sélecteur en cascade | Aller d'une saison ou d'un GP à un autre | Changer de session dans le même GP | Chargement, erreur avec choix précédent rendu | [fait] `script/session-picker.js` |
 | Tableau de résultats | Comparer des pilotes ou des écuries | Moins de 4 valeurs | Vide, partiel, en erreur | [fait] `.res-table` |
-| Ligne pilote | Dans tout tableau de pilotes | Texte courant | Classé, abandon, disqualifié, non partant, non classé | [fait] `.res-pilote` |
+| Ligne pilote | Dans tout tableau de pilotes | Texte courant | Classé, abandon, disqualifié, non partant, non classé | [fait] `driver_name_html()` |
 | Ruban | Voir section 1 | Voir section 1 | Complet, abandon, pneu inconnu, relais absents | [fait] `stint_ribbon_svg()` |
+| Bilan | 4 à 7 valeurs d'une saison, sans carte | Comparer des pilotes : tableau | Non publié | [fait] `.bilan` |
+| Bande de saison | Avancement, avec le texte à côté et la légende | Navigation : les encoches ne sont pas des liens | Courue, en cours, prochaine, à venir | [fait] `season_strip_html()` |
 | Badge pneu | Légende, détail d'un pilote | Dans un ruban : le segment suffit | S, M, H, I, W, ? | [fait] `tyre_badge_html()` |
 | Détail à la demande | Information utile à moins d'un lecteur sur deux | Donnée principale | Ouvert, fermé | [fait] `<details>` ; dans un tableau, bouton et ligne suivante (`script/results.js`) |
-| Message | Erreur, annulation, données de secours | Conseil permanent | Information, erreur avec « Réessayer » | [fait] `.notice--action` |
+| Message | Erreur, annulation, données de secours | Conseil permanent | Information, erreur avec « Réessayer » | [fait] `retry_notice_html()` |
 | Skeleton | Donnée qui peut dépasser 400 ms | Donnée déjà en cache | Chargement, puis donnée ou message | [fait] `script/highlights.js` |
 
 - **Onglets de sessions** : de vrais liens, `?session=<session_key>`, avec `aria-current="page"`. Partage, retour et rechargement rendent la même session. Sans paramètre, ou paramètre inconnu : la dernière session terminée, sinon la prochaine.
 - **Tableau** : `<table>`, `<caption>`, `scope`. En-têtes toujours collants : aucun parent du tableau ne doit avoir `overflow`. **[fait]**
 - **Colonnes à 390 px** : position, places gagnées, nom de famille, écart, points. Le ruban passe sous la ligne, sur toute la largeur. Un bouton de 44 px en fin de ligne ouvre le détail (écurie, départ, tours, trains de pneus). Aucune colonne coupée ; ce qui ne tient pas va dans le détail.
-- **Zone qui défile** (tableau large) : `tabindex="0"`, `role="region"` et un nom accessible.
+- **Zone qui défile** (tableau large) : `tabindex="0"`, `role="region"` et un nom accessible. 1re colonne fixe, séparée par un filet. **[fait]**
 - **Skeleton** : mêmes dimensions que le contenu final, sans fausse valeur.
 
 ## 8. Graphiques

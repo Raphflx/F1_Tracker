@@ -47,6 +47,8 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U8l | `stint_ribbon_svg`, `stints_text` | Segments en %, lettre absente sous 6 % de l'axe, croix d'abandon, équivalent texte |
 | U8m | `format_result_status` | Abandon et ses tours, abandon classé, disqualifié, non partant, « Non classé » sans cause |
 | U8n | Noms en français | Sessions, pays, Grands Prix ; texte d'OpenF1 si inconnu |
+| U8o | Nom de pilote | Échappé, prénom à part, barre évidée du coéquipier, lien facultatif |
+| U8p | Fiche écurie, abandon classé | Position 18 gardée, avec le nom du pilote |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
@@ -107,6 +109,8 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H39b | Fiche Écurie 1 | 200 ; 2 pilotes ; 7 GP ; 8 actualités, la plus récente « Article 3 » après le titre piégé ; 8 liens `target="_blank" rel="noopener noreferrer"` ; aucun `javascript:` ; `<script>` du titre échappé |
 | H39c | Erreurs | Sans nom → 400 ; écurie inconnue → 404 + « Aucune écurie… » ; nom piégé jamais renvoyé tel quel |
 | H39d | Flux en panne | Page 200, « actualités ne sont pas disponibles », pilotes affichés |
+| H40 | Accueil | Podium de la dernière course : 3 pilotes, 3 rubans, légende, lien vers la session ; prochain Grand Prix |
+| H41 | Noms OpenF1 | Aucun nom anglais de Grand Prix ou de session sur 6 pages et dans l'agenda |
 | H30 | OpenF1 « No results found » (404) | Traité comme une liste vide : saison sans GP → 200 et `[]` (avant la correction, H3, H3i et H21 échouaient aussi) |
 | H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
 | H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
@@ -134,7 +138,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H32c | Drapeaux flag-icons | Tous en 56 × 42 (4:3), licence MIT présente (`LICENSE-flag-icons.txt`), flag-icons cité dans les crédits |
 | H32d | Dimensions déclarées | `<img class="flag">` en 28 × 21 (accueil, calendrier) et 20 × 15 (fiche pilote) : pas de décalage au chargement |
 | H33 | CSS et JS | Toutes les inclusions des 11 pages portent `?v=` |
-| H34 | Accueil | Plan du circuit avec `fetchpriority="high"` |
+| H34 | Plan du circuit | `fetchpriority="high"` sur la page d'un GP à venir ; `loading="lazy"` sur l'accueil (sous le podium) |
 | H35 | Police | ≤ 60 Ko (axes limités à ceux du site) |
 | H36 | `.htaccess` | Règles de cache (`immutable`, 30 jours) et de compression présentes |
 
@@ -169,6 +173,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Page session | Onglets, rechargement et retour gardent la session ; détail d'un pilote au clavier ; barres d'écuries à au moins 3:1, une sur deux évidée |
 | E27 | Page session, mise en page | 1440, 768 et 390 px : 1re ligne à 480 px au plus, en-têtes collants, tableau jamais plus large que la page |
+| E28 | Autres pages, mise en page | 1440, 1030, 768 et 390 px : 1re ligne à 480 px au plus, en-têtes collants, aucun tableau coupé |
 
 ### Apache (`apache.sh`)
 

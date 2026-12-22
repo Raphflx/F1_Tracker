@@ -2372,6 +2372,7 @@ h3 {
   position: sticky;
   z-index: 1;
   left: 0;
+  border-right: 1px solid var(--line-strong);
   background: var(--surface);
 }
 
@@ -3431,6 +3432,8 @@ a.res-pilote:focus-visible {
 }
 
 .res-legende {
+  color: var(--ink-2);
+  font-size: var(--t-2);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3585,6 +3588,11 @@ a.res-pilote:focus-visible {
     min-height: 44px;
   }
 
+  .res-pilote,
+  .team-link {
+    min-width: 44px;
+  }
+
   /* Saison d'un pilote ou d'une écurie : le nom du Grand Prix passe sur deux lignes */
   .saison-table .gp-link {
     line-height: 1.2;
@@ -3602,8 +3610,8 @@ a.res-pilote:focus-visible {
   .bilan {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--e-3) var(--e-4);
-    margin-bottom: var(--e-5);
+    gap: var(--e-2) var(--e-4);
+    margin-bottom: var(--e-4);
   }
 
   .bilan > :first-child {
