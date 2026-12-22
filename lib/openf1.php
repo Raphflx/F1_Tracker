@@ -70,6 +70,7 @@ function openf1_get(string $pathAndQuery, ?int $ttl = null): array
 function openf1_fetch(string $pathAndQuery, int $timeoutSeconds): array
 {
     $url = rtrim(OPENF1_BASE_URL, '/') . '/' . $pathAndQuery;
+    if (defined('OPENF1_PAUSE_MS')) usleep(OPENF1_PAUSE_MS * 1000); // tools/prechauffer.php
 
     $http = [
         'method'  => 'GET',
@@ -137,9 +138,11 @@ function openf1_decode(string $url, string|false|null $raw, string $statusLine):
  */
 function openf1_prefetch(array $urls): void
 {
-    if (f1_demo_phase() !== null || !function_exists('curl_multi_init')) return;
+    // Appels espacés (tools/prechauffer.php) : pas de rafale en parallèle
+    if (f1_demo_phase() !== null || defined('OPENF1_PAUSE_MS') || !function_exists('curl_multi_init')) return;
     $urls = array_filter($urls, static fn($chemin) => cache_read($chemin) === null, ARRAY_FILTER_USE_KEY);
     if (count($urls) < 2) return;
+    cache_signaler_absence();
 
     $proxy  = getenv('https_proxy') ?: getenv('HTTPS_PROXY');
     $multi  = curl_multi_init();

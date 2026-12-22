@@ -22,6 +22,7 @@ $errorMessage = null;
 $liste = null;
 $years = [];
 
+page_attente($yearChoisi ? 'Pilotes et écuries ' . $year : 'Pilotes et écuries'); // cache vide : la page s'affiche avant ses données
 try {
     $liste = f1_get_drivers_list($year);
     if (!$yearChoisi && !$liste['teams']) {

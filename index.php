@@ -17,6 +17,7 @@ $pageTitle = 'F1 Tracker – Résultats et calendrier de la Formule 1';
 // Saison en cours. En cas d'échec, la page reste utilisable.
 $season = $derniere = null;
 $raceError = false;
+page_attente('Formule 1, saison ' . date('Y')); // cache vide : la page s'affiche avant ses données
 try {
     $currentYear = (int)date('Y');
     $season = f1_get_season_overview($currentYear);

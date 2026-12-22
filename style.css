@@ -2588,6 +2588,21 @@ h3 {
   border-radius: 4px;
 }
 
+/* Page d'attente, cache vide (includes/attente.php) */
+.attente-etat {
+  margin-bottom: var(--e-5);
+  color: var(--ink-2);
+}
+
+.attente-lignes {
+  display: grid;
+  gap: var(--e-2);
+}
+
+.attente-lignes .skeleton {
+  height: calc(var(--e-7) - var(--e-2));
+}
+
 @keyframes skeleton-pulse {
   from {
     opacity: 1;

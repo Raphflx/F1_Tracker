@@ -23,6 +23,7 @@ $pageTitle = 'Calendrier ' . $year . ' – F1 Tracker';
 $errorMessage = null;
 $season = ['meetings' => [], 'rounds_total' => 0, 'rounds_done' => 0, 'next_index' => null];
 
+page_attente('Calendrier ' . $year); // cache vide : la page s'affiche avant ses données
 try {
     $season = f1_get_season_overview($year);
 } catch (Throwable $e) {

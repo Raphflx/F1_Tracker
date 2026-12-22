@@ -59,6 +59,10 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
     serveurs.forEach((s) => s.kill());
     process.exit(2);
   }
+  // Cache rempli d'avance, comme en temps normal ; cache vide : E29
+  const vider = () => fs.existsSync(env.F1_CACHE_DIR) && fs.readdirSync(env.F1_CACHE_DIR).filter((f) => f.endsWith('.php')).forEach((f) => fs.unlinkSync(path.join(env.F1_CACHE_DIR, f)));
+  const remplir = async () => { for (const page of PAGES) await (await fetch(BASE + page, { headers: { 'X-F1-Complet': '1' } })).text(); };
+  await remplir();
   const navigateur = await chromium.launch();
 
   try {
@@ -639,6 +643,56 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
       verifier('E12', 'Faits marquants : 4 valeurs affichées, plus d\'emplacement gris, pilotes colorés',
         { valeurs: ['1:19.500', '335 km/h', '2,1 s', '12'], gris: 0, couleurs: true }, etat);
       await p.close();
+    }
+
+    // --- E29 Cache vide : page d'attente immédiate, puis page complète à la même adresse ---
+    if (partie('E29')) {
+      const ctrl = (nom, v) => (v === null ? fs.rmSync(path.join(env.MOCK_CTRL, nom), { force: true }) : fs.writeFileSync(path.join(env.MOCK_CTRL, nom), v));
+      const p = await navigateur.newPage({ viewport: { width: 1280, height: 800 } });
+      const erreurs = [];
+      p.on('pageerror', (e) => erreurs.push(e.message));
+      ctrl('delay_ms', '300');
+      vider();
+      const adresse = BASE + `championship.php?year=${ANNEE}#evolution`;
+      const debut = Date.now();
+      await p.goto(adresse, { waitUntil: 'commit' });
+      await p.waitForSelector('[data-attente-etat]', { timeout: 5000 });
+      const delai = Date.now() - debut;
+      const h1 = await p.textContent('h1');
+      await p.waitForSelector('[data-evo-graphique]', { timeout: 15000 });
+      await p.waitForLoadState('load');
+      await p.waitForTimeout(300);
+      const fin = await p.evaluate(() => ({ attente: document.querySelectorAll('[data-attente]').length, titre: document.title.includes('Championnat'), url: location.href,
+        ancre: Math.abs(document.getElementById('evolution').getBoundingClientRect().top) < innerHeight, h1: document.querySelectorAll('h1').length }));
+      const theme = () => p.evaluate(() => document.documentElement.dataset.theme || 'systeme');
+      const avant = await theme();
+      await p.click('[data-theme-toggle]');
+      const bascule = (await theme()) !== avant;
+      verifier('E29', 'Cache vide : page d\'attente en moins de 400 ms, puis page complète, scripts actifs, ancre suivie',
+        { rapide: true, h1: `Championnat ${ANNEE}`, attente: 0, titre: true, url: adresse, ancre: true, nb: 1, bascule: true, erreurs: [] },
+        { rapide: delai < 400 || delai, h1, attente: fin.attente, titre: fin.titre, url: fin.url, ancre: fin.ancre, nb: fin.h1, bascule, erreurs });
+
+      // OpenF1 en panne : message et « Réessayer » du serveur ; connexion coupée : ceux de la page d'attente
+      vider(); ctrl('down', '');
+      await p.goto(BASE + 'championship.php');
+      await p.waitForSelector('[data-attente]', { state: 'detached', timeout: 15000 });
+      const panne = await p.locator('main a:visible', { hasText: 'Réessayer' }).count();
+      ctrl('down', null); vider();
+      await p.route('**/championship.php', (r) => (r.request().headers()['x-f1-complet'] ? r.abort() : r.continue()));
+      await p.goto(BASE + 'championship.php');
+      await p.waitForSelector('[data-attente-erreur] a', { state: 'visible', timeout: 5000 });
+      const coupure = [await p.textContent('[data-attente-etat]'), await p.isVisible('[data-attente-lignes]')];
+      // Sans JavaScript : la page se recharge complète
+      const sansJs = await navigateur.newContext({ javaScriptEnabled: false });
+      const q = await sansJs.newPage();
+      vider();
+      await q.goto(BASE + `calendar.php?year=${ANNEE}`);
+      await q.waitForURL('**complet=1**', { timeout: 10000 });
+      const js = [await q.locator('[data-attente]').count(), (await q.textContent('h1')).trim()];
+      verifier('E29b', 'Cache vide : panne → « Réessayer » ; connexion coupée → message ; sans JavaScript → page complète',
+        { panne: 1, coupure: ['Le chargement a échoué.', false], js: [0, `Calendrier ${ANNEE}`] }, { panne, coupure, js });
+      ctrl('delay_ms', null);
+      await sansJs.close(); await p.close(); await remplir();
     }
 
     // --- E10 Lien d'évitement visible au clavier -------------------------------------

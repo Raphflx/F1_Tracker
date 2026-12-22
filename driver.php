@@ -23,6 +23,7 @@ $fiche = null;
 if (!is_int($number)) {
     http_response_code(400);
 } else {
+    page_attente('Fiche pilote', 'drivers.php'); // cache vide : la page s'affiche avant ses données
     try {
         $fiche = f1_get_driver_season($year, $number);
         if ($fiche === null) {

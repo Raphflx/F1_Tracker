@@ -128,7 +128,7 @@ Cible tactile : 44 × 44 px minimum jusqu'à 760 px ; 36 px de haut au-delà.
 | Badge pneu | Légende, détail d'un pilote | Dans un ruban : le segment suffit | S, M, H, I, W, ? | [fait] `tyre_badge_html()` |
 | Détail à la demande | Information utile à moins d'un lecteur sur deux | Donnée principale | Ouvert, fermé | [fait] `<details>` ; dans un tableau, bouton et ligne suivante (`script/results.js`) |
 | Message | Erreur, annulation, données de secours | Conseil permanent | Information, erreur avec « Réessayer » | [fait] `retry_notice_html()` |
-| Skeleton | Donnée qui peut dépasser 400 ms | Donnée déjà en cache | Chargement, puis donnée ou message | [fait] `script/highlights.js` |
+| Skeleton | Donnée qui peut dépasser 400 ms | Donnée déjà en cache | Chargement, puis donnée ou message | [fait] `script/highlights.js` ; page entière : `includes/attente.php` |
 
 - **Onglets de sessions** : de vrais liens, `?session=<session_key>`, avec `aria-current="page"`. Partage, retour et rechargement rendent la même session. Sans paramètre, ou paramètre inconnu : la dernière session terminée, sinon la prochaine.
 - **Tableau** : `<table>`, `<caption>`, `scope`. En-têtes toujours collants : aucun parent du tableau ne doit avoir `overflow`. **[fait]**
@@ -209,7 +209,7 @@ Répondre par oui, non ou non vérifié, à 1440, 768 et 390 px, en clair et en 
 10. Tous les textes sont-ils en français ?
 11. Les cas abandon, disqualification, non classé et donnée absente sont-ils affichés ?
 12. L'erreur d'API propose-t-elle « Réessayer » ou une autre issue ?
-13. Un retour est-il visible en moins de 400 ms, cache vide compris ? **[à venir]**
+13. Un retour est-il visible en moins de 400 ms, cache vide compris ? **[fait]** (page d'attente, tests H42 et E29)
 14. LCP < 2,5 s, INP < 200 ms, CLS < 0,1 ?
 15. axe-core donne-t-il 0 défaut, blocs dépliables ouverts ?
 

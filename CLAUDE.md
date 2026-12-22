@@ -28,6 +28,7 @@ F1_Tracker/
 ├── style.css           # Feuille de style globale, tokens compris
 ├── includes/
 │   ├── header.php      # En-tête commun à toutes les pages
+│   ├── attente.php     # Page d'attente envoyée tout de suite quand le cache est vide
 │   └── footer.php      # Pied de page commun
 ├── api/                # Endpoints JSON internes (backend consommé par le JS)
 │   ├── years.php             # Saisons disponibles
@@ -53,6 +54,7 @@ F1_Tracker/
 │   ├── livetiming.js     # Polling météo / état piste / tours + bouton « Actualiser » (livetiming.php)
 │   ├── classement.js     # Classement de démo : rendu, détails dépliables, pulsation (livetiming.php)
 │   ├── team-colours.js   # Couleurs d'écuries ajustées au thème (≥ 3:1) — toutes les pages avec des pilotes ou des écuries
+│   ├── attente.js        # Page d'attente (cache vide) : demande la page complète et l'affiche à la place
 │   ├── results.js        # Détail d'un pilote à la demande dans le tableau d'une course (grandprix.php)
 │   ├── highlights.js     # Faits marquants d'une course, chargés en asynchrone, « Réessayer » en cas d'échec (grandprix.php)
 │   ├── copier.js         # Bouton « Copier l'adresse » de l'abonnement à l'agenda (calendar.php)
@@ -62,6 +64,7 @@ F1_Tracker/
 ├── package.json        # Dépendances de développement : axe-core (tests), flag-icons (drapeaux) — bloqué côté web, comme node_modules/
 ├── cache/              # Créé à l'exécution par lib/cache.php — ignoré par git, bloqué côté web
 ├── tools/              # Ligne de commande uniquement, bloqué côté web
+│   ├── prechauffer.php      # Remplit le cache à l'avance (tâche planifiée facultative, toutes les heures)
 │   ├── tracer-circuits.php  # Génère les plans img/circuits/*.svg depuis OpenF1 (f1_get_circuit_trace + circuit_svg)
 │   ├── drapeaux.js          # Génère img/drapeaux/*.webp depuis flag-icons (Node + Playwright)
 │   └── verifier-tokens.php  # Couleurs en dur et variables CSS inconnues : à lancer avant chaque commit d'interface
@@ -147,6 +150,8 @@ F1_Tracker/
 - Durées de vie : 30 j pour ce qui est terminé depuis plus de 6 h, 12 h pour la liste des saisons, 1 h pour un calendrier avec des dates à venir, 15 s pour les données d'une session en cours (météo, direction de course, positions, tours…), 5 min pour une réponse vide.
 - Stale-while-revalidate : une copie périmée est servie tout de suite, puis rafraîchie après l'envoi de la réponse (`fastcgi_finish_request()` / `litespeed_finish_request()`). Ailleurs (mod_php, serveur intégré), la page est gardée en mémoire et envoyée avec `Content-Length` + `Connection: close` avant le rafraîchissement. Verrou `flock` par URL.
 - Pas de copie : appel synchrone avec un délai de 3 s (8 s en arrière-plan). Échec du rafraîchissement : la page affiche « données du JJ/MM à HH:MM » (`cache_degraded_since()`), l'API renvoie `stale_since`. Les pages chargent donc leurs données **avant** d'inclure `includes/header.php`.
+- **Page d'attente** : cache vide, une page s'affiche avant ses données (titre, navigation, emplacements gris), en 0,1 s environ. Chaque page appelle `page_attente($titre, $navSection)` juste avant de charger ses données ; au premier appel réseau sans copie, `cache_signaler_absence()` envoie `includes/attente.php` et arrête la requête. `script/attente.js` redemande la même adresse avec l'en-tête `X-F1-Complet` et affiche la réponse (`document.write`, adresse inchangée) ; sans JavaScript, rechargement avec `?complet=1`. `api/` n'est pas concerné. Toute nouvelle page doit appeler `page_attente()` ; `curl` sur une page à cache vide doit envoyer `X-F1-Complet: 1`.
+- `tools/prechauffer.php` (facultatif) : prépare la saison affichée par défaut, un appel toutes les 2,5 s (`OPENF1_PAUSE_MS`, limite de requêtes d'OpenF1). Premier passage : environ 5 minutes. Muet sauf échec.
 - `openf1_prefetch()` : cache vide, met en cache jusqu'à 4 URL en parallèle (extension curl ; sans elle, appels à la suite). Une URL restée sans réponse échoue aussitôt dans `openf1_get()`, pour ne pas attendre deux fois.
 - Les URL doivent être stables pour être cachables (ex. `race_control` : `date>=` arrondi aux 5 minutes).
 - `cache/` est dans `.gitignore`, bloqué par le `.htaccess` racine (+ `.htaccess` « deny » créé avec le dossier) et protégé par la garde PHP de chaque fichier.
@@ -188,7 +193,7 @@ F1_Tracker/
 ### Fiche écurie (`team.php`)
 - Service `f1_get_team_season($annee, $nom)` (nom OpenF1 exact) : l'écurie dans `f1_get_drivers_list()`, puis `f1_get_driver_season()` de chacun de ses pilotes (mêmes caches) ; `team_season_compute()` (pure) cumule le bilan (victoires, podiums, poles, abandons, GP disputés) et donne, Grand Prix par Grand Prix, le meilleur résultat en course de l'écurie (et le pilote) et les points du week-end (sprint compris) ; « Absente » si aucun de ses pilotes n'y était. Vérifié sur les vraies données : Σ points des GP = total constructeurs.
 - Page : en-tête à la couleur de l'écurie, bilan (comme la fiche pilote), pilotes (même tableau que `drivers.php`), tableau Grand Prix par Grand Prix, « Dernières actualités ». 400 sans nom, 404 si l'écurie n'existe pas cette saison. Onglet actif : « Pilotes et écuries ».
-- **Actualités** (`lib/news.php`, seule source hors OpenF1, d'où un fichier à part) : flux RSS de Google Actualités en français, recherche `"<nom court>" F1 when:30d` (`team_news_query()`, pure : « Red Bull Racing » → `"Red Bull" F1`). `news_parse_rss()` (pure) : tri par date, suffixe « - Média » retiré, liens http(s) seulement (un `javascript:` est écarté), doublons retirés, lecture sans réseau (`LIBXML_NONET`). Seuls titre, média, date (`format_relative_fr()`) et lien sont affichés : aucun texte ni image d'article. Liens `target="_blank" rel="noopener noreferrer"`. Cache 1 h (propre, sans l'avis « OpenF1 ne répond pas ») ; flux en panne → dernière copie, nouvel essai 10 min plus tard, sinon message. Le serveur doit pouvoir joindre `news.google.com` (environnement cloud : hôte ajouté à la liste autorisée).
+- **Actualités** (`lib/news.php`, seule source hors OpenF1, d'où un fichier à part) : flux RSS de Google Actualités en français, recherche `"<nom court>" F1 when:30d` (`team_news_query()`, pure : « Red Bull Racing » → `"Red Bull" F1`). `news_parse_rss()` (pure) : tri par date, suffixe « - Média » retiré, liens http(s) seulement (un `javascript:` est écarté), doublons retirés, lecture sans réseau (`LIBXML_NONET`). Seuls titre, média, date (`format_relative_fr()`) et lien sont affichés : aucun texte ni image d'article. Liens `target="_blank" rel="noopener noreferrer"`. Cache 1 h (propre, sans l'avis « OpenF1 ne répond pas ») ; copie périmée servie tout de suite et rafraîchie après la page ; flux en panne → dernière copie, nouvel essai 10 min plus tard, sinon message. Le serveur doit pouvoir joindre `news.google.com` (environnement cloud : hôte ajouté à la liste autorisée).
 
 ### Championnat (`championship.php`)
 - Service `f1_get_championship($annee, $meetingKey)` : `championship_drivers` et `championship_teams` du Grand Prix choisi (par défaut le dernier couru ; s'il n'est pas encore publié, le précédent), plus `drivers?meeting_key=` pour les noms et couleurs. Les pilotes classés mais absents de ce week-end sont retrouvés par `drivers?driver_number=&meeting_key>=&meeting_key<=` (dernière apparition dans la saison). Cache : 30 j une fois le week-end fini depuis plus de 6 h, sinon 10 min.
