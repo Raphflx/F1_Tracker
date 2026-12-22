@@ -2601,6 +2601,7 @@ h3 {
 
 .attente-lignes .skeleton {
   height: calc(var(--e-7) - var(--e-2));
+  animation: none; /* pas de boucle d'attente (DESIGN.md, section 11) */
 }
 
 @keyframes skeleton-pulse {
