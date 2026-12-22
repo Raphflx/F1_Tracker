@@ -68,9 +68,9 @@ $status       = $focus['status']  ?? [];
 // ---------------------------------------------------------
 // 2) Préparation affichage bandeau
 // ---------------------------------------------------------
-$bannerTitle = $meeting['meeting_name'] ?? null;
+$bannerTitle = meeting_name_fr($meeting['meeting_name'] ?? null) ?: null;
 
-$sessionName = $focusSession['session_name'] ?? null;
+$sessionName = session_name_fr($focusSession['session_name'] ?? null) ?: null;
 $sessionType = $focusSession['session_type'] ?? null;
 $phase       = $focusSession['phase'] ?? 'finished';
 
@@ -175,7 +175,7 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
       Grand Prix
       <select name="meeting_key" data-picker="meeting">
         <?php foreach ($picker['meetings'] as $m): ?>
-          <option value="<?= (int)$m['meeting_key'] ?>"<?= (int)$m['meeting_key'] === (int)$focusSession['meeting_key'] ? ' selected' : '' ?>><?= htmlspecialchars((string)$m['meeting_name'], ENT_QUOTES) ?></option>
+          <option value="<?= (int)$m['meeting_key'] ?>"<?= (int)$m['meeting_key'] === (int)$focusSession['meeting_key'] ? ' selected' : '' ?>><?= htmlspecialchars($m['meeting_label'], ENT_QUOTES) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
@@ -184,7 +184,7 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
       <select name="session_key" data-picker="session">
         <?php foreach ($picker['sessions'] as $ps): ?>
           <option value="<?= (int)$ps['session_key'] ?>"<?= (int)$ps['session_key'] === (int)$focusSession['session_key'] ? ' selected' : '' ?><?= $ps['is_cancelled'] ? ' disabled' : '' ?>>
-            <?= htmlspecialchars((string)$ps['session_name'] . ', ' . format_day_short_fr(new DateTime($ps['paris_start'])) . ($ps['is_cancelled'] ? ' (annulée)' : ''), ENT_QUOTES) ?>
+            <?= htmlspecialchars($ps['session_label'] . ', ' . format_day_short_fr(new DateTime($ps['paris_start'])) . ($ps['is_cancelled'] ? ' (annulée)' : ''), ENT_QUOTES) ?>
           </option>
         <?php endforeach; ?>
       </select>
@@ -198,7 +198,7 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
 <!-- Session suivie -->
 <header class="live-head">
   <p class="live-gp"><?= htmlspecialchars($bannerTitle ?: 'Aucune session détectée', ENT_QUOTES) ?></p>
-  <h1 class="display display--l">
+  <h1 class="display">
     <?= htmlspecialchars($sessionName ?: 'Live timing', ENT_QUOTES) ?>
   </h1>
   <p class="live-dates">
@@ -226,7 +226,7 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
     data-demo="<?= $demoPhase ? htmlspecialchars(demo_query_string($demoPhase, $demoOverrides), ENT_QUOTES) : '' ?>"
   >
     <p class="countdown-phase" data-countdown-phase data-phase="<?= htmlspecialchars($phase, ENT_QUOTES) ?>">
-      <span class="live-dot" aria-hidden="true"></span><span data-countdown-phase-text><?= htmlspecialchars($phaseLabels[$phase] ?? '', ENT_QUOTES) ?></span>
+      <span data-countdown-phase-text><?= htmlspecialchars($phaseLabels[$phase] ?? '', ENT_QUOTES) ?></span>
     </p>
     <div class="countdown-body">
       <p class="panel-label skeleton skeleton--line" data-countdown-label></p>

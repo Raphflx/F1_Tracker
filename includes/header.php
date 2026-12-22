@@ -16,7 +16,7 @@ $title = $pageTitle ?? 'F1 Tracker';
 
 // Description (résultats des moteurs de recherche), surchargeable par $pageDescription
 $description = $pageDescription
-    ?? 'Calendrier de la saison de F1, horaires de chaque session en heure locale et en heure de France, et live timing (compte à rebours, état de piste, météo).';
+    ?? 'Calendrier de la saison de F1, horaires de chaque session en heure locale et en heure de France, résultats des sessions et championnats.';
 
 // Détecte la section active pour la nav (peut être surchargée par $navSection)
 $_currentPage = basename($_SERVER['PHP_SELF'] ?? '');
@@ -37,7 +37,7 @@ function nav_active(string $page, string $section): string {
   <!-- Adaptation mobile -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#182024" media="(prefers-color-scheme: dark)">
 
   <!-- Thème clair / sombre : appliqué avant l'affichage pour éviter le flash (fichier externe, CSP 'self') -->
   <script src="<?= asset('script/theme.js') ?>"></script>
@@ -78,8 +78,7 @@ function nav_active(string $page, string $section): string {
       <a href="calendar_year.php"<?= nav_active('calendar_year.php', $_navSection) ?>><?= icon('calendar') ?><span>Calendrier</span></a>
       <a href="drivers.php"<?= nav_active('drivers.php', $_navSection) ?>><?= icon('helmet') ?><span>Pilotes<span class="nav-suite"> et écuries</span></span></a>
       <a href="championship.php"<?= nav_active('championship.php', $_navSection) ?>><?= icon('trophy') ?><span>Championnat</span></a>
-      <a href="livetiming.php"<?= nav_active('livetiming.php', $_navSection) ?>><?= icon('timer') ?><span>Live timing</span></a>
-      <!-- Crédits : masqué de la barre d'onglets mobile (5 onglets au plus), lien dans le pied de page -->
+      <!-- Crédits : masqué de la barre d'onglets mobile (4 onglets), lien dans le pied de page -->
       <a class="nav-secondaire" href="credits.php"<?= nav_active('credits.php', $_navSection) ?>><?= icon('info') ?><span>Crédits</span></a>
     </nav>
 

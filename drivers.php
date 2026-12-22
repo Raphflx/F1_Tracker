@@ -32,7 +32,7 @@ try {
     $years = array_values(array_filter(f1_get_years(), static fn($y) => $y >= 2023));
 } catch (Throwable $e) {
     error_log('[F1Tracker] drivers.php : ' . $e->getMessage());
-    $errorMessage = 'La liste des pilotes n’a pas pu être chargée depuis OpenF1. Réessayez dans quelques minutes.';
+    $errorMessage = 'La liste des pilotes n’a pas pu être chargée depuis OpenF1.';
 }
 
 $pageTitle = 'Pilotes et écuries ' . $year . ' – F1 Tracker';
@@ -44,18 +44,12 @@ require __DIR__ . '/includes/header.php';
 $ecuries = $liste['teams'] ?? [];
 $nbPilotes = array_sum(array_map(static fn($e) => count($e['drivers']), $ecuries));
 $rang = static fn(?int $p): string => $p === null ? '' : $p . ($p === 1 ? 'er' : 'e');
-// « 0 pt », « 1 pt », « 0,5 pt », « 18 pts » (espace insécable)
-$pts = static fn(?float $v): string => (format_points($v) ?: '0') . "\u{00A0}" . ((float)$v <= 1 ? 'pt' : 'pts');
 ?>
 
-<header class="page-head">
-  <h1 class="display display--l">Pilotes et écuries <?= (int)$year ?></h1>
+<header class="gp-head">
+  <h1 class="display">Pilotes et écuries <?= (int)$year ?></h1>
   <?php if ($ecuries): ?>
-    <p class="lead">
-      <?= $nbPilotes ?> pilotes, <?= count($ecuries) ?> écuries<?php if (!empty($liste['meeting'])): ?>.
-        Places au championnat <?= $liste['complete'] ? 'finales' : 'après la manche ' . (int)$liste['meeting']['round'] ?><?php endif; ?>.
-      Choisissez un pilote ou une écurie pour voir sa saison.
-    </p>
+    <p class="gp-lieu"><?= $nbPilotes ?> pilotes, <?= count($ecuries) ?> écuries<?php if (!empty($liste['meeting'])): ?>, places au championnat <?= $liste['complete'] ? 'finales' : 'après la manche ' . (int)$liste['meeting']['round'] ?><?php endif; ?></p>
   <?php endif; ?>
 </header>
 
@@ -75,43 +69,48 @@ $pts = static fn(?float $v): string => (format_points($v) ?: '0') . "\u{00A0}" .
 <?php endif; ?>
 
 <?php if ($errorMessage): ?>
-  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <?= retry_notice_html($errorMessage, 'drivers.php?year=' . (int)$year) ?>
 <?php elseif (!$ecuries): ?>
   <div class="empty-state">
     <p>Aucun pilote connu pour la saison <?= (int)$year ?> pour le moment.</p>
   </div>
 <?php else: ?>
-  <div class="drivers-grid">
-    <?php foreach ($ecuries as $i => $e): ?>
-      <section class="team-card" aria-labelledby="ecurie-<?= $i ?>"<?= $e['team_colour'] ? ' data-team-colour="' . htmlspecialchars($e['team_colour'], ENT_QUOTES) . '"' : '' ?>>
-        <header class="team-card-head">
-          <span class="st-team-bar" aria-hidden="true"></span>
-          <h2 id="ecurie-<?= $i ?>" class="team-card-name">
-            <a class="team-card-link" href="team.php?year=<?= (int)$year ?>&amp;nom=<?= htmlspecialchars(rawurlencode($e['team']), ENT_QUOTES) ?>"><?= htmlspecialchars($e['team'], ENT_QUOTES) ?></a>
-          </h2>
-          <?php if ($e['position'] !== null): ?>
-            <p class="team-card-rank meta"><?= $rang($e['position']) ?> · <?= htmlspecialchars($pts($e['points']), ENT_QUOTES) ?></p>
+  <?php $classes = (bool)array_filter($ecuries, static fn($e) => $e['position'] !== null); ?>
+  <!-- Un groupe de lignes par écurie, dans l'ordre du championnat des constructeurs -->
+  <table class="res-table pilotes-table">
+    <caption class="visually-hidden">Pilotes de la saison <?= (int)$year ?>, par écurie</caption>
+    <thead>
+      <tr>
+        <th scope="col" class="c-numero"><abbr title="Numéro">N°</abbr></th>
+        <th scope="col">Pilote</th>
+        <?php if ($classes): ?>
+          <th scope="col" class="c-num">Place</th>
+          <th scope="col" class="c-num c-pts">Points</th>
+        <?php endif; ?>
+      </tr>
+    </thead>
+    <?php foreach ($ecuries as $e): ?>
+      <tbody<?= $e['team_colour'] ? ' data-team-colour="' . htmlspecialchars($e['team_colour'], ENT_QUOTES) . '"' : '' ?>>
+        <tr class="ligne-ecurie">
+          <th scope="rowgroup" colspan="2"><a class="team-link" href="team.php?year=<?= (int)$year ?>&amp;nom=<?= htmlspecialchars(rawurlencode($e['team']), ENT_QUOTES) ?>"><?= htmlspecialchars($e['team'], ENT_QUOTES) ?></a></th>
+          <?php if ($classes): ?>
+            <td class="c-num"><?= $e['position'] !== null ? $rang($e['position']) : '' ?></td>
+            <td class="c-num c-pts"><?= $e['position'] !== null ? htmlspecialchars(format_points($e['points']) ?: '0', ENT_QUOTES) : '' ?></td>
           <?php endif; ?>
-        </header>
-        <ul class="driver-cards">
-          <?php foreach ($e['drivers'] as $p): ?>
-            <li>
-              <a class="driver-card" href="driver.php?year=<?= (int)$year ?>&amp;number=<?= (int)$p['key'] ?>"<?= !empty($p['team_colour']) ? ' data-team-colour="' . htmlspecialchars($p['team_colour'], ENT_QUOTES) . '"' : '' ?>>
-                <span class="driver-card-number" aria-hidden="true"><?= (int)$p['key'] ?></span>
-                <span class="driver-card-body">
-                  <span class="driver-card-name"><?= htmlspecialchars($p['name'], ENT_QUOTES) ?></span>
-                  <span class="driver-card-meta">
-                    N° <?= (int)$p['key'] ?><?php if (($p['position'] ?? null) !== null): ?>, <?= $rang((int)$p['position']) ?> au championnat, <?= htmlspecialchars($pts($p['points']), ENT_QUOTES) ?><?php endif; ?>
-                  </span>
-                </span>
-                <?= icon('chevron-right') ?>
-              </a>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      </section>
+        </tr>
+        <?php foreach ($e['drivers'] as $p): ?>
+          <tr>
+            <td class="c-numero"><?= (int)$p['key'] ?></td>
+            <th scope="row"><?= driver_name_html($p, 'driver.php?year=' . (int)$year . '&number=' . (int)$p['key']) ?></th>
+            <?php if ($classes): ?>
+              <td class="c-num"><?= ($p['position'] ?? null) !== null ? $rang((int)$p['position']) : absent_html() ?></td>
+              <td class="c-num c-pts"><?= ($p['points'] ?? null) !== null ? htmlspecialchars(format_points($p['points']) ?: '0', ENT_QUOTES) : absent_html() ?></td>
+            <?php endif; ?>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
     <?php endforeach; ?>
-  </div>
+  </table>
   <script src="<?= asset('script/team-colours.js') ?>"></script>
 <?php endif; ?>
 

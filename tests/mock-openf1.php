@@ -137,6 +137,9 @@ foreach ($sessions as $s) {
             $r += ['number_of_laps' => $k >= 16 ? 56 : 57, 'points' => (float)([25, 18, 15, 12, 10, 8, 6, 4, 2, 1][$k] ?? 0),
                    'duration' => $k === 0 ? 5400.123 : 5400.123 + $k * 2.5, 'gap_to_leader' => $k === 0 ? 0 : ($k >= 16 ? '+1 LAP' : round($k * 2.5, 3))];
             if ($k === 19) { $r = array_merge($r, ['position' => null, 'dnf' => true, 'number_of_laps' => 12, 'duration' => null, 'gap_to_leader' => null, 'points' => 0.0]); }
+        } elseif ($s['session_type'] === 'Qualifying' && $k === 19) {
+            // Ni position, ni cause : la page doit écrire « Non classé »
+            $r = array_merge($r, ['position' => null, 'number_of_laps' => 2, 'duration' => null, 'gap_to_leader' => null]);
         } elseif ($s['session_type'] === 'Qualifying') {
             $r += ['number_of_laps' => 12, 'duration' => [80 + $k * 0.1, $k < 15 ? 79.5 + $k * 0.1 : null, $k < 10 ? 79 + $k * 0.1 : null],
                    'gap_to_leader' => [$k * 0.1, $k < 15 ? $k * 0.1 : null, $k < 10 ? $k * 0.1 : null]];
@@ -212,6 +215,34 @@ $faitsCourse = static function (string $type, int $sk) use ($pilotesFictifs): ar
     return $out;
 };
 
+// Relais d'une course terminée : P01 a un même train découpé en deux relais, P05 une gomme
+// inconnue, P06 aucun relais ; P20 abandonne au tour 12.
+$relais = static function (int $sk) use ($pilotesFictifs): array {
+    $out = [];
+    foreach ($pilotesFictifs as $k => $p) {
+        $plan = match (true) {
+            $k === 0  => [[1, 10, 'SOFT', 2], [11, 20, 'SOFT', 12], [21, 57, 'HARD', 0]],
+            $k === 4  => [[1, 30, 'UNKNOWN', 0], [31, 57, 'HARD', 0]],
+            $k === 5  => [],
+            $k === 19 => [[1, 12, 'MEDIUM', 0]],
+            default   => [[1, 18 + $k, 'MEDIUM', 0], [19 + $k, $k >= 16 ? 56 : 57, 'HARD', 0]],
+        };
+        foreach ($plan as $i => [$a, $b, $gomme, $age]) {
+            $out[] = ['session_key' => $sk, 'stint_number' => $i + 1, 'driver_number' => $p['driver_number'], 'lap_start' => $a,
+                      'lap_end' => $b, 'compound' => $gomme, 'tyre_age_at_start' => $age];
+        }
+    }
+    return $out;
+};
+// Grille : P01, P02, P03… sous la séance de qualifications, comme OpenF1
+$grilles = [];
+foreach ($sessions as $s) {
+    if ($s['session_type'] !== 'Qualifying' || $s['is_cancelled'] || strtotime($s['date_end']) > time()) continue;
+    foreach ($pilotesFictifs as $k => $p) {
+        $grilles[] = ['meeting_key' => $s['meeting_key'], 'session_key' => $s['session_key'], 'driver_number' => $p['driver_number'], 'position' => $k + 1];
+    }
+}
+
 $pilotesDuMeeting = static fn($mk) => array_map(static fn($p) => $p + ['meeting_key' => (int)$mk, 'session_key' => (int)$mk * 10], $pilotesFictifs);
 
 // Pilotes de toute la saison (une entrée par course terminée), pour drivers?driver_number=
@@ -242,6 +273,8 @@ $reponse = match ($path) {
     '/v1/championship_teams'   => $championnats('teams'),
     '/v1/laps', '/v1/pit', '/v1/overtakes' => isset($q['session_key']) && $courseTerminee((int)$q['session_key'])
         ? $faitsCourse(substr($path, 4), (int)$q['session_key']) : [],
+    '/v1/stints' => isset($q['session_key']) && $courseTerminee((int)$q['session_key']) ? $relais((int)$q['session_key']) : [],
+    '/v1/starting_grid' => $grilles,
     '/v1/drivers'  => isset($q['meeting_key']) && !isset($q['driver_number']) ? $pilotesDuMeeting($q['meeting_key']) : $pilotesSaison,
     '/v1/weather'  => [['date' => gmdate('Y-m-d\TH:i:s+00:00', time() - 60), 'track_temp' => 31.4, 'air_temp' => 26.1, 'humidity' => 58, 'wind_speed' => 3.1]],
     default        => [],

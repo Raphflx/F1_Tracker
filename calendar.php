@@ -27,7 +27,7 @@ try {
     $season = f1_get_season_overview($year);
 } catch (Throwable $e) {
     error_log('[F1Tracker] calendar.php : ' . $e->getMessage());
-    $errorMessage = 'Le calendrier n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
+    $errorMessage = 'Le calendrier n’a pas pu être chargé depuis OpenF1.';
 }
 
 // En-tête après le chargement des données : il peut signaler des données de secours
@@ -51,55 +51,20 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
 
 <a class="back-link" href="calendar_year.php"><?= icon('chevron-left') ?>Toutes les saisons</a>
 
-<header class="page-head">
-  <h1 class="display display--l">Calendrier <?= (int)$year ?></h1>
-  <p class="lead">Les horaires sont affichés en heure locale du circuit. Ouvrez un Grand Prix pour voir chaque session en heure de France.</p>
-  <p><a class="text-link" href="championship.php?year=<?= (int)$year ?>">Classements du championnat <?= (int)$year ?></a></p>
-
-  <?php if ($season['rounds_total'] > 0): ?>
-    <?php
-      // Abonnement : l'agenda récupère les mises à jour (horaires déplacés, annulations)
-      $fluxSaison  = site_url('api/agenda.php?year=' . (int)$year);
-      $fluxCourses = site_url('api/agenda.php?year=' . (int)$year . '&type=courses');
-      $webcal = static fn(string $url): string => preg_replace('#^https?://#', 'webcal://', $url);
-    ?>
-    <details class="agenda">
-      <summary><?= icon('calendar') ?>Ajouter la saison à mon agenda</summary>
-      <div class="agenda-body">
-        <p class="meta">Abonnez-vous : les horaires s’affichent dans le fuseau de votre appareil et se mettent à jour si une session est déplacée ou annulée.</p>
-        <div class="actions">
-          <a class="btn btn--primary btn--small" href="<?= htmlspecialchars($webcal($fluxSaison), ENT_QUOTES) ?>">Toutes les sessions</a>
-          <a class="btn btn--secondary btn--small" href="<?= htmlspecialchars($webcal($fluxCourses), ENT_QUOTES) ?>">Courses et sprints seulement</a>
-        </div>
-        <div class="agenda-url">
-          <label for="agenda-adresse">Google Agenda ou autre : ajoutez un agenda « à partir de l’URL » avec cette adresse</label>
-          <div class="agenda-url-champ">
-            <input type="text" id="agenda-adresse" readonly spellcheck="false" autocomplete="off" translate="no"
-                   value="<?= htmlspecialchars($fluxSaison, ENT_QUOTES) ?>">
-            <!-- Affiché par script/copier.js (inutile sans JS : l'adresse se sélectionne à la main) -->
-            <button type="button" class="btn btn--secondary btn--small" data-copier="agenda-adresse" hidden>Copier l’adresse</button>
-          </div>
-          <p class="visually-hidden" role="status" data-copier-etat></p>
-        </div>
-      </div>
-    </details>
+<header class="gp-head">
+  <h1 class="display">Calendrier <?= (int)$year ?></h1>
+  <?php if ($progressText !== ''): ?>
+    <p class="gp-lieu"><?= htmlspecialchars($progressText, ENT_QUOTES) ?></p>
   <?php endif; ?>
 </header>
 
 <?php if ($errorMessage): ?>
-  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <?= retry_notice_html($errorMessage, 'calendar.php?year=' . (int)$year) ?>
 <?php endif; ?>
 
 <?php if ($season['rounds_total'] > 0): ?>
   <div class="season-summary">
-    <ol class="season-strip" aria-hidden="true">
-      <?php foreach ($meetings as $m): ?>
-        <?php if ($m['round'] === null) continue; ?>
-        <li class="is-<?= htmlspecialchars($m['state'], ENT_QUOTES) ?>"
-            title="<?= (int)$m['round'] ?>. <?= htmlspecialchars((string)($m['meeting_name'] ?? ''), ENT_QUOTES) ?>"></li>
-      <?php endforeach; ?>
-    </ol>
-    <p class="season-strip-caption"><span><?= htmlspecialchars($progressText, ENT_QUOTES) ?></span></p>
+    <?= season_strip_html($meetings) ?>
   </div>
 <?php endif; ?>
 
@@ -115,7 +80,7 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
       <?php
         $circuit = $meeting['circuit'] !== '' ? $meeting['circuit'] : 'Circuit inconnu';
         $country = $meeting['country_name'] !== '' ? $meeting['country_name'] : 'Pays inconnu';
-        $name    = (string)($meeting['meeting_name'] ?? '') ?: $country;
+        $name    = $meeting['meeting_label'] ?: $country;
 
         // Plage du week-end (heure locale circuit)
         $weekendText = ($meeting['weekend_start'] && $meeting['weekend_end'])
@@ -123,7 +88,8 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
             : 'Dates à venir';
 
         // Lien propre (slug) + meeting_key
-        $slug = slugify($country . '-' . $circuit);
+        $slug = slugify($country . '-' . $circuit); // nom d'OpenF1 : les adresses ne changent pas
+        $country = country_name_fr($country);
         $href = 'grandprix.php?meeting_key=' . urlencode((string)$meeting['meeting_key']) . '&slug=' . urlencode($slug);
 
         $flagPath = country_flag_path($meeting['country_code'] ?? null);
@@ -155,6 +121,41 @@ $stateLabels = ['past' => 'Terminé', 'live' => 'En cours', 'next' => 'Prochain'
       </li>
     <?php endforeach; ?>
   </ol>
+  <div class="res-pied">
+    <p>Dates à l’heure du circuit. Chaque Grand Prix donne ses horaires en heure de Paris.</p>
+    <?php if ($season['rounds_done'] > 0 && $year >= 2023): ?>
+      <a class="text-link" href="championship.php?year=<?= (int)$year ?>">Voir le championnat <?= (int)$year ?></a>
+    <?php endif; ?>
+  </div>
+<?php endif; ?>
+
+<?php if ($season['rounds_total'] > 0): ?>
+  <?php
+    // Abonnement : l'agenda récupère les mises à jour (horaires déplacés, annulations)
+    $fluxSaison  = site_url('api/agenda.php?year=' . (int)$year);
+    $fluxCourses = site_url('api/agenda.php?year=' . (int)$year . '&type=courses');
+    $webcal = static fn(string $url): string => preg_replace('#^https?://#', 'webcal://', $url);
+  ?>
+  <details class="agenda">
+    <summary><?= icon('calendar') ?>Ajouter la saison à mon agenda</summary>
+    <div class="agenda-body">
+      <p class="meta">Abonnez-vous : les horaires s’affichent dans le fuseau de votre appareil et se mettent à jour si une session est déplacée ou annulée.</p>
+      <div class="actions">
+        <a class="btn btn--primary btn--small" href="<?= htmlspecialchars($webcal($fluxSaison), ENT_QUOTES) ?>">Toutes les sessions</a>
+        <a class="btn btn--secondary btn--small" href="<?= htmlspecialchars($webcal($fluxCourses), ENT_QUOTES) ?>">Courses et sprints seulement</a>
+      </div>
+      <div class="agenda-url">
+        <label for="agenda-adresse">Google Agenda ou autre : ajoutez un agenda « à partir de l’URL » avec cette adresse</label>
+        <div class="agenda-url-champ">
+          <input type="text" id="agenda-adresse" readonly spellcheck="false" autocomplete="off" translate="no"
+                 value="<?= htmlspecialchars($fluxSaison, ENT_QUOTES) ?>">
+          <!-- Affiché par script/copier.js (inutile sans JS : l'adresse se sélectionne à la main) -->
+          <button type="button" class="btn btn--secondary btn--small" data-copier="agenda-adresse" hidden>Copier l’adresse</button>
+        </div>
+        <p class="visually-hidden" role="status" data-copier-etat></p>
+      </div>
+    </div>
+  </details>
 <?php endif; ?>
 
 <?php if ($season['rounds_total'] > 0): ?>

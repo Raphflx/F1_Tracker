@@ -1,5 +1,5 @@
 // Tests navigateur (Playwright + Chromium) : thème, accessibilité, mobile, démo.
-//   node tests/e2e.js
+//   node tests/e2e.js   (E2E_PARTIE=1/2 ou E2E_SEULS=E9,E11 : voir plus bas)
 // Lance la fausse API OpenF1 et le site (serveur intégré de PHP), puis exécute
 // chaque test avec son résultat attendu (cf. tests/README.md).
 // Prérequis : Playwright installé (npm i -D playwright && npx playwright install chromium).
@@ -35,10 +35,17 @@ function verifier(id, libelle, attendu, obtenu) {
 }
 
 const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', `team.php?year=${ANNEE}&nom=%C3%89curie+1`, 'championship.php', 'championship.php?pilotes=tout', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
-  `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
+  `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, `grandprix.php?meeting_key=${ANNEE * 100 + 8}&session=${ANNEE * 1000 + 83}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
-const SOMBRE = 'rgb(18, 20, 23)';
-const CLAIR = 'rgb(241, 242, 243)';
+const SOMBRE = 'rgb(15, 20, 23)';
+const CLAIR = 'rgb(236, 239, 241)';
+
+// E2E_PARTIE=1/2 et 2/2 (ports différents) : la suite en deux processus, deux fois plus vite.
+// E2E_SEULS=E9,E11 : seulement ces tests.
+const [PARTIE, PARTIES] = (process.env.E2E_PARTIE || '1/1').split('/').map(Number);
+const SEULS = process.env.E2E_SEULS ? process.env.E2E_SEULS.split(',') : null;
+let bloc = 0;
+const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE - 1);
 
 (async () => {
   const serveurs = [
@@ -56,7 +63,7 @@ const CLAIR = 'rgb(241, 242, 243)';
 
   try {
     // --- E1 Thème : premier rendu, bascule, mémorisation, retour au système -----
-    {
+    if (partie('E1')) {
       const ctx = await navigateur.newContext({ colorScheme: 'dark' });
       const p = await ctx.newPage();
       await p.addInitScript(() => {
@@ -80,6 +87,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E2 à E4 : toutes les pages, deux thèmes, deux largeurs ------------------
+    if (partie('E2')) {
     const erreurs = [];
     const debordements = [];
     const petitesCibles = [];
@@ -112,12 +120,13 @@ const CLAIR = 'rgb(241, 242, 243)';
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (14 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (15 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
+    }
 
     // --- E5 / E6 Pulsation sur changement (données modifiées au 2e chargement) ----
-    for (const [id, reducedMotion, attendu] of [['E5', 'no-preference', ['up', 'down', 'pit', 'best']], ['E6', 'reduce', []]]) {
+    if (partie('E5')) for (const [id, reducedMotion, attendu] of [['E5', 'no-preference', ['up', 'down', 'pit', 'best']], ['E6', 'reduce', []]]) {
       const p = await navigateur.newPage({ reducedMotion });
       let n = 0;
       await p.route('**/api/livetiming_classification.php*', async (route) => {
@@ -142,7 +151,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E7 Détails dépliés conservés après « Actualiser » ------------------------
-    {
+    if (partie('E7')) {
       const p = await navigateur.newPage();
       await p.goto(BASE + 'livetiming.php?demo=live&tour=20', { waitUntil: 'networkidle' });
       await p.click('.standing:nth-child(3) summary');
@@ -154,7 +163,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E8 Navigation en cascade --------------------------------------------------
-    {
+    if (partie('E8')) {
       const p = await navigateur.newPage();
       await p.goto(BASE + 'livetiming.php', { waitUntil: 'networkidle' });
       await p.selectOption('[data-picker=year]', String(ANNEE - 1));
@@ -166,13 +175,13 @@ const CLAIR = 'rgb(241, 242, 243)';
       const sessions = await p.$$eval('[data-picker=session] option', (o) => o.length);
       await p.click('.session-picker button');
       await p.waitForLoadState('networkidle');
-      verifier('E8', 'Cascade : saison précédente > Italian Grand Prix > session affichée', [5, 'Italian Grand Prix', 'Race'],
+      verifier('E8', 'Cascade : saison précédente > Grand Prix d’Italie > session affichée', [5, 'Grand Prix d’Italie', 'Course'],
         [sessions, (await p.textContent('.live-gp')).trim(), (await p.textContent('.live-head h1')).trim()]);
       await p.close();
     }
 
     // --- E9 Zoom du plan au clavier : fenêtre modale qui retient le focus -----------
-    {
+    if (partie('E9')) {
       const p = await navigateur.newPage();
       await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 9}`, { waitUntil: 'networkidle' });
       const ouverte = () => p.evaluate(() => {
@@ -197,7 +206,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E13 Focus jamais caché par la barre d'onglets mobile (WCAG 2.4.11) ---------
-    {
+    if (partie('E13')) {
       const masques = [];
       const ctx = await navigateur.newContext({ viewport: { width: 375, height: 700 }, isMobile: true, hasTouch: true });
       const p = await ctx.newPage();
@@ -226,7 +235,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E14 Accessibilité automatique (axe-core) : 0 défaut ---------------------------
-    {
+    if (partie('E14')) {
       let axe = null;
       try { axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch (_) { /* absent */ }
       const defauts = axe ? [] : ['axe-core absent : lancer « npm install » à la racine'];
@@ -246,11 +255,11 @@ const CLAIR = 'rgb(241, 242, 243)';
         }
         await ctx.close();
       }
-      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (14 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (15 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
     }
 
-    // --- E22 Pilotes : barre d'onglets mobile limitée à 5, clic sur un pilote → sa fiche ---
-    {
+    // --- E22 Pilotes : barre d'onglets mobile (4, sans live timing), clic sur un pilote → sa fiche ---
+    if (partie('E22')) {
       const ctx = await navigateur.newContext({ viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true });
       const p = await ctx.newPage();
       await p.goto(BASE + 'index.php');
@@ -258,20 +267,19 @@ const CLAIR = 'rgb(241, 242, 243)';
         .map((a) => a.innerText.trim()));  // texte visible (« Pilotes » seul en mobile)
       const onglet = p.locator('.site-nav a[href="drivers.php"]');
       if (await onglet.count()) { await onglet.click(); await p.waitForLoadState('networkidle'); }
-      const premier = p.locator('.driver-card').first();
-      const nom = premier.locator('.driver-card-name');
-      const attendu = (await nom.count()) ? (await nom.textContent()).trim() : null;
+      const premier = p.locator('.res-pilote').first();
+      const attendu = (await premier.count()) ? (await premier.textContent()).trim() : null;
       if (attendu) { await premier.click(); await p.waitForLoadState('networkidle'); }
-      verifier('E22', 'Mobile : 5 onglets dont « Pilotes » ; liste → clic sur le 1er pilote → sa fiche',
-        [['Accueil', 'Calendrier', 'Pilotes', 'Championnat', 'Live timing'], true],
+      verifier('E22', 'Mobile : 4 onglets dont « Pilotes » ; liste → clic sur le 1er pilote → sa fiche',
+        [['Accueil', 'Calendrier', 'Pilotes', 'Championnat'], true],
         [onglets, attendu !== null && (await p.textContent('h1')).trim() === attendu]);
       await ctx.close();
     }
 
-    // --- E23 Tablette : l'en-tête (marque, 6 liens, outils) tient sans débordement ni retour à la ligne ---
-    {
+    // --- E23 Tablette : l'en-tête (marque, liens, outils) tient sans débordement ni retour à la ligne ---
+    if (partie('E23')) {
       const defauts = [];
-      for (const largeur of [660, 768, 900, 1024]) {
+      for (const largeur of [660, 768, 900, 1024, 1030]) {
         const p = await navigateur.newPage({ viewport: { width: largeur, height: 600 } });
         await p.goto(BASE + 'drivers.php', { waitUntil: 'networkidle' });
         const r = await p.evaluate(() => {
@@ -289,7 +297,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E24 Évolution du championnat : choix stable, limite de 8, adresse, infobulle, clavier ---
-    {
+    if (partie('E24')) {
       const p = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
       await p.goto(BASE + 'championship.php', { waitUntil: 'networkidle' });
       const etat = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.evo-line.is-selected')]
@@ -308,6 +316,7 @@ const CLAIR = 'rgb(241, 242, 243)';
       const etiquettes = await p.evaluate(() => [...document.querySelectorAll('.evo-label')]
         .filter((t) => t.getBoundingClientRect().width > 0).length);
       // Survol de la dernière manche, puis flèche gauche au clavier
+      await p.locator('.evo-chart').evaluate((g) => g.scrollIntoView({ block: 'center' }));
       const box = await p.locator('.evo-chart').boundingBox();
       await p.mouse.move(box.x + box.width * (696 / 760), box.y + box.height / 2);
       const bulle = await p.evaluate(() => {
@@ -329,7 +338,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E25 Évolution, « Tout » : toutes les lignes, survol = une ligne en avant, flèches haut/bas ---
-    {
+    if (partie('E25')) {
       const p = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
       await p.goto(BASE + 'championship.php', { waitUntil: 'networkidle' });
       const lien = p.locator('[data-evo-preset="tout"]');
@@ -338,6 +347,7 @@ const CLAIR = 'rgb(241, 242, 243)';
         [...document.querySelectorAll('.evo-label')].filter((t) => t.getBoundingClientRect().width > 0).length,
         document.querySelectorAll('.evo-line.is-selected').length, new URL(location.href).searchParams.get('pilotes')]);
       // Survol à la hauteur de la ligne du 1er au classement, à la dernière manche
+      await p.locator('.evo-chart').evaluate((g) => g.scrollIntoView({ block: 'center' }));
       const cible = await p.evaluate(() => {
         const l = document.querySelector('.evo-line[data-numero="12"]');
         const r = l.getBoundingClientRect();
@@ -363,11 +373,11 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E26 Pilotes et écuries → fiche écurie ; libellé de l'onglet selon la largeur ---------
-    {
+    if (partie('E26')) {
       const p = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
       await p.goto(BASE + 'drivers.php', { waitUntil: 'networkidle' });
       const onglet1440 = (await p.locator('.site-nav a[href="drivers.php"]').innerText()).trim();
-      const lienEcurie = p.locator('.team-card-link').first();
+      const lienEcurie = p.locator('.team-link').first();
       const nom = (await lienEcurie.count()) ? (await lienEcurie.innerText()).trim() : null;
       if (nom) { await lienEcurie.click(); await p.waitForLoadState('networkidle'); }
       const fiche = await p.evaluate(() => [document.querySelector('h1')?.textContent.trim(),
@@ -382,7 +392,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E15 Live : aucune requête tant que l'onglet est caché, reprise au retour -----
-    {
+    if (partie('E15')) {
       const p = await navigateur.newPage();
       await p.clock.install();
       const n = { statut: 0, classement: 0 };
@@ -413,7 +423,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E16 Avis « données du … » à l'heure de Paris, quel que soit le fuseau ----------
-    {
+    if (partie('E16')) {
       const ctx = await navigateur.newContext({ timezoneId: 'America/New_York' });
       const p = await ctx.newPage();
       await p.route('**/api/livetiming_status.php*', async (route) => {
@@ -432,7 +442,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E17 Couleur de la barre du navigateur mobile : suit le thème choisi --------------
-    {
+    if (partie('E17')) {
       const ctx = await navigateur.newContext({ colorScheme: 'dark' });
       const p = await ctx.newPage();
       const couleurs = () => p.$$eval('meta[name="theme-color"]', (m) => m.map((x) => x.content));
@@ -445,13 +455,13 @@ const CLAIR = 'rgb(241, 242, 243)';
       await p.click('[data-theme-toggle]');
       const retour = await couleurs();
       verifier('E17', 'theme-color : système, thème clair forcé (et après rechargement), retour au système',
-        [['#ffffff', '#121417'], ['#ffffff', '#ffffff'], ['#ffffff', '#ffffff'], ['#ffffff', '#121417']],
+        [['#ffffff', '#182024'], ['#ffffff', '#ffffff'], ['#ffffff', '#ffffff'], ['#ffffff', '#182024']],
         [systeme, clair, clairRecharge, retour]);
       await ctx.close();
     }
 
     // --- E18 Navigation du live : erreur réseau signalée, choix précédent conservé ------
-    {
+    if (partie('E18')) {
       const p = await navigateur.newPage();
       await p.goto(BASE + 'livetiming.php', { waitUntil: 'networkidle' });
       const etat = () => p.evaluate(() => [document.querySelector('[data-picker=year]').value,
@@ -472,7 +482,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E19 Agenda : bouton « Copier l'adresse » ------------------------------------
-    {
+    if (partie('E19')) {
       const ctx = await navigateur.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
       const p = await ctx.newPage();
       await p.goto(BASE + `calendar.php?year=${ANNEE}`, { waitUntil: 'networkidle' });
@@ -492,7 +502,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E20 Faits marquants : bouton « Réessayer » après un échec ------------------------
-    {
+    if (partie('E20')) {
       const p = await navigateur.newPage();
       let appels = 0;
       await p.route('**/api/race_highlights.php*', (route) => (appels++ === 0
@@ -511,7 +521,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E21 Toucher : pas de délai de double-tap, surbrillance au toucher choisie ---------
-    {
+    if (partie('E21')) {
       const ctx = await navigateur.newContext({ viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true });
       const p = await ctx.newPage();
       await p.goto(BASE + 'index.php');
@@ -530,33 +540,94 @@ const CLAIR = 'rgb(241, 242, 243)';
       await ctx.close();
     }
 
-    // --- E11 Résultats d'un GP passé : couleurs d'écuries, ouverture d'une session ---
-    {
+    // --- E11 Page session : onglet → autre adresse, retour, rechargement ; détail ; couleurs ---
+    if (partie('E11')) {
       const resultats = [];
       for (const colorScheme of ['light', 'dark']) {
         const p = await navigateur.newPage({ colorScheme });
         await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, { waitUntil: 'networkidle' });
-        const avant = await p.locator('.result-session[open]').count();
-        await p.click('.result-session:first-of-type summary');
-        const apres = await p.locator('.result-session[open]').count();
-        // Barre d'écurie colorée et au moins 3:1 sur la surface du tableau
-        const contrasteMin = await p.evaluate(() => {
+        const h2 = () => p.textContent('#titre-session');
+        const vues = [await h2()];
+        await p.click('.session-tabs a:has-text("Qualifications")');
+        vues.push(await h2());
+        await p.reload();
+        vues.push(await h2());
+        await p.goBack({ waitUntil: 'networkidle' });
+        vues.push(await h2());
+        // Détail du premier pilote au clavier
+        const bouton = p.locator('.res-plus').first();
+        await bouton.focus();
+        await p.keyboard.press('Enter');
+        const detail = [await bouton.getAttribute('aria-expanded'), await p.locator('.res-detail:visible').count()];
+        // Barre d'écurie au moins 3:1 sur la surface ; une sur deux évidée (coéquipiers)
+        const [contrasteMin, evidees] = await p.evaluate(() => {
           const lum = (c) => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-          const fond = lum(getComputedStyle(document.querySelector('.result-session')).backgroundColor);
-          return Math.min(...[...document.querySelectorAll('.result-session[open] .st-team-bar')].map((b) => {
-            const l = lum(getComputedStyle(b).backgroundColor);
+          const fond = lum(getComputedStyle(document.querySelector('.res-table')).backgroundColor);
+          return [Math.min(...[...document.querySelectorAll('.team-bar')].map((b) => {
+            const l = lum(getComputedStyle(b).borderTopColor);
             return (Math.max(l, fond) + 0.05) / (Math.min(l, fond) + 0.05);
-          }));
+          })), document.querySelectorAll('.team-bar--2').length];
         });
-        resultats.push([avant, apres, contrasteMin >= 3]);
+        resultats.push([vues, detail, contrasteMin >= 3, evidees]);
         await p.close();
       }
-      verifier('E11', 'Résultats : course ouverte, une 2e session s\'ouvre au clic, couleurs d\'écuries ≥ 3:1 (clair, sombre)',
-        [[1, 2, true], [1, 2, true]], resultats);
+      const attendu = [['Course', 'Qualifications', 'Qualifications', 'Course'], ['true', 1], true, 10];
+      verifier('E11', 'Page session : onglets, rechargement et retour gardent la session ; détail au clavier ; couleurs ≥ 3:1',
+        [attendu, attendu], resultats);
+    }
+
+    // --- E27 Page session : 1re ligne à 480 px au plus, en-têtes collants, tableau dans l'écran ---
+    if (partie('E27')) {
+      const defauts = [];
+      for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
+        const p = await navigateur.newPage({ viewport: { width, height } });
+        for (const s of [84, 83, 80]) {
+          await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}&session=${ANNEE * 1000 + s}`, { waitUntil: 'networkidle' });
+          const r = await p.evaluate(() => {
+            const lignes = document.querySelectorAll('.res-table tbody tr:not([hidden])');
+            const haut = lignes[0].getBoundingClientRect().top;
+            const table = document.querySelector('.res-table').getBoundingClientRect();
+            const cadre = document.querySelector('.session-view').getBoundingClientRect();
+            lignes[14].scrollIntoView();
+            return { haut: Math.round(haut), deborde: Math.round(table.right - cadre.right),
+              entete: Math.round(document.querySelector('.res-table thead').getBoundingClientRect().top) };
+          });
+          if (r.haut > 480 || r.deborde > 0 || r.entete !== 0) defauts.push([width, s, r]);
+        }
+        await p.close();
+      }
+      verifier('E27', 'Page session (1440, 768, 390 px ; course, qualif., essais) : 1re ligne ≤ 480 px, en-têtes collants, rien de coupé', [], defauts);
+    }
+
+    // --- E28 Autres pages : donnée principale haute, rien de coupé, en-têtes collants --------
+    if (partie('E28')) {
+      const defauts = [];
+      const pages = ['index.php', `calendar.php?year=${ANNEE}`, `championship.php?year=${ANNEE}`, `drivers.php?year=${ANNEE}`,
+        `driver.php?year=${ANNEE}&number=12`, `team.php?year=${ANNEE}&nom=${encodeURIComponent('Écurie 1')}`];
+      for (const [width, height] of [[1440, 900], [1030, 800], [768, 1024], [390, 844], [320, 800]]) {
+        const p = await navigateur.newPage({ viewport: { width, height } });
+        for (const page of pages) {
+          await p.goto(BASE + page, { waitUntil: 'networkidle' });
+          const r = await p.evaluate(() => {
+            const ligne = document.querySelector('.res-table tbody tr, .calendar-row');
+            const haut = Math.round(ligne.getBoundingClientRect().top);
+            const larg = document.documentElement.clientWidth;
+            const coupes = [...document.querySelectorAll('main table')].filter((t) => !t.closest('.table-scroll')
+              && t.getBoundingClientRect().right > larg - 8).length;
+            const lignes = document.querySelectorAll('.res-table:first-of-type tbody tr');
+            let entete = 0;
+            if (lignes.length > 15) { lignes[12].scrollIntoView(); entete = Math.round(lignes[12].closest('table').tHead.getBoundingClientRect().top); }
+            return { haut, coupes, entete, page: document.documentElement.scrollWidth - larg };
+          });
+          if ((r.haut > 480 && width > 320) || r.coupes || r.entete || r.page > 0) defauts.push([width, page, r]);
+        }
+        await p.close();
+      }
+      verifier('E28', 'Accueil, calendrier, championnat, pilotes, fiches (1440 à 390 px) : 1re ligne ≤ 480 px, en-têtes collants, rien de coupé', [], defauts);
     }
 
     // --- E12 Faits marquants : chargés en asynchrone, emplacements gris remplacés ------
-    {
+    if (partie('E12')) {
       const p = await navigateur.newPage();
       await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, { waitUntil: 'networkidle' });
       await p.waitForSelector('.highlights-grid:not([aria-busy])', { timeout: 10000 }).catch(() => {});
@@ -571,7 +642,7 @@ const CLAIR = 'rgb(241, 242, 243)';
     }
 
     // --- E10 Lien d'évitement visible au clavier -------------------------------------
-    {
+    if (partie('E10')) {
       const p = await navigateur.newPage();
       await p.goto(BASE + 'index.php');
       await p.keyboard.press('Tab');

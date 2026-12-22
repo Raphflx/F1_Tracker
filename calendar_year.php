@@ -27,7 +27,7 @@ try {
     }
 } catch (Throwable $e) {
     error_log('[F1Tracker] calendar_year.php : ' . $e->getMessage());
-    $errorMessage = 'La liste des saisons n’a pas pu être chargée depuis OpenF1. Seule la saison en cours est proposée, réessayez dans quelques minutes pour les autres.';
+    $errorMessage = 'La liste des saisons n’a pas pu être chargée depuis OpenF1. Seule la saison en cours est proposée.';
     $years = [(int)date('Y')];
 }
 
@@ -36,22 +36,23 @@ require __DIR__ . '/includes/header.php';
 $currentYear = (int)date('Y');
 ?>
 
-<header class="page-head">
-  <h1 class="display display--l">Calendrier</h1>
-  <p class="lead">Choisissez une saison pour voir ses Grands Prix et les horaires de chaque week-end.</p>
+<header class="gp-head">
+  <h1 class="display">Saisons</h1>
+  <p class="gp-lieu">Choisissez une saison pour voir ses Grands Prix.</p>
 </header>
 
 <?php if ($errorMessage): ?>
-  <p class="notice" role="status"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <?= retry_notice_html($errorMessage, 'calendar_year.php', 'status') ?>
 <?php endif; ?>
 
-<ul class="year-grid">
+<ul class="year-list">
   <?php foreach ($years as $year): ?>
     <?php $isCurrent = (int)$year === $currentYear; ?>
     <li>
       <a href="calendar.php?year=<?= (int)$year ?>"<?= $isCurrent ? ' class="is-current"' : '' ?>>
         <span class="year"><?= (int)$year ?></span>
-        <span class="meta"><?= $isCurrent ? 'Saison en cours' : ((int)$year > $currentYear ? 'À venir' : 'Saison terminée') ?></span>
+        <span class="meta"><?= $isCurrent ? 'Cette année' : ((int)$year > $currentYear ? 'À venir' : 'Terminée') ?></span>
+        <?= icon('chevron-right') ?>
       </a>
     </li>
   <?php endforeach; ?>

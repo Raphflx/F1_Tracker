@@ -155,6 +155,17 @@ verifier('U8g', 'Fiche écurie : bilan cumulé, meilleur résultat par GP (aband
      [[1, 'AAA', 40.0, false], [5, 'BBB', 8.5, false], [null, null, 0.0, true]]],
     [$ecurie['stats'], array_map(static fn($r) => [$r['best']['position'] ?? null, $r['best']['acronym'] ?? null, $r['points'], $r['absent']], $ecurie['rounds'])]);
 
+verifier('U8o', 'Nom de pilote : échappé, prénom à part, barre évidée du coéquipier, sans lien si absent',
+    [true, true, true, false],
+    [str_contains(driver_name_html(['name' => 'A <B>', 'first_name' => 'A', 'last_name' => '<B>', 'second_car' => true], 'x?a=1&b=2'), '<span class="res-prenom">A </span>&lt;B&gt;'),
+     str_contains(driver_name_html(['name' => 'B', 'second_car' => true]), 'team-bar--2'),
+     str_contains(driver_name_html(['name' => 'B'], 'x?a=1&b=2'), 'href="x?a=1&amp;b=2"'),
+     str_contains(driver_name_html(['name' => 'B']), '<a ')]);
+$classe = team_season_compute([['driver' => ['acronym' => 'AAA', 'last_name' => 'Alpha'], 'stats' => [], 'rounds' => [
+    ['round' => 1, 'meeting_key' => 10, 'meeting_name' => 'GP 1', 'absent' => false, 'points' => 0.0, 'race' => ['status' => 'dnf', 'position' => 18]]]]]);
+verifier('U8p', 'Fiche écurie : un abandon classé garde sa position, avec le nom du pilote',
+    [18, 'Alpha'], [$classe['rounds'][0]['best']['position'] ?? null, $classe['rounds'][0]['best']['name'] ?? null]);
+
 // Actualités : recherche par écurie, lecture du flux (tri, suffixe « - Média », liens sûrs)
 verifier('U8h', 'Actualités : recherche « nom court » + F1',
     ['"Red Bull" F1', '"Haas" F1', '"Racing Bulls" F1', '"Ferrari" F1'],
@@ -181,10 +192,39 @@ verifier('U8', 'Couleur d\'écurie assainie',
      team_colour_hex('123456;}body{x'), team_colour_hex(null)]);
 
 verifier('U8b', 'Formatage des résultats (tour, durée de course, écarts, points)',
-    ['1:26.381', '59.200', '—', '1:27:36.635', '58:12.000', '+1.672', '+1 tour', '+2 tours', '—', '25', '0,5', ''],
+    ['1:26.381', '59.200', '—', '1:27:36.635', '58:12.000', "+1.672\u{00A0}s", '+1 tour', '+2 tours', '—', '25', '0,5', ''],
     [format_lap_time(86.381), format_lap_time(59.2), format_lap_time(null), format_race_duration(5256.635),
      format_race_duration(3492.0), format_gap(1.672), format_gap('+1 LAP'), format_gap('+2 LAPS'), format_gap(null),
      format_points(25.0), format_points(0.5), format_points(null)]);
+
+$st = static fn($n, $k, $a, $b, $g, $age) => ['driver_number' => $n, 'stint_number' => $k, 'lap_start' => $a, 'lap_end' => $b, 'compound' => $g, 'tyre_age_at_start' => $age];
+$fusion = stints_merge([
+    $st(1, 2, 11, 20, 'SOFT', 13), $st(1, 1, 1, 10, 'SOFT', 3), $st(1, 3, 21, 30, 'SOFT', 0), // 2 premiers : même train
+    $st(2, 1, 1, 5, 'TEST_UNKNOWN', 0), $st(2, 2, 6, 30, null, 5),                          // inconnus : jamais fusionnés
+    $st(3, 1, 1, 10, 'HARD', 0), $st(3, 2, 10, 30, 'MEDIUM', 0), $st(3, 3, 0, 0, 'WET', 0),  // chevauchement, relais vide
+]);
+verifier('U8k', 'Relais : même train découpé → un seul, gomme inconnue gardée, chevauchement corrigé',
+    [[['soft', 1, 20, 3], ['soft', 21, 30, 0]], [[null, 1, 5, 0], [null, 6, 30, 5]], [['hard', 1, 10, 0], ['medium', 11, 30, 0]]],
+    array_map(static fn($l) => array_map('array_values', $l), [$fusion[1], $fusion[2], $fusion[3]]));
+verifier('U8l', 'Ruban : équivalent texte, 2 segments en %, lettre absente sous 6 %, croix d’abandon',
+    ['Mediums tour 1, tendres tours 2 à 40', 2, true, ['S'], true, false],
+    (static function () {
+        $r = [['compound' => 'medium', 'lap_start' => 1, 'lap_end' => 1, 'age' => 0], ['compound' => 'soft', 'lap_start' => 2, 'lap_end' => 40, 'age' => 0]];
+        $svg = stint_ribbon_svg($r, 50, 40);
+        preg_match_all('/<text[^>]*>([^<]+)</', $svg, $m);
+        return [stints_text($r), substr_count($svg, 'ruban-seg '), str_contains($svg, 'x="2%" width="78%"'), $m[1],
+            str_contains($svg, 'ruban-croix" x="80%"'), str_contains(stint_ribbon_svg($r, 50), 'ruban-croix')];
+    })());
+$ligne = static fn($statut, $pos, $tours) => format_result_status(['status' => $statut, 'position' => $pos, 'laps' => $tours]);
+verifier('U8m', 'Statuts : abandon et ses tours, abandon classé, disqualifié, non partant, non classé sans cause inventée',
+    [null, "Abandon, 29\u{00A0}tours", "Abandon, 1\u{00A0}tour", 'Abandon, classé', 'Disqualifié', 'Non partant', 'Non classé'],
+    [$ligne('classified', 1, 62), $ligne('dnf', null, 29), $ligne('dnf', null, 1), $ligne('dnf', 18, 59), $ligne('dsq', null, null),
+     $ligne('dns', null, 0), $ligne('unclassified', null, 3)]);
+verifier('U8n', 'Noms en français, texte d’OpenF1 si inconnu',
+    ['Essais libres 1', 'EL1', 'Course', 'Course', 'Émirats arabes unis', 'Atlantis', 'Grand Prix de Singapour', 'Essais de pré-saison', 'Lunar Grand Prix', ''],
+    [session_name_fr('Practice 1'), session_name_fr('Practice 1', true), session_name_fr('Race'), session_name_fr('Race', true),
+     country_name_fr('United Arab Emirates'), country_name_fr('Atlantis'), meeting_name_fr('Singapore Grand Prix'),
+     meeting_name_fr('Pre-Season Testing'), meeting_name_fr('Lunar Grand Prix'), session_name_fr(null)]);
 
 // ---------------------------------------------------------------------------
 // Logique OpenF1

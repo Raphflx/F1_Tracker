@@ -1,6 +1,5 @@
 // Faits marquants d'une course (page d'un Grand Prix) : meilleur tour, vitesse de pointe,
-// arrêt le plus rapide, dépassements. Chargés depuis api/race_highlights.php quand le bloc
-// de la course est ouvert (tout de suite s'il l'est déjà), à la place des emplacements gris.
+// arrêt le plus rapide, dépassements. Chargés depuis api/race_highlights.php, à la place des emplacements gris.
 (function () {
   const sections = document.querySelectorAll('[data-highlights]');
   if (!sections.length) return;
@@ -13,7 +12,7 @@
     return min > 0 ? min + ':' + sec : sec;
   }
 
-  // Pastille pilote : barre d'écurie + acronyme (nom complet lu par les lecteurs d'écran)
+  // Pilote : barre d'écurie + nom complet
   function pilote(f) {
     const span = document.createElement('span');
     span.className = 'hl-driver';
@@ -21,13 +20,10 @@
     const barre = document.createElement('span');
     barre.className = 'st-team-bar';
     barre.setAttribute('aria-hidden', 'true');
-    const acr = document.createElement('strong');
-    acr.textContent = f.acronym;
-    acr.title = f.name + (f.team ? ', ' + f.team : '');
-    const nom = document.createElement('span');
-    nom.className = 'visually-hidden';
-    nom.textContent = ' (' + f.name + ')';
-    span.append(barre, acr, nom);
+    const nom = document.createElement('strong');
+    nom.textContent = f.name;
+    if (f.team) nom.title = f.team;
+    span.append(barre, nom);
     return span;
   }
 
@@ -97,12 +93,5 @@
     }
   }
 
-  sections.forEach((section) => {
-    const details = section.closest('details');
-    if (!details || details.open) {
-      charger(section);
-    } else {
-      details.addEventListener('toggle', () => { if (details.open) charger(section); }, { once: false });
-    }
-  });
+  sections.forEach(charger);
 })();
