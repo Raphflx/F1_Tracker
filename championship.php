@@ -23,6 +23,7 @@ $championnat = null;
 $evolution = null;
 $years = [];
 
+page_attente($yearChoisi ? 'Championnat ' . $year : 'Championnat'); // cache vide : la page s'affiche avant ses données
 try {
     $championnat = f1_get_championship($year, is_int($apres) ? $apres : null);
     // Début d'année sans course : on montre la saison précédente

@@ -10,7 +10,8 @@ declare(strict_types=1);
  * - Entrée fraîche (âge < ttl)     → servie telle quelle, aucun appel réseau.
  * - Entrée périmée                  → servie immédiatement ; rafraîchie APRÈS l'envoi
  *                                     de la réponse (fastcgi_finish_request / litespeed).
- * - Pas d'entrée                    → appel synchrone (délai court).
+ * - Pas d'entrée                    → page d'attente envoyée tout de suite (pages), appel
+ *                                     synchrone au délai court sinon (api/, requête complète).
  * - OpenF1 lente ou indisponible    → la dernière copie est servie et la page affiche
  *                                     « données du JJ/MM HH:MM » (cf. cache_degraded_since()).
  *
@@ -58,7 +59,8 @@ function cache_remember(string $key, callable $fetch, ?int $ttl = null): array
         return $entry['data'];
     }
 
-    // Première fois : appel synchrone
+    // Première fois : page d'attente si la page le permet, sinon appel synchrone
+    cache_signaler_absence();
     $data = $fetch(CACHE_TIMEOUT_SYNC);
     cache_write($key, $data, null, $ttl);
     return $data;
@@ -265,6 +267,47 @@ function cache_refresh_now(string $key, callable $fetch, ?int $ttl = null): void
         flock($lock, LOCK_UN);
         fclose($lock);
     }
+}
+
+// ---------------------------------------------------------
+// Page d'attente (cache vide)
+// ---------------------------------------------------------
+
+/**
+ * Autorise la page en cours à s'afficher avant ses données : au premier appel réseau sans
+ * copie en cache, includes/attente.php est envoyé à la place (cf. cache_signaler_absence()).
+ * À appeler juste avant le chargement des données. Sans effet si la requête demande la page
+ * complète (en-tête X-F1-Complet de script/attente.js, ?complet=1 sans JavaScript), ou si le
+ * cache n'est pas inscriptible (rien ne serait conservé).
+ */
+function page_attente(string $titre, ?string $navSection = null): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || isset($_SERVER['HTTP_X_F1_COMPLET']) || isset($_GET['complet'])) {
+        return;
+    }
+    if (cache_ensure_dir()) {
+        $GLOBALS['f1_page_attente'] = ['titre' => $titre, 'nav' => $navSection];
+    }
+}
+
+/**
+ * Un appel réseau va faire attendre le visiteur : envoie la page d'attente et s'arrête là,
+ * si la page l'a autorisée. Sinon (api/, ligne de commande, page complète) : aucun effet.
+ */
+function cache_signaler_absence(): void
+{
+    $attente = $GLOBALS['f1_page_attente'] ?? null;
+    if ($attente === null || headers_sent()) {
+        return;
+    }
+    unset($GLOBALS['f1_page_attente']);
+    header('Cache-Control: no-store');
+    header('Vary: X-F1-Complet');
+    $titreAttente = $attente['titre'];
+    $pageTitle = $titreAttente . ' – F1 Tracker';
+    if ($attente['nav'] !== null) $navSection = $attente['nav'];
+    require __DIR__ . '/../includes/attente.php';
+    exit;
 }
 
 // ---------------------------------------------------------

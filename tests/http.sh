@@ -32,9 +32,10 @@ verifier() { # id, libellé, attendu, obtenu
   if [ "$3" = "$4" ]; then printf 'OK    %-4s %s\n' "$1" "$2"
   else ECHECS=$((ECHECS + 1)); printf 'ÉCHEC %-4s %s\n       attendu : %s\n       obtenu  : %s\n' "$1" "$2" "$3" "$4"; fi
 }
-code()  { curl -s -o /dev/null -m 20 -w '%{http_code}' "$APP/$1"; }
-temps() { curl -s -o /dev/null -m 20 -w '%{time_total}' "$APP/$1" | awk '{printf "%d", $1 * 1000}'; }
-page()  { curl -s -m 20 "$APP/$1"; }
+# X-F1-Complet : page complète même cache vide (sans lui, page d'attente : H42)
+code()  { curl -s -H 'X-F1-Complet: 1' -o /dev/null -m 20 -w '%{http_code}' "$APP/$1"; }
+temps() { curl -s -H 'X-F1-Complet: 1' -o /dev/null -m 20 -w '%{time_total}' "$APP/$1" | awk '{printf "%d", $1 * 1000}'; }
+page()  { curl -s -H 'X-F1-Complet: 1' -m 20 "$APP/$1"; }
 # Attend qu'une condition soit vraie pour toutes les entrées du cache (15 s max).
 # $1 : expression PHP sur $e (entrée décodée), ex. '$e["failed_at"] !== null'
 attendre_cache() {
@@ -244,6 +245,28 @@ echo 5000 > "$MOCK_CTRL/delay_ms"; rm -f "$MOCK_CTRL/down"
 t=$(temps "calendar.php?year=$ANNEE"); n=$(page "calendar.php?year=$ANNEE" | grep -c 'n’a pas pu être chargé')
 verifier H16 "OpenF1 muette sans cache : abandon en ~3 s + message d'erreur" "1 1" "$([ "$t" -ge 2900 ] && [ "$t" -lt 3600 ] && echo 1 || echo "$t ms") $n"
 echo 0 > "$MOCK_CTRL/delay_ms"
+
+# --- Cache vide ----------------------------------------------------------
+# Page d'attente envoyée sans attendre OpenF1 (1 s par appel ici) ; api/ répond toujours en JSON
+echo 1000 > "$MOCK_CTRL/delay_ms"; lents=""; manquantes=""
+for p in index.php calendar_year.php "calendar.php?year=$ANNEE" championship.php drivers.php "driver.php?year=$ANNEE&number=12" "team.php?year=$ANNEE&nom=%C3%89curie+1" "grandprix.php?meeting_key=$DERNIER_GP" livetiming.php; do
+  rm -f "$F1_CACHE_DIR"/*.php
+  t=$(curl -s -o "$MOCK_CTRL/attente.html" -m 20 -w '%{time_total}' "$APP/$p" | awk '{printf "%d", $1 * 1000}')
+  [ "$t" -lt 400 ] || lents="$lents $p=$t"
+  grep -q 'data-attente-etat' "$MOCK_CTRL/attente.html" || manquantes="$manquantes $p"
+done
+verifier H42 "Cache vide, OpenF1 lente : 9 pages répondent en moins de 400 ms avec la page d'attente" "|" "$lents|$manquantes"
+rm -f "$F1_CACHE_DIR"/*.php
+verifier H42b "Cache vide : api/ reste en JSON ; paramètre piégé échappé dans la page d'attente ; page non mise en cache" "1 0 1" \
+  "$(curl -s "$APP/api/years.php" | grep -c '^{"data"') $(curl -s "$APP/team.php?year=$ANNEE&nom=%22%3E%3Cscript%3Ealert(1)%3C/script%3E" | grep -c '<script>alert') $(curl -s -D - -o /dev/null "$APP/drivers.php" | grep -ci '^cache-control: no-store')"
+echo 0 > "$MOCK_CTRL/delay_ms"; rm -f "$F1_CACHE_DIR"/*.php
+sortie=$(F1_PAUSE_MS=1 php tools/prechauffer.php 2>&1); etat=$?
+echo 1000 > "$MOCK_CTRL/delay_ms"; attente=""
+for p in index.php calendar_year.php "calendar.php?year=$ANNEE" championship.php drivers.php "driver.php?year=$ANNEE&number=12" "team.php?year=$ANNEE&nom=%C3%89curie+1" "grandprix.php?meeting_key=$DERNIER_GP"; do
+  curl -s -m 20 "$APP/$p" | grep -q 'data-attente-etat' && attente="$attente $p"
+done
+echo 0 > "$MOCK_CTRL/delay_ms"
+verifier H43 "tools/prechauffer.php : muet, puis 8 pages affichées sans page d'attente" "0||" "$etat|$sortie|$attente"
 
 # --- Dépôt ---------------------------------------------------------------
 verifier H17 "cache/ ignoré par git" "cache/x.php" "$(git check-ignore cache/x.php)"

@@ -17,6 +17,7 @@ $pageTitle = 'Choisir une saison – F1 Tracker';
 $errorMessage = null;
 $years = [];
 
+page_attente('Saisons'); // cache vide : la page s'affiche avant ses données
 try {
     $years = f1_get_years();
 

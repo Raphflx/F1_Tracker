@@ -36,6 +36,7 @@ $errorMessage = null;
 $meeting  = null;
 $sessions = [];
 
+page_attente('Grand Prix'); // cache vide : la page s'affiche avant ses données
 try {
     // Meeting + sessions triées (heures locale et France calculées par le service)
     $detail = f1_get_meeting($meetingKey);

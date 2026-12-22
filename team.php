@@ -27,6 +27,7 @@ if ($nom === '') {
     http_response_code(400);
     $errorMessage = 'Aucune écurie indiquée. Choisissez une écurie dans la liste des pilotes et écuries.';
 } else {
+    page_attente('Fiche écurie', 'drivers.php'); // cache vide : la page s'affiche avant ses données
     try {
         $fiche = f1_get_team_season($year, $nom);
         if ($fiche === null) {

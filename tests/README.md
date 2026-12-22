@@ -111,6 +111,9 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H39d | Flux en panne | Page 200, « actualités ne sont pas disponibles », pilotes affichés |
 | H40 | Accueil | Podium de la dernière course : 3 pilotes, 3 rubans, légende, lien vers la session ; prochain Grand Prix |
 | H41 | Noms OpenF1 | Aucun nom anglais de Grand Prix ou de session sur 6 pages et dans l'agenda |
+| H42 | Cache vide, OpenF1 à 1 s par appel | 9 pages répondent en moins de 400 ms avec la page d'attente |
+| H42b | Page d'attente, garde-fous | `api/` reste en JSON ; paramètre piégé échappé ; `Cache-Control: no-store` |
+| H43 | `tools/prechauffer.php` | Code 0, aucune sortie ; 8 pages s'affichent ensuite sans page d'attente |
 | H30 | OpenF1 « No results found » (404) | Traité comme une liste vide : saison sans GP → 200 et `[]` (avant la correction, H3, H3i et H21 échouaient aussi) |
 | H19 | Agenda d'un GP | `text/calendar` en pièce jointe, 5 sessions, identifiants (UID) stables d'un appel à l'autre |
 | H20 | Abonnement à la saison | 48 sessions dont 5 annulées ; « courses seulement » : 9 |
@@ -174,6 +177,8 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E11 | Page session | Onglets, rechargement et retour gardent la session ; détail d'un pilote au clavier ; barres d'écuries à au moins 3:1, une sur deux évidée |
 | E27 | Page session, mise en page | 1440, 768 et 390 px : 1re ligne à 480 px au plus, en-têtes collants, tableau jamais plus large que la page |
 | E28 | Autres pages, mise en page | 1440, 1030, 768, 390 et 320 px : 1re ligne à 480 px au plus (sauf 320), en-têtes collants, aucun tableau coupé |
+| E29 | Cache vide, navigateur | Page d'attente en moins de 400 ms, puis page complète : adresse inchangée, ancre suivie, scripts actifs, aucune erreur |
+| E29b | Cache vide, échecs | Panne OpenF1 → « Réessayer » ; connexion coupée → message ; sans JavaScript → page complète |
 
 ### Apache (`apache.sh`)
 

@@ -35,6 +35,7 @@ $choixGp      = $demoPhase ? null : filter_input(INPUT_GET, 'meeting_key', FILTE
 $choixSession = $demoPhase ? null : filter_input(INPUT_GET, 'session_key', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $picker = null;
 
+page_attente('Live timing'); // cache vide : la page s'affiche avant ses données
 try {
     $sessionChoisie = f1_resolve_session_choice(
         is_int($choixAnnee) ? $choixAnnee : null,

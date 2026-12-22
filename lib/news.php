@@ -108,19 +108,24 @@ function team_news(string $ecurie): ?array
     ]);
     $cle = 'actualites:' . $url;
     $copie = cache_read($cle);
-    if ($copie !== null && time() - (int)$copie['fetched_at'] < (int)$copie['ttl']) {
+    $charger = static fn(int $delai): array => news_parse_rss(news_fetch($url, $delai));
+    if ($copie !== null) {
+        // Périmée : servie tout de suite, rafraîchie après la page ; après un échec, pas de
+        // nouvel essai avant 10 min
+        $perimee = time() - (int)$copie['fetched_at'] >= (int)$copie['ttl'];
+        if ($perimee && time() - (int)($copie['failed_at'] ?? 0) >= NEWS_TTL_ECHEC) {
+            cache_schedule_refresh($cle, $charger, NEWS_TTL);
+        }
         return $copie['data'];
     }
+
+    cache_signaler_absence();
     try {
-        $articles = news_parse_rss(news_fetch($url, CACHE_TIMEOUT_SYNC));
+        $articles = $charger(CACHE_TIMEOUT_SYNC);
         cache_write($cle, $articles, null, NEWS_TTL);
         return $articles;
     } catch (Throwable $e) {
         error_log('[F1Tracker] actualités : ' . $e->getMessage());
-        if ($copie !== null) {
-            cache_write($cle, $copie['data'], time(), NEWS_TTL_ECHEC); // pas de nouvel essai avant 10 min
-            return $copie['data'];
-        }
         return null;
     }
 }
