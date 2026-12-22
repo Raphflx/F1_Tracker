@@ -226,7 +226,7 @@ $typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications',
     data-demo="<?= $demoPhase ? htmlspecialchars(demo_query_string($demoPhase, $demoOverrides), ENT_QUOTES) : '' ?>"
   >
     <p class="countdown-phase" data-countdown-phase data-phase="<?= htmlspecialchars($phase, ENT_QUOTES) ?>">
-      <span class="live-dot" aria-hidden="true"></span><span data-countdown-phase-text><?= htmlspecialchars($phaseLabels[$phase] ?? '', ENT_QUOTES) ?></span>
+      <span data-countdown-phase-text><?= htmlspecialchars($phaseLabels[$phase] ?? '', ENT_QUOTES) ?></span>
     </p>
     <div class="countdown-body">
       <p class="panel-label skeleton skeleton--line" data-countdown-label></p>

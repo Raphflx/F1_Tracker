@@ -1,22 +1,20 @@
 /* =========================================================
    F1 TRACKER — style.css
-   Direction : feuille de chronométrage posée sur l'asphalte.
-   Surfaces gris clair neutres, encre graphite, un seul accent
-   « vibreur » rouge réservé à l'action principale et au prochain GP.
-   Les couleurs riches sont gardées pour les drapeaux de piste et
-   les plans de circuit.
+   Direction « Ruban de course » (règles : DESIGN.md).
+   Interface neutre, la couleur appartient aux données : pneus, écuries,
+   drapeaux de piste et plans de circuit.
    ========================================================= */
 
 /* ---------------------------------------------------------
    1) Police (auto-hébergée : la CSP n'autorise que 'self')
-   Archivo variable — axes graisse (100–900) et chasse (62–125 %)
+   Archivo variable — axes graisse (400–700) et chasse (75–100 %)
    --------------------------------------------------------- */
 @font-face {
   font-family: "Archivo";
   src: url("fonts/archivo-variable.woff2") format("woff2");
-  /* Axes limités à l'usage du site (police allégée de 88 à 56 Ko, cf. CLAUDE.md) */
+  /* Axes limités à l'usage du site (55 Ko) */
   font-weight: 400 700;
-  font-stretch: 100% 125%;
+  font-stretch: 75% 100%;
   font-style: normal;
   font-display: swap;
 }
@@ -28,44 +26,56 @@
 :root {
   color-scheme: light;
 
-  /* Neutres (asphalte clair) */
+  /* Neutres : fond de page, fond de contenu, zone en retrait ou survolée, filets */
+  --page: #eceff1;
   --surface: #ffffff;
-  --page: #f1f2f3;
-  --sunken: #e6e8ea;
-  --line: rgba(24, 27, 31, 0.1);
-  --line-strong: rgba(24, 27, 31, 0.18);
-  /* Bord des champs de formulaire : au moins 3:1 sur la surface (WCAG 1.4.11) */
-  --control-border: #868c93;
+  --sunken: #e3e8ea;
+  --line: rgba(20, 25, 29, 0.12);
+  --line-strong: rgba(20, 25, 29, 0.24);
+  /* Bord des champs et boutons : au moins 3:1 (WCAG 1.4.11) */
+  --control-border: #7c8890;
 
-  /* Encre : trois rôles de texte */
-  --ink: #181b1f;
-  --ink-2: #4f555c;
-  --ink-3: #61676e;
+  /* Encre : donnée principale, texte secondaire, libellé et donnée absente */
+  --ink: #14191d;
+  --ink-2: #465159;
+  --ink-3: #5c6870;
 
-  /* Accent unique : rouge vibreur.
-     --kerb : remplissage (bouton, encoche, soulignement) ; --kerb-text : texte rouge */
-  --kerb: #c8241b;
-  --kerb-hover: #a81d15;
-  --kerb-text: #b8211a;
-  --on-kerb: #ffffff;
+  /* Bouton principal et onglet actif : encre, jamais de rouge */
+  --action: #14191d;
+  --on-action: #ffffff;
+
+  /* Places gagnées, places perdues */
+  --gain-text: #1a7340;
+  --loss-text: #b8211a;
+
+  /* Pneus : couleurs officielles, lettre posée dessus (4,5:1), contour
+     (le blanc et le jaune sont sous 3:1 sur la surface claire) */
+  --tyre-soft: #da291c;
+  --tyre-medium: #ffd12e;
+  --tyre-hard: #ffffff;
+  --tyre-inter: #28803a;
+  --tyre-wet: #2a6fcb;
+  --on-tyre-soft: #ffffff;
+  --on-tyre-medium: #14191d;
+  --on-tyre-hard: #14191d;
+  --on-tyre-inter: #ffffff;
+  --on-tyre-wet: #ffffff;
+  --tyre-line: #14191d;
 
   /* Drapeaux de piste (sens uniquement) et texte posé dessus */
   --flag-green: #1e7f46;
   --flag-yellow: #f2c21b;
   --flag-red: #c8241b;
   --on-flag: #ffffff;
-  --on-flag-yellow: #181b1f;
+  --on-flag-yellow: #14191d;
 
-  /* Évolution au championnat : gain (vert) / perte (= --kerb-text) */
-  --gain-text: #1a7340;
-
-  /* Fond des plans de circuit : reste clair dans les deux thèmes,
-     car les tracés ont un contour noir */
+  /* Plans de circuit : fond clair dans les deux thèmes (tracés à contour noir) */
   --map-bg: #f1f2f3;
 
-  /* Encoche de manche courue (bande de saison) */
-  --tick-done: #181b1f;
-  /* Séries du graphique d'évolution (palette catégorielle validée, cf. CLAUDE.md) */
+  /* Manche courue (bande de saison) */
+  --tick-done: #14191d;
+
+  /* Pilotes choisis dans un graphique (palette catégorielle validée, cf. CLAUDE.md) */
   --serie-1: #257de0;
   --serie-2: #f47230;
   --serie-3: #00b894;
@@ -76,24 +86,34 @@
   --serie-8: #ec4647;
 
   /* Voile derrière le zoom du plan, ombre des éléments flottants */
-  --overlay: rgba(24, 27, 31, 0.72);
-  --shadow-float: 0 4px 16px rgba(24, 27, 31, 0.12);
+  --overlay: rgba(20, 25, 29, 0.72);
+  --shadow-float: 0 4px 16px rgba(20, 25, 29, 0.12);
 
-  /* Pneus : anneau coloré autour de la lettre (≥ 3:1 sur la surface) */
-  --tyre-soft: #d1291f;
-  --tyre-medium: #a87c00;
-  --tyre-hard: #6b7178;
-  --tyre-inter: #1f8a3c;
-  --tyre-wet: #1d6fd6;
-
-  /* Pulsation sur changement (phase 4) : fond bref, texte toujours lisible */
+  /* Valeur qui vient de changer : fond bref, texte toujours lisible */
   --pulse: rgba(242, 194, 27, 0.4);
   --pulse-best: rgba(124, 77, 214, 0.22);
 
-  /* Rayons imbriqués */
-  --r-control: 8px;
-  --r-card: 14px;
-  --r-panel: 18px;
+  /* Espacements, base 4 */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 24px;
+  --e-6: 32px;
+  --e-7: 48px;
+
+  /* Tailles de texte (rôles : DESIGN.md, section 4) */
+  --t-1: 12px;
+  --t-2: 14px;
+  --t-3: 16px;
+  --t-4: 20px;
+  --t-5: 24px;
+  --t-6: 32px;
+  --t-7: 48px;
+
+  /* Rayons : champs et boutons ; panneaux et fenêtres */
+  --r-control: 6px;
+  --r-panel: 10px;
 
   /* Mise en page */
   --tabbar-h: 64px;
@@ -105,8 +125,9 @@
   --fast: 120ms;
   --slow: 240ms;
 
-  /* Typo */
+  /* Typo : chasse 75 % pour les noms de pilotes et les chiffres des tableaux */
   --font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --narrow: 75%;
 }
 
 /* Thème sombre : suit le système, sauf si l'utilisateur a choisi le clair
@@ -115,32 +136,44 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --surface: #1b1e22;
-    --page: #121417;
-    --sunken: #262a2f;
-    --line: rgba(236, 238, 240, 0.1);
-    --line-strong: rgba(236, 238, 240, 0.2);
-    --control-border: #6f767e;
+    --page: #0f1417;
+    --surface: #182024;
+    --sunken: #222c31;
+    --line: rgba(232, 237, 239, 0.12);
+    --line-strong: rgba(232, 237, 239, 0.24);
+    --control-border: #66737b;
 
-    --ink: #eceef0;
-    --ink-2: #b4bac1;
-    --ink-3: #959ca4;
+    --ink: #e8edef;
+    --ink-2: #aeb9bf;
+    --ink-3: #8d99a0;
 
-    --kerb: #d42b21;
-    --kerb-hover: #b51f17;
-    --kerb-text: #ff7d72;
-    --on-kerb: #ffffff;
+    --action: #e8edef;
+    --on-action: #0f1417;
+
+    --gain-text: #5fd08a;
+    --loss-text: #ff7d72;
+
+    --tyre-soft: #da291c;
+    --tyre-medium: #ffd12e;
+    --tyre-hard: #ffffff;
+    --tyre-inter: #28803a;
+    --tyre-wet: #2a6fcb;
+    --on-tyre-soft: #ffffff;
+    --on-tyre-medium: #14191d;
+    --on-tyre-hard: #14191d;
+    --on-tyre-inter: #ffffff;
+    --on-tyre-wet: #ffffff;
+    --tyre-line: transparent;
 
     --flag-green: #1e7f46;
     --flag-yellow: #f2c21b;
     --flag-red: #c8241b;
     --on-flag: #ffffff;
-    --on-flag-yellow: #181b1f;
-    --gain-text: #5fd08a;
+    --on-flag-yellow: #14191d;
 
     --map-bg: #dfe2e5;
-    --tick-done: #959ca4;
-    /* Séries du graphique d'évolution : paliers sombres des mêmes teintes */
+    --tick-done: #8d99a0;
+    /* Paliers sombres des mêmes teintes */
     --serie-1: #338ced;
     --serie-2: #e76624;
     --serie-3: #00a888;
@@ -149,16 +182,11 @@
     --serie-6: #0aac23;
     --serie-7: #9887ef;
     --serie-8: #eb6263;
-    --tyre-soft: #ff5a4f;
-    --tyre-medium: #f2c21b;
-    --tyre-hard: #f1f2f3;
-    --tyre-inter: #3dbb5f;
-    --tyre-wet: #4d9bff;
-    --pulse: rgba(242, 194, 27, 0.26);
-    --pulse-best: rgba(177, 136, 255, 0.3);
+
     --overlay: rgba(0, 0, 0, 0.78);
-  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
     --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --pulse: rgba(242, 194, 27, 0.24);
+    --pulse-best: rgba(177, 136, 255, 0.3);
   }
 }
 
@@ -166,32 +194,44 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --surface: #1b1e22;
-  --page: #121417;
-  --sunken: #262a2f;
-  --line: rgba(236, 238, 240, 0.1);
-  --line-strong: rgba(236, 238, 240, 0.2);
-  --control-border: #6f767e;
+  --page: #0f1417;
+  --surface: #182024;
+  --sunken: #222c31;
+  --line: rgba(232, 237, 239, 0.12);
+  --line-strong: rgba(232, 237, 239, 0.24);
+  --control-border: #66737b;
 
-  --ink: #eceef0;
-  --ink-2: #b4bac1;
-  --ink-3: #959ca4;
+  --ink: #e8edef;
+  --ink-2: #aeb9bf;
+  --ink-3: #8d99a0;
 
-  --kerb: #d42b21;
-  --kerb-hover: #b51f17;
-  --kerb-text: #ff7d72;
-  --on-kerb: #ffffff;
+  --action: #e8edef;
+  --on-action: #0f1417;
+
+  --gain-text: #5fd08a;
+  --loss-text: #ff7d72;
+
+  --tyre-soft: #da291c;
+  --tyre-medium: #ffd12e;
+  --tyre-hard: #ffffff;
+  --tyre-inter: #28803a;
+  --tyre-wet: #2a6fcb;
+  --on-tyre-soft: #ffffff;
+  --on-tyre-medium: #14191d;
+  --on-tyre-hard: #14191d;
+  --on-tyre-inter: #ffffff;
+  --on-tyre-wet: #ffffff;
+  --tyre-line: transparent;
 
   --flag-green: #1e7f46;
   --flag-yellow: #f2c21b;
   --flag-red: #c8241b;
   --on-flag: #ffffff;
-  --on-flag-yellow: #181b1f;
-  --gain-text: #5fd08a;
+  --on-flag-yellow: #14191d;
 
   --map-bg: #dfe2e5;
-  --tick-done: #959ca4;
-  /* Séries du graphique d'évolution : paliers sombres des mêmes teintes */
+  --tick-done: #8d99a0;
+  /* Paliers sombres des mêmes teintes */
   --serie-1: #338ced;
   --serie-2: #e76624;
   --serie-3: #00a888;
@@ -200,15 +240,11 @@
   --serie-6: #0aac23;
   --serie-7: #9887ef;
   --serie-8: #eb6263;
-  --tyre-soft: #ff5a4f;
-  --tyre-medium: #f2c21b;
-  --tyre-hard: #f1f2f3;
-  --tyre-inter: #3dbb5f;
-  --tyre-wet: #4d9bff;
-  --pulse: rgba(242, 194, 27, 0.26);
-  --pulse-best: rgba(177, 136, 255, 0.3);
+
   --overlay: rgba(0, 0, 0, 0.78);
   --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --pulse: rgba(242, 194, 27, 0.24);
+  --pulse-best: rgba(177, 136, 255, 0.3);
 }
 
 /* ---------------------------------------------------------
@@ -244,9 +280,8 @@ body {
   background: var(--page);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 16px;
+  font-size: var(--t-3);
   line-height: 1.55;
-  font-stretch: 100%;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -315,39 +350,37 @@ h3 {
 
 /* ---------------------------------------------------------
    4) Typographie d'affichage
-   Le titre en chasse large porte le caractère du site.
+   Titres en chasse normale ; la chasse étroite est réservée aux tableaux.
    --------------------------------------------------------- */
 .display {
-  font-stretch: 125%;
   font-weight: 600;
-  letter-spacing: -0.015em;
   line-height: 1;
   text-wrap: balance;
 }
 
 .display--xl {
-  font-size: clamp(40px, 5.4vw, 72px);
+  font-size: var(--t-6);
 }
 
 .display--l {
-  font-size: clamp(32px, 4.4vw, 56px);
+  font-size: var(--t-6);
 }
 
 .display--m {
-  font-size: clamp(24px, 2.6vw, 32px);
+  font-size: var(--t-6);
   line-height: 1.1;
 }
 
 .lead {
   max-width: 34em;
   color: var(--ink-2);
-  font-size: 18px;
+  font-size: var(--t-3);
   line-height: 1.55;
 }
 
 .meta {
   color: var(--ink-3);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 /* ---------------------------------------------------------
@@ -375,10 +408,8 @@ h3 {
 }
 
 .brand {
-  font-stretch: 125%;
-  font-weight: 650;
-  font-size: 18px;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: var(--t-3);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -386,7 +417,7 @@ h3 {
 .site-nav {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--e-1);
   height: 100%;
 }
 
@@ -394,9 +425,9 @@ h3 {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 var(--e-3);
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: var(--t-3);
   font-weight: 500;
   text-decoration: none;
   transition: color var(--fast) var(--ease);
@@ -422,7 +453,7 @@ h3 {
   right: 12px;
   bottom: -1px;
   height: 2px;
-  background: var(--kerb);
+  background: var(--action);
 }
 
 .site-nav a:focus-visible {
@@ -432,7 +463,7 @@ h3 {
 .header-tools {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--e-2);
   margin-left: auto;
 }
 
@@ -441,7 +472,7 @@ h3 {
   align-items: center;
   min-height: 44px;
   color: var(--ink-3);
-  font-size: 14px;
+  font-size: var(--t-2);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -458,7 +489,7 @@ h3 {
   place-items: center;
   width: 44px;
   height: 44px;
-  margin-right: -12px;
+  margin-right: calc(-1 * var(--e-3));
   padding: 0;
   border: 0;
   border-radius: var(--r-control);
@@ -498,13 +529,13 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--e-2);
   height: 44px;
   padding: 0 20px;
   border: 1px solid transparent;
   border-radius: var(--r-control);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--t-3);
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -517,12 +548,12 @@ h3 {
 }
 
 .btn--primary {
-  background: var(--kerb);
-  color: var(--on-kerb);
+  background: var(--action);
+  color: var(--on-action);
 }
 
 .btn--primary:hover {
-  background: var(--kerb-hover);
+  background: color-mix(in srgb, var(--action) 85%, var(--page));
 }
 
 .btn--secondary {
@@ -538,25 +569,25 @@ h3 {
 .btn--small {
   height: 36px;
   padding: 0 14px;
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--e-3);
 }
 
 /* Lien de retour (fil d'Ariane court) */
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--e-1);
   min-height: 44px;
   margin: -10px 0 14px;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
   text-decoration: none;
 }
 
@@ -567,11 +598,11 @@ h3 {
 
 /* ---------------------------------------------------------
    7) Signature : la bande de manches de la saison
-   Une encoche par manche : courue (encre), prochaine (rouge), à venir (vide).
+   Une encoche par manche : courue (encre), prochaine (contour encre), à venir (vide).
    --------------------------------------------------------- */
 .season-strip {
   display: flex;
-  gap: 4px;
+  gap: var(--e-1);
   height: 32px;
   margin: 0;
   padding: 0;
@@ -593,17 +624,17 @@ h3 {
 
 .season-strip .is-next,
 .season-strip .is-live {
-  background: var(--kerb);
-  box-shadow: none;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
 .season-strip-caption {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  margin-top: 8px;
+  gap: var(--e-4);
+  margin-top: var(--e-2);
   color: var(--ink-3);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 /* ---------------------------------------------------------
@@ -614,26 +645,26 @@ h3 {
   grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   align-items: center;
   gap: 56px;
-  padding: 24px 0 56px;
+  padding: var(--e-5) 0 56px;
 }
 
 .home-hero-text {
   display: grid;
-  gap: 24px;
+  gap: var(--e-5);
 }
 
 .home-hero-text .actions {
-  margin-top: 8px;
+  margin-top: var(--e-2);
 }
 
 .home-season {
-  padding: 32px 0 48px;
+  padding: var(--e-6) 0 var(--e-7);
   border-top: 1px solid var(--line);
 }
 
 .home-season h2 {
-  margin-bottom: 16px;
-  font-size: 15px;
+  margin-bottom: var(--e-4);
+  font-size: var(--t-3);
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -642,7 +673,7 @@ h3 {
 .gp-plate {
   display: grid;
   gap: 20px;
-  padding: 24px;
+  padding: var(--e-5);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -653,7 +684,7 @@ h3 {
   display: grid;
   place-items: center;
   background: var(--map-bg);
-  border-radius: calc(var(--r-panel) - 12px);
+  border-radius: var(--r-control);
   overflow: hidden;
 }
 
@@ -667,19 +698,18 @@ h3 {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--e-4);
 }
 
 .gp-plate-state {
-  color: var(--kerb-text);
-  font-size: 14px;
+  color: var(--ink);
+  font-size: var(--t-2);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .gp-plate-title {
-  font-stretch: 112%;
-  font-size: 24px;
+  font-size: var(--t-5);
   font-weight: 600;
   line-height: 1.15;
 }
@@ -689,8 +719,8 @@ h3 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-top: 16px;
+  gap: var(--e-3);
+  padding-top: var(--e-4);
   border-top: 1px solid var(--line);
 }
 
@@ -702,14 +732,14 @@ h3 {
 
 .home-about {
   max-width: 40em;
-  margin-top: 16px;
+  margin-top: var(--e-4);
   color: var(--ink-2);
 }
 
 .home-about h2 {
-  margin-bottom: 8px;
+  margin-bottom: var(--e-2);
   color: var(--ink);
-  font-size: 16px;
+  font-size: var(--t-3);
 }
 
 /* ---------------------------------------------------------
@@ -717,18 +747,18 @@ h3 {
    --------------------------------------------------------- */
 .page-head {
   display: grid;
-  gap: 16px;
+  gap: var(--e-4);
   margin-bottom: 40px;
 }
 
 .page-head--split {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  column-gap: 32px;
+  column-gap: var(--e-6);
 }
 
 .page-head .lead {
-  font-size: 17px;
+  font-size: var(--t-3);
 }
 
 /* ---------------------------------------------------------
@@ -737,7 +767,7 @@ h3 {
 .year-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 12px;
+  gap: var(--e-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -745,11 +775,11 @@ h3 {
 
 .year-grid a {
   display: grid;
-  gap: 4px;
+  gap: var(--e-1);
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-card);
+  border-radius: var(--r-panel);
   text-decoration: none;
   transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
@@ -760,10 +790,8 @@ h3 {
 }
 
 .year-grid .year {
-  font-stretch: 125%;
-  font-size: 40px;
+  font-size: var(--t-6);
   font-weight: 600;
-  letter-spacing: -0.02em;
   line-height: 1;
 }
 
@@ -776,7 +804,7 @@ h3 {
 }
 
 .year-grid .is-current .meta {
-  color: var(--kerb-text);
+  color: var(--ink);
   font-weight: 500;
 }
 
@@ -806,9 +834,9 @@ h3 {
   display: grid;
   grid-template-columns: 48px 28px minmax(0, 1fr) 168px 96px;
   align-items: center;
-  gap: 16px;
+  gap: var(--e-4);
   min-height: 64px;
-  padding: 12px 24px;
+  padding: var(--e-3) var(--e-5);
   text-decoration: none;
   transition: background-color var(--fast) var(--ease);
 }
@@ -823,14 +851,12 @@ h3 {
 
 .calendar-round {
   color: var(--ink-3);
-  font-stretch: 125%;
-  font-size: 20px;
+  font-size: var(--t-4);
   font-weight: 600;
 }
 
 .calendar-round--testing {
-  font-stretch: 100%;
-  font-size: 13px;
+  font-size: var(--t-2);
   font-weight: 500;
 }
 
@@ -860,18 +886,18 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 17px;
+  font-size: var(--t-3);
   font-weight: 600;
 }
 
 .calendar-dates {
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .calendar-state {
   justify-self: end;
   color: var(--ink-3);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 /* Courses passées : en retrait */
@@ -901,7 +927,7 @@ h3 {
   font-weight: 400;
 }
 
-/* Prochain GP / en cours : marqué par le rouge */
+/* Prochain GP / en cours : marqué par une barre à l’encre */
 .calendar-row.is-next::before,
 .calendar-row.is-live::before {
   content: "";
@@ -911,7 +937,7 @@ h3 {
   bottom: 12px;
   width: 3px;
   border-radius: 0 2px 2px 0;
-  background: var(--kerb);
+  background: var(--action);
 }
 
 .calendar-row.is-next .calendar-round,
@@ -921,7 +947,7 @@ h3 {
 
 .calendar-row.is-next .calendar-state,
 .calendar-row.is-live .calendar-state {
-  color: var(--kerb-text);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -932,7 +958,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, auto));
   justify-content: start;
-  gap: 8px 48px;
+  gap: var(--e-2) var(--e-7);
   margin: 0;
 }
 
@@ -943,12 +969,12 @@ h3 {
 
 .gp-facts dt {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .gp-facts dd {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--t-3);
   font-weight: 500;
 }
 
@@ -956,12 +982,12 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   align-items: start;
-  gap: 32px;
+  gap: var(--e-6);
 }
 
 .circuit-plate {
   margin: 0;
-  padding: 16px;
+  padding: var(--e-4);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -972,7 +998,7 @@ h3 {
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: calc(var(--r-panel) - 16px);
+  border-radius: var(--r-control);
   background: var(--map-bg);
   cursor: zoom-in;
 }
@@ -1005,10 +1031,10 @@ h3 {
 .circuit-plate figcaption {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 4px 0;
+  gap: var(--e-4);
+  padding: var(--e-3) var(--e-1) 0;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .circuit-plate--empty {
@@ -1020,7 +1046,7 @@ h3 {
 
 /* Programme du week-end */
 .schedule {
-  padding: 24px;
+  padding: var(--e-5);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -1030,19 +1056,18 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 88px 120px;
   align-items: end;
-  gap: 12px;
-  padding-bottom: 12px;
+  gap: var(--e-3);
+  padding-bottom: var(--e-3);
   border-bottom: 1px solid var(--line);
 }
 
 .schedule-head h2 {
-  font-size: 20px;
-  font-stretch: 112%;
+  font-size: var(--t-4);
 }
 
 .schedule-head span {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
   line-height: 1.3;
   text-align: right;
 }
@@ -1052,9 +1077,9 @@ h3 {
 }
 
 .schedule-day h3 {
-  margin-bottom: 4px;
+  margin-bottom: var(--e-1);
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
   font-weight: 500;
 }
 
@@ -1072,7 +1097,7 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 88px 120px;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--e-3);
   padding: 10px 0;
 }
 
@@ -1085,18 +1110,18 @@ h3 {
 }
 
 .schedule-name strong {
-  font-size: 16px;
+  font-size: var(--t-3);
   font-weight: 500;
 }
 
 .schedule-name span {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .schedule-time {
   text-align: right;
-  font-size: 16px;
+  font-size: var(--t-3);
 }
 
 .schedule-time--fr {
@@ -1106,12 +1131,12 @@ h3 {
 .schedule-time small {
   display: block;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--t-1);
   font-weight: 400;
 }
 
 .schedule-row.is-race .schedule-name strong {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .schedule-row.is-past {
@@ -1124,7 +1149,7 @@ h3 {
 }
 
 .schedule-row.is-next .schedule-name span {
-  color: var(--kerb-text);
+  color: var(--ink);
   font-weight: 500;
 }
 
@@ -1169,14 +1194,14 @@ h3 {
 .image-modal-content {
   position: relative;
   width: min(1200px, 100%);
-  padding: 16px;
+  padding: var(--e-4);
   background: var(--surface);
   border-radius: var(--r-panel);
 }
 
 .image-modal-content img {
   background: var(--map-bg);
-  border-radius: calc(var(--r-panel) - 16px);
+  border-radius: var(--r-control);
   width: 100%;
   max-height: calc(100vh - 120px);
   object-fit: contain;
@@ -1206,29 +1231,29 @@ h3 {
    --------------------------------------------------------- */
 .live-head {
   display: grid;
-  gap: 12px;
-  margin-bottom: 32px;
+  gap: var(--e-3);
+  margin-bottom: var(--e-6);
 }
 
 .live-gp {
   color: var(--ink-2);
-  font-size: 17px;
+  font-size: var(--t-3);
   font-weight: 500;
 }
 
 .live-dates {
   color: var(--ink-3);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .live-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--e-4);
 }
 
 .panel {
-  padding: 24px;
+  padding: var(--e-5);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -1236,22 +1261,22 @@ h3 {
 
 .panel-label {
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 /* Compte à rebours : le chiffre est le moment fort de la page */
 .countdown {
   display: grid;
   align-content: space-between;
-  gap: 32px;
+  gap: var(--e-6);
   min-height: 248px;
 }
 
 .countdown-phase {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
+  gap: var(--e-2);
+  font-size: var(--t-3);
   font-weight: 600;
 }
 
@@ -1260,41 +1285,9 @@ h3 {
   font-weight: 500;
 }
 
-.live-dot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ink-3);
-}
-
-[data-phase="live"] .live-dot {
-  background: var(--kerb);
-}
-
-[data-phase="live"] .live-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--kerb);
-  animation: live-ring 1.6s var(--ease) infinite;
-}
-
-@keyframes live-ring {
-  from {
-    transform: scale(1);
-    opacity: 0.6;
-  }
-  to {
-    transform: scale(2.6);
-    opacity: 0;
-  }
-}
-
 .countdown-body {
   display: grid;
-  gap: 8px;
+  gap: var(--e-2);
 }
 
 .countdown-value {
@@ -1302,33 +1295,29 @@ h3 {
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 20px;
-  row-gap: 4px;
+  row-gap: var(--e-1);
   min-height: 1em;
-  font-stretch: 125%;
-  font-size: clamp(48px, 7.4vw, 104px);
+  font-size: var(--t-7);
   font-weight: 600;
-  letter-spacing: -0.02em;
   line-height: 1;
 }
 
 .countdown-value .unit {
-  margin-left: 4px;
+  margin-left: var(--e-1);
   color: var(--ink-3);
-  font-stretch: 100%;
   font-size: 0.3em;
   font-weight: 500;
-  letter-spacing: 0;
 }
 
 .countdown-value--text {
-  font-size: clamp(32px, 4.4vw, 56px);
+  font-size: var(--t-6);
 }
 
 /* Panneau d'état de piste : couleur du drapeau en vigueur */
 .flag-panel {
   display: grid;
   align-content: space-between;
-  gap: 24px;
+  gap: var(--e-5);
   min-height: 248px;
   color: var(--on-flag);
   border: 0;
@@ -1341,8 +1330,7 @@ h3 {
 }
 
 .flag-panel-value {
-  font-stretch: 125%;
-  font-size: clamp(28px, 3.2vw, 40px);
+  font-size: var(--t-6);
   font-weight: 600;
   line-height: 1.05;
 }
@@ -1364,7 +1352,7 @@ h3 {
 .metrics {
   display: grid;
   grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr));
-  margin: 16px 0 0;
+  margin: var(--e-4) 0 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -1373,8 +1361,8 @@ h3 {
 .metric {
   display: grid;
   align-content: start;
-  gap: 8px;
-  padding: 20px 24px;
+  gap: var(--e-2);
+  padding: 20px var(--e-5);
 }
 
 .metric + .metric {
@@ -1383,13 +1371,12 @@ h3 {
 
 .metric dt {
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .metric dd {
   margin: 0;
-  font-stretch: 112%;
-  font-size: 28px;
+  font-size: var(--t-5);
   font-weight: 600;
   line-height: 1.1;
 }
@@ -1398,7 +1385,7 @@ h3 {
   display: block;
   width: 100%;
   height: 6px;
-  margin-top: 4px;
+  margin-top: var(--e-1);
   border: 0;
   border-radius: 3px;
   background: var(--sunken);
@@ -1419,17 +1406,17 @@ h3 {
 }
 
 .live-note {
-  margin-top: 24px;
+  margin-top: var(--e-5);
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 /* Mode démo */
 .demo-bar {
-  margin-bottom: 32px;
-  padding: 16px 20px;
+  margin-bottom: var(--e-6);
+  padding: var(--e-4) 20px;
   background: var(--sunken);
-  border-radius: var(--r-card);
+  border-radius: var(--r-panel);
 }
 
 .demo-bar-head {
@@ -1437,12 +1424,12 @@ h3 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: var(--e-3) var(--e-5);
 }
 
 .demo-bar-head p {
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .demo-bar-head strong {
@@ -1451,7 +1438,7 @@ h3 {
 }
 
 .demo-bar details {
-  margin-top: 12px;
+  margin-top: var(--e-3);
 }
 
 .demo-bar summary {
@@ -1460,7 +1447,7 @@ h3 {
   gap: 6px;
   min-height: 44px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--t-2);
   font-weight: 500;
   cursor: pointer;
   list-style: none;
@@ -1481,15 +1468,15 @@ h3 {
 .demo-form {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  gap: 16px;
-  margin-top: 16px;
+  gap: var(--e-4);
+  margin-top: var(--e-4);
 }
 
 .demo-form label {
   display: grid;
-  gap: 4px;
+  gap: var(--e-1);
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .demo-form select,
@@ -1502,7 +1489,7 @@ h3 {
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .demo-form input::placeholder {
@@ -1514,7 +1501,7 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--e-3);
 }
 
 .text-link {
@@ -1522,7 +1509,7 @@ h3 {
   align-items: center;
   min-height: 44px;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .text-link:hover {
@@ -1534,8 +1521,8 @@ h3 {
   display: grid;
   grid-template-columns: 120px minmax(0, 1.4fr) minmax(0, 1fr) auto;
   align-items: end;
-  gap: 12px;
-  margin-bottom: 32px;
+  gap: var(--e-3);
+  margin-bottom: var(--e-6);
 }
 
 /* Erreur de chargement des listes : sur toute la largeur ; vide, elle n'ajoute
@@ -1543,31 +1530,31 @@ h3 {
 .picker-erreur {
   grid-column: 1 / -1;
   margin: 0;
-  color: var(--kerb-text);
-  font-size: 14px;
+  color: var(--ink);
+  font-size: var(--t-2);
 }
 
 .picker-erreur:empty {
-  margin-top: -12px;
+  margin-top: calc(-1 * var(--e-3));
 }
 
 .session-picker label {
   display: grid;
-  gap: 4px;
+  gap: var(--e-1);
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .session-picker select {
   width: 100%;
   height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--e-3);
   border: 1px solid var(--control-border);
   border-radius: var(--r-control);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .session-picker select:disabled {
@@ -1576,8 +1563,8 @@ h3 {
 
 /* Classement */
 .standings-panel {
-  margin-top: 16px;
-  padding: 24px 24px 16px;
+  margin-top: var(--e-4);
+  padding: var(--e-5) var(--e-5) var(--e-4);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -1587,13 +1574,12 @@ h3 {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--e-4);
+  margin-bottom: var(--e-4);
 }
 
 .standings-head h2 {
-  font-stretch: 112%;
-  font-size: 20px;
+  font-size: var(--t-4);
 }
 
 .standings-cols,
@@ -1601,14 +1587,14 @@ h3 {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 104px 72px;
   align-items: center;
-  gap: 12px;
+  gap: var(--e-3);
 }
 
 .standings-cols {
-  padding: 0 12px 8px;
+  padding: 0 var(--e-3) var(--e-2);
   border-bottom: 1px solid var(--line);
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .standings-cols span:nth-child(3),
@@ -1628,7 +1614,7 @@ h3 {
 
 .standing summary {
   min-height: 48px;
-  padding: 4px 12px;
+  padding: var(--e-1) var(--e-3);
   border-radius: var(--r-control);
   cursor: pointer;
   list-style: none;
@@ -1652,7 +1638,7 @@ h3 {
   display: flex;
   align-items: center;
   height: 49px;
-  padding: 0 12px;
+  padding: 0 var(--e-3);
 }
 
 .standing--skeleton .skeleton--line {
@@ -1661,8 +1647,7 @@ h3 {
 }
 
 .st-pos {
-  font-stretch: 112%;
-  font-size: 18px;
+  font-size: var(--t-3);
   font-weight: 600;
 }
 
@@ -1682,8 +1667,7 @@ h3 {
 }
 
 .st-acronym {
-  font-stretch: 112%;
-  font-size: 16px;
+  font-size: var(--t-3);
   font-weight: 600;
 }
 
@@ -1692,12 +1676,12 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .st-gap {
   text-align: right;
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .st-tyre {
@@ -1710,37 +1694,38 @@ h3 {
 .st-tyre-age {
   min-width: 2ch;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
   text-align: right;
 }
 
-/* Pastille de pneu : anneau à la couleur du composé, lettre à l'encre */
+/* Badge pneu : fond à la couleur du composé, lettre toujours écrite */
 .tyre {
   display: inline-grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  border: 3px solid var(--ink-3);
+  border: 1px solid var(--tyre-line);
   border-radius: 50%;
+  background: var(--sunken);
   color: var(--ink);
-  font-size: 11px;
-  font-weight: 650;
+  font-size: var(--t-1);
+  font-weight: 600;
   line-height: 1;
 }
 
-.tyre--soft { border-color: var(--tyre-soft); }
-.tyre--medium { border-color: var(--tyre-medium); }
-.tyre--hard { border-color: var(--tyre-hard); }
-.tyre--intermediate { border-color: var(--tyre-inter); }
-.tyre--wet { border-color: var(--tyre-wet); }
+.tyre--soft { background: var(--tyre-soft); color: var(--on-tyre-soft); }
+.tyre--medium { background: var(--tyre-medium); color: var(--on-tyre-medium); }
+.tyre--hard { background: var(--tyre-hard); color: var(--on-tyre-hard); }
+.tyre--intermediate { background: var(--tyre-inter); color: var(--on-tyre-inter); }
+.tyre--wet { background: var(--tyre-wet); color: var(--on-tyre-wet); }
 
 /* Détails d'une ligne */
 .st-details {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 12px 24px;
+  gap: var(--e-3) var(--e-5);
   margin: 0;
-  padding: 12px 12px 20px 64px;
+  padding: var(--e-3) var(--e-3) 20px 64px;
 }
 
 .st-details div {
@@ -1751,21 +1736,21 @@ h3 {
 
 .st-details dt {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .st-details dd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--e-1) var(--e-3);
   margin: 0;
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .st-best-flag {
-  color: var(--kerb-text);
-  font-size: 13px;
+  color: var(--ink);
+  font-size: var(--t-2);
   font-weight: 500;
 }
 
@@ -1776,11 +1761,11 @@ h3 {
 }
 
 .standings-hint {
-  margin-top: 12px;
+  margin-top: var(--e-3);
 }
 
 .standings-error {
-  margin-top: 12px;
+  margin-top: var(--e-3);
   color: var(--ink-2);
 }
 
@@ -1815,18 +1800,18 @@ h3 {
 .standing summary.pulse--up .st-pos::after,
 .standing summary.pulse--down .st-pos::after {
   margin-left: 2px;
-  font-size: 11px;
+  font-size: var(--t-1);
   animation: pulse-fade var(--pulse-duration, 600ms) var(--ease) forwards;
 }
 
 .standing summary.pulse--up .st-pos::after {
   content: "▲";
-  color: var(--flag-green);
+  color: var(--gain-text);
 }
 
 .standing summary.pulse--down .st-pos::after {
   content: "▼";
-  color: var(--kerb-text);
+  color: var(--loss-text);
 }
 
 @keyframes pulse-fade {
@@ -1853,13 +1838,13 @@ h3 {
   bottom: 16px;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--e-2);
   width: fit-content;
-  margin: 16px 0 0 auto;
-  padding: 8px;
+  margin: var(--e-4) 0 0 auto;
+  padding: var(--e-2);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-card);
+  border-radius: var(--r-panel);
   box-shadow: var(--shadow-float);
 }
 
@@ -1880,7 +1865,7 @@ h3 {
 
 /* Résultats d'un Grand Prix : une session par bloc dépliable */
 .results {
-  margin-bottom: 32px;
+  margin-bottom: var(--e-6);
 }
 
 .results-head {
@@ -1888,32 +1873,31 @@ h3 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 16px;
-  margin-bottom: 4px;
+  gap: 0 var(--e-4);
+  margin-bottom: var(--e-1);
 }
 
 .results-title {
-  font-stretch: 112%;
-  font-size: 22px;
+  font-size: var(--t-4);
 }
 
 .result-session {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-card);
+  border-radius: var(--r-panel);
 }
 
 .result-session + .result-session {
-  margin-top: 8px;
+  margin-top: var(--e-2);
 }
 
 .result-session summary {
   display: flex;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--e-2) var(--e-4);
   min-height: 56px;
-  padding: 8px 20px;
-  border-radius: var(--r-card);
+  padding: var(--e-2) 20px;
+  border-radius: var(--r-panel);
   cursor: pointer;
   list-style: none;
   transition: background-color var(--fast) var(--ease);
@@ -1932,7 +1916,7 @@ h3 {
 }
 
 .rs-name {
-  font-size: 16px;
+  font-size: var(--t-3);
   font-weight: 600;
 }
 
@@ -1941,7 +1925,7 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .result-session summary .icon {
@@ -1957,19 +1941,19 @@ h3 {
 
 .results-scroll {
   overflow-x: auto;
-  padding: 0 12px 12px;
+  padding: 0 var(--e-3) var(--e-3);
 }
 
 .results-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .results-table th,
 .results-table td {
   height: 44px;
-  padding: 0 8px;
+  padding: 0 var(--e-2);
   border-top: 1px solid var(--line);
   text-align: left;
   font-weight: 400;
@@ -1980,17 +1964,15 @@ h3 {
   height: 36px;
   border-top: 0;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .results-table .rt-pos {
   width: 48px;
-  font-stretch: 112%;
   font-weight: 600;
 }
 
 .results-table thead .rt-pos {
-  font-stretch: 100%;
   font-weight: 400;
 }
 
@@ -2001,14 +1983,13 @@ h3 {
 }
 
 .rt-driver strong {
-  font-stretch: 112%;
   font-weight: 600;
 }
 
 .rt-name,
 .results-table .rt-team {
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .results-table .rt-num {
@@ -2039,11 +2020,11 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   align-items: start;
-  gap: 16px;
+  gap: var(--e-4);
 }
 
 .championship-panel {
-  padding: 20px 8px 8px;
+  padding: 20px var(--e-2) var(--e-2);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -2054,18 +2035,17 @@ h3 {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 16px;
-  padding: 0 12px 8px;
+  gap: var(--e-1) var(--e-4);
+  padding: 0 var(--e-3) var(--e-2);
 }
 
 .championship-head h2 {
-  font-stretch: 112%;
-  font-size: 20px;
+  font-size: var(--t-4);
 }
 
 .championship-champion {
-  color: var(--kerb-text);
-  font-size: 14px;
+  color: var(--ink);
+  font-size: var(--t-2);
   font-weight: 600;
 }
 
@@ -2075,7 +2055,7 @@ h3 {
 }
 
 .ch-move {
-  font-size: 12px;
+  font-size: var(--t-1);
   font-weight: 600;
 }
 
@@ -2084,7 +2064,7 @@ h3 {
 }
 
 .ch-move--down {
-  color: var(--kerb-text);
+  color: var(--loss-text);
 }
 
 .ch-move--same {
@@ -2131,11 +2111,11 @@ h3 {
 }
 
 .championship-table tr.is-first .ch-bar::-webkit-progress-value {
-  background: var(--kerb);
+  background: var(--action);
 }
 
 .championship-table tr.is-first .ch-bar::-moz-progress-bar {
-  background: var(--kerb);
+  background: var(--action);
 }
 
 .ch-gap,
@@ -2144,11 +2124,10 @@ h3 {
 }
 
 .ch-team-name {
-  font-stretch: 100%;
 }
 
 .championship-note {
-  margin-top: 16px;
+  margin-top: var(--e-4);
 }
 
 /* Lien vers la fiche pilote (tableaux de résultats et de championnat) : toute la
@@ -2172,16 +2151,14 @@ h3 {
 .driver-head {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: 24px;
+  column-gap: var(--e-5);
 }
 
 .driver-number {
   min-width: 2ch;
   color: var(--team, var(--ink-3));
-  font-stretch: 125%;
-  font-size: clamp(56px, 8vw, 104px);
+  font-size: var(--t-7);
   font-weight: 600;
-  letter-spacing: -0.03em;
   line-height: 1;
   text-align: right;
 }
@@ -2190,14 +2167,14 @@ h3 {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: var(--e-2);
 }
 
 /* Évolution du championnat (championship.php) : tous les pilotes en gris (contexte),
    les pilotes choisis en couleur (--serie-1…8) avec leur acronyme au bout de la ligne */
 .evo {
-  margin-top: 24px;
-  padding: 20px 20px 16px;
+  margin-top: var(--e-5);
+  padding: 20px 20px var(--e-4);
 }
 
 .evo .championship-head {
@@ -2207,8 +2184,8 @@ h3 {
 .evo-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  margin: 16px 0;
+  gap: var(--e-3);
+  margin: var(--e-4) 0;
 }
 
 .evo-choix {
@@ -2221,7 +2198,7 @@ h3 {
 }
 
 .evo-choix legend {
-  margin-bottom: 8px;
+  margin-bottom: var(--e-2);
   font-weight: 600;
 }
 
@@ -2237,12 +2214,12 @@ h3 {
 .evo-option {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--e-2);
   min-height: 44px;
-  padding: 0 12px 0 10px;
+  padding: 0 var(--e-3) 0 10px;
   border: 1px solid var(--control-border);
   border-radius: var(--r-control);
-  font-size: 14px;
+  font-size: var(--t-2);
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
@@ -2280,7 +2257,7 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--e-2);
 }
 
 .evo-message:empty {
@@ -2312,7 +2289,7 @@ h3 {
 
 .evo-axis {
   fill: var(--ink-3);
-  font-size: 11px;
+  font-size: var(--t-1);
 }
 
 .evo-axis-title {
@@ -2338,7 +2315,7 @@ h3 {
 
 .evo-label {
   fill: var(--ink);
-  font-size: 12px;
+  font-size: var(--t-1);
   font-weight: 600;
 }
 
@@ -2403,13 +2380,13 @@ h3 {
 
 .evo-chart.is-tout .evo-label {
   fill: var(--ink-2);
-  font-size: 11px;
+  font-size: var(--t-1);
   font-weight: 500;
 }
 
 .evo-chart.is-tout .evo-label.is-hover {
   fill: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .evo-dots .is-cible {
@@ -2439,19 +2416,19 @@ h3 {
   z-index: 5;
   top: 8px;
   min-width: 170px;
-  padding: 10px 12px;
+  padding: 10px var(--e-3);
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
   box-shadow: var(--shadow-float);
-  font-size: 13px;
+  font-size: var(--t-2);
   pointer-events: none;
 }
 
 .evo-tooltip-titre {
   margin-bottom: 6px;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--t-1);
 }
 
 .evo-tooltip ol {
@@ -2466,7 +2443,7 @@ h3 {
   display: grid;
   grid-template-columns: 14px auto 1fr;
   align-items: center;
-  gap: 8px;
+  gap: var(--e-2);
 }
 
 .evo-key {
@@ -2484,7 +2461,7 @@ h3 {
 }
 
 .evo-table {
-  margin-top: 12px;
+  margin-top: var(--e-3);
 }
 
 .evo-table summary {
@@ -2513,26 +2490,26 @@ h3 {
 .team-grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 16px;
+  gap: var(--e-4);
   align-items: start;
-  margin-bottom: 24px;
+  margin-bottom: var(--e-5);
 }
 
 .team-card-title {
-  font-size: 17px;
+  font-size: var(--t-3);
   font-weight: 600;
 }
 
 .news-list {
   margin: 0;
-  padding: 0 12px;
+  padding: 0 var(--e-3);
   list-style: none;
 }
 
 .news-item {
   display: grid;
   gap: 2px;
-  padding: 4px 0 10px;
+  padding: var(--e-1) 0 10px;
 }
 
 .news-item + .news-item {
@@ -2541,7 +2518,7 @@ h3 {
 
 .news-link {
   display: block;
-  padding: 8px 0 2px;
+  padding: var(--e-2) 0 2px;
   min-height: 44px;
   color: var(--ink);
   font-weight: 600;
@@ -2556,16 +2533,16 @@ h3 {
 
 .news-meta {
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .team-news-vide,
 .team-news-source {
-  padding: 8px 12px;
+  padding: var(--e-2) var(--e-3);
 }
 
 .team-rounds {
-  margin-bottom: 24px;
+  margin-bottom: var(--e-5);
 }
 
 @media (max-width: 1024px) {
@@ -2590,11 +2567,11 @@ h3 {
 .drivers-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 16px;
+  gap: var(--e-4);
 }
 
 .team-card {
-  padding: 16px 8px 8px;
+  padding: var(--e-4) var(--e-2) var(--e-2);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -2604,14 +2581,14 @@ h3 {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 10px;
+  padding: 0 var(--e-3) 10px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 4px;
+  margin-bottom: var(--e-1);
 }
 
 .team-card-name {
   min-width: 0;
-  font-size: 17px;
+  font-size: var(--t-3);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -2647,7 +2624,7 @@ h3 {
   align-items: center;
   gap: 14px;
   min-height: 64px;
-  padding: 8px 12px;
+  padding: var(--e-2) var(--e-3);
   border-radius: var(--r-control);
   color: inherit;
   text-decoration: none;
@@ -2666,10 +2643,8 @@ h3 {
   /* 2 chiffres mesurés dans la police du numéro : noms alignés d'une ligne à l'autre */
   width: 2ch;
   color: var(--team, var(--ink-3));
-  font-stretch: 125%;
-  font-size: 32px;
+  font-size: var(--t-6);
   font-weight: 600;
-  letter-spacing: -0.03em;
   line-height: 1;
   text-align: right;
 }
@@ -2681,14 +2656,14 @@ h3 {
 }
 
 .driver-card-name {
-  font-size: 16px;
+  font-size: var(--t-3);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .driver-card-meta {
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .driver-card .icon {
@@ -2702,31 +2677,30 @@ h3 {
 .driver-stats {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 24px;
+  gap: var(--e-2);
+  margin: 0 0 var(--e-5);
 }
 
 .driver-stat {
-  padding: 16px 20px;
+  padding: var(--e-4) 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-card);
+  border-radius: var(--r-panel);
 }
 
 .driver-stat dt {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .driver-stat dd {
   display: grid;
   gap: 2px;
-  margin: 4px 0 0;
+  margin: var(--e-1) 0 0;
 }
 
 .ds-value {
-  font-stretch: 112%;
-  font-size: 32px;
+  font-size: var(--t-6);
   font-weight: 600;
   line-height: 1.1;
 }
@@ -2738,7 +2712,7 @@ h3 {
 
 .ds-detail {
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .dt-gp a {
@@ -2762,11 +2736,11 @@ h3 {
 }
 
 .driver-table .dt-race {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .driver-table tr.is-win .dt-race {
-  color: var(--kerb-text);
+  font-weight: 600;
 }
 
 .driver-table .dt-absent {
@@ -2776,28 +2750,28 @@ h3 {
 
 /* Faits marquants d'une course : quatre chiffres, chacun avec le pilote concerné */
 .highlights {
-  padding: 4px 20px 12px;
+  padding: var(--e-1) 20px var(--e-3);
 }
 
 .highlights-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--e-2);
   margin: 0;
 }
 
 .highlight {
   display: grid;
   align-content: start;
-  gap: 4px;
-  padding: 14px 16px;
+  gap: var(--e-1);
+  padding: 14px var(--e-4);
   background: var(--page);
-  border-radius: calc(var(--r-card) - 4px);
+  border-radius: var(--r-control);
 }
 
 .highlight dt {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .highlight dd {
@@ -2805,15 +2779,14 @@ h3 {
 }
 
 .hl-value {
-  font-stretch: 112%;
-  font-size: 24px;
+  font-size: var(--t-5);
   font-weight: 600;
   line-height: 1.15;
 }
 
 .hl-detail {
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 .hl-value .skeleton--line {
@@ -2844,7 +2817,7 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--e-2) var(--e-4);
 }
 
 .highlights-error:has(> .meta:empty):has(> .btn[hidden]) {
@@ -2853,7 +2826,7 @@ h3 {
 
 /* Ajout à l'agenda (.ics) */
 .schedule-agenda {
-  padding-top: 16px;
+  padding-top: var(--e-4);
 }
 
 .schedule-agenda .icon,
@@ -2869,10 +2842,10 @@ h3 {
 .agenda summary {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--e-2);
   min-height: 44px;
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--t-3);
   font-weight: 500;
   cursor: pointer;
   list-style: none;
@@ -2884,19 +2857,19 @@ h3 {
 
 .agenda-body {
   display: grid;
-  gap: 12px;
-  margin-top: 4px;
-  padding: 16px 20px;
+  gap: var(--e-3);
+  margin-top: var(--e-1);
+  padding: var(--e-4) 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-card);
+  border-radius: var(--r-panel);
 }
 
 .agenda-url {
   display: grid;
-  gap: 4px;
+  gap: var(--e-1);
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--t-2);
 }
 
 .agenda-url label {
@@ -2905,7 +2878,7 @@ h3 {
 
 .agenda-url-champ {
   display: flex;
-  gap: 8px;
+  gap: var(--e-2);
 }
 
 .agenda-url-champ .btn {
@@ -2918,31 +2891,31 @@ h3 {
   min-width: 0;
   width: 100%;
   height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--e-3);
   border: 1px solid var(--control-border);
   border-radius: var(--r-control);
   background: var(--page);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 /* ---------------------------------------------------------
    14) Messages
    --------------------------------------------------------- */
 .notice {
-  margin-bottom: 24px;
-  padding: 12px 16px;
+  margin-bottom: var(--e-5);
+  padding: var(--e-3) var(--e-4);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--kerb);
+  border-left: 3px solid var(--action);
   border-radius: var(--r-control);
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--t-3);
 }
 
 .empty-state {
-  padding: 40px 24px;
+  padding: 40px var(--e-5);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -2955,9 +2928,9 @@ h3 {
 }
 
 .live-stale {
-  margin-top: 16px;
+  margin-top: var(--e-4);
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--t-2);
 }
 
 /* Emplacements gris pendant un chargement asynchrone (squelettes) */
@@ -2998,21 +2971,20 @@ h3 {
 
 .prose section + section {
   margin-top: 40px;
-  padding-top: 32px;
+  padding-top: var(--e-6);
   border-top: 1px solid var(--line);
 }
 
 .prose h2 {
-  margin-bottom: 12px;
-  font-stretch: 112%;
-  font-size: 22px;
+  margin-bottom: var(--e-3);
+  font-size: var(--t-4);
 }
 
 .prose p,
 .prose ul {
-  margin: 0 0 12px;
+  margin: 0 0 var(--e-3);
   color: var(--ink-2);
-  font-size: 17px;
+  font-size: var(--t-3);
   line-height: 1.6;
 }
 
@@ -3021,7 +2993,7 @@ h3 {
 }
 
 .prose li + li {
-  margin-top: 4px;
+  margin-top: var(--e-1);
 }
 
 .prose a {
@@ -3039,23 +3011,23 @@ h3 {
 .site-footer-inner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 32px;
+  gap: var(--e-6);
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: 32px var(--gutter) 40px;
+  padding: var(--e-6) var(--gutter) 40px;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--t-2);
   line-height: 1.6;
 }
 
 .site-footer-inner .brand {
-  font-size: 15px;
+  font-size: var(--t-3);
   color: var(--ink);
 }
 
 .site-footer-notes {
   display: grid;
-  gap: 8px;
+  gap: var(--e-2);
   max-width: 64em;
 }
 
@@ -3095,7 +3067,7 @@ h3 {
   }
 
   main {
-    padding-top: 24px;
+    padding-top: var(--e-5);
     padding-bottom: 64px;
   }
 
@@ -3107,7 +3079,7 @@ h3 {
 
   .home-hero {
     gap: 40px;
-    padding-top: 8px;
+    padding-top: var(--e-2);
   }
 
   .page-head--split {
@@ -3116,12 +3088,12 @@ h3 {
 
   .gp-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 24px;
+    gap: var(--e-4) var(--e-5);
   }
 
   .site-footer-inner {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--e-4);
   }
 
   .countdown,
@@ -3156,15 +3128,15 @@ h3 {
     right: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-    padding: 0 4px env(safe-area-inset-bottom);
+    padding: 0 var(--e-1) env(safe-area-inset-bottom);
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
 
-  /* 5 onglets au plus (règle « bottom nav ≤ 5 ») : Crédits reste dans le pied de page */
+  /* 4 onglets (5 au plus) : Crédits reste dans le pied de page */
   .site-nav .nav-secondaire {
     display: none;
   }
@@ -3172,10 +3144,10 @@ h3 {
   .site-nav a {
     flex-direction: column;
     justify-content: center;
-    gap: 4px;
+    gap: var(--e-1);
     min-height: 44px;
-    padding: 0 4px;
-    font-size: 12px;
+    padding: 0 var(--e-1);
+    font-size: var(--t-1);
     white-space: nowrap;
   }
 
@@ -3210,7 +3182,7 @@ h3 {
   }
 
   .site-nav a {
-    padding: 0 8px;
+    padding: 0 var(--e-2);
     white-space: nowrap;
   }
 
@@ -3222,7 +3194,7 @@ h3 {
 @media (max-width: 640px) {
   /* Évolution : choix des pilotes sur une rangée qu'on fait défiler (pas 13 lignes) */
   .evo {
-    padding: 16px 12px 12px;
+    padding: var(--e-4) var(--e-3) var(--e-3);
   }
 
   .evo-options {
@@ -3252,14 +3224,14 @@ h3 {
   }
 
   .lead {
-    font-size: 17px;
+    font-size: var(--t-3);
   }
 
   .calendar-row {
     grid-template-columns: 36px 24px minmax(0, 1fr);
-    gap: 2px 12px;
+    gap: 2px var(--e-3);
     min-height: 0;
-    padding: 14px 16px;
+    padding: 14px var(--e-4);
   }
 
   .calendar-row .flag {
@@ -3268,7 +3240,7 @@ h3 {
   }
 
   .calendar-round {
-    font-size: 17px;
+    font-size: var(--t-3);
   }
 
   .calendar-round,
@@ -3277,7 +3249,7 @@ h3 {
   }
 
   .calendar-round--testing {
-    font-size: 11px;
+    font-size: var(--t-1);
   }
 
   .calendar-dates,
@@ -3285,7 +3257,7 @@ h3 {
     grid-row: 2;
     grid-column: 3;
     justify-self: start;
-    font-size: 14px;
+    font-size: var(--t-2);
   }
 
   .calendar-state {
@@ -3305,7 +3277,7 @@ h3 {
   }
 
   .metric {
-    padding: 16px 20px;
+    padding: var(--e-4) 20px;
   }
 
   .metric + .metric {
@@ -3325,17 +3297,17 @@ h3 {
   }
 
   .metric dd {
-    font-size: 24px;
+    font-size: var(--t-5);
   }
 
   .schedule {
-    padding: 20px 16px;
+    padding: 20px var(--e-4);
   }
 
   .schedule-head,
   .schedule-row {
     grid-template-columns: minmax(0, 1fr) 64px 96px;
-    gap: 8px;
+    gap: var(--e-2);
   }
 
   .panel {
@@ -3343,36 +3315,36 @@ h3 {
   }
 
   .countdown-value {
-    column-gap: 12px;
+    column-gap: var(--e-3);
   }
 }
 
 @media (max-width: 640px) {
   .standings-panel {
-    padding: 20px 12px 12px;
+    padding: 20px var(--e-3) var(--e-3);
   }
 
   .standings-head {
     flex-wrap: wrap;
-    padding: 0 8px;
+    padding: 0 var(--e-2);
   }
 
   .standings-cols,
   .standing summary {
     grid-template-columns: 28px minmax(0, 1fr) 88px 60px;
-    gap: 8px;
+    gap: var(--e-2);
   }
 
   .standings-cols {
-    padding: 0 8px 8px;
+    padding: 0 var(--e-2) var(--e-2);
   }
 
   .standings-hint {
-    padding: 0 8px;
+    padding: 0 var(--e-2);
   }
 
   .standing summary {
-    padding: 4px 8px;
+    padding: var(--e-1) var(--e-2);
   }
 
   .st-name {
@@ -3381,7 +3353,7 @@ h3 {
 
   .st-details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 8px 8px 16px 44px;
+    padding: var(--e-2) var(--e-2) var(--e-4) 44px;
   }
 
   .session-picker {
@@ -3397,13 +3369,13 @@ h3 {
 @media (max-width: 640px) {
   .result-session summary {
     flex-wrap: wrap;
-    padding: 8px 16px;
+    padding: var(--e-2) var(--e-4);
   }
 
   .rs-winner {
     order: 3;
     flex-basis: 100%;
-    margin-top: -4px;
+    margin-top: calc(-1 * var(--e-1));
   }
 
   .result-session summary .icon {
@@ -3411,11 +3383,11 @@ h3 {
   }
 
   .results-scroll {
-    padding: 0 4px 8px;
+    padding: 0 var(--e-1) var(--e-2);
   }
 
   .results-table {
-    font-size: 14px;
+    font-size: var(--t-2);
   }
 
   .results-table th,
@@ -3462,7 +3434,7 @@ h3 {
   }
 
   .site-nav a {
-    font-size: 11px;
+    font-size: var(--t-1);
   }
 }
 
@@ -3474,15 +3446,15 @@ h3 {
 
 @media (max-width: 640px) {
   .highlights {
-    padding: 4px 12px 12px;
+    padding: var(--e-1) var(--e-3) var(--e-3);
   }
 
   .highlight {
-    padding: 12px;
+    padding: var(--e-3);
   }
 
   .hl-value {
-    font-size: 20px;
+    font-size: var(--t-4);
   }
 }
 
@@ -3498,11 +3470,11 @@ h3 {
 
 @media (max-width: 640px) {
   .driver-head {
-    column-gap: 16px;
+    column-gap: var(--e-4);
   }
 
   .ds-value {
-    font-size: 26px;
+    font-size: var(--t-5);
   }
 
   /* Vue essentielle : manche, Grand Prix, course, points */
@@ -3538,9 +3510,22 @@ h3 {
   z-index: 100;
   width: auto;
   height: auto;
-  padding: 8px 12px;
+  padding: var(--e-2) var(--e-3);
   clip: auto;
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
+}
+
+/* Titre de page : 24 px jusqu'à 760 px */
+@media (max-width: 760px) {
+  .display {
+    font-size: var(--t-5);
+  }
+}
+
+/* Chasse étroite : noms et chiffres des tableaux (DESIGN.md, section 4) */
+.championship-table tbody,
+.driver-table tbody {
+  font-stretch: var(--narrow);
 }

@@ -5,14 +5,14 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 | Accueil – F1 Tracker
 |--------------------------------------------------------------------------
-| - Présente le site et donne accès au calendrier et au live timing
+| - Présente le site et donne accès au calendrier
 | - Met en avant le prochain Grand Prix de la saison en cours (OpenF1)
 | - Affiche l'avancement de la saison (une encoche par manche)
 */
 
 require_once __DIR__ . '/lib/openf1.php';
 
-$pageTitle = 'F1 Tracker – Calendrier et live timing de la Formule 1';
+$pageTitle = 'F1 Tracker – Calendrier et résultats de la Formule 1';
 
 // Saison en cours : prochain GP + avancement. En cas d'échec, la page reste utilisable.
 $season = null;
@@ -53,11 +53,10 @@ $seasonYear = $season['year'] ?? (int)date('Y');
     <h1 id="titre-accueil" class="display display--xl">La saison de F1, à l’heure française</h1>
     <p class="lead">
       Le calendrier des Grands Prix, les horaires de chaque session en heure locale et en heure de France,
-      et un live timing pour suivre la piste et la météo pendant les sessions.
+      et les résultats dès la fin de chaque session.
     </p>
     <div class="actions">
       <a href="calendar.php?year=<?= (int)$seasonYear ?>" class="btn btn--primary">Voir le calendrier <?= (int)$seasonYear ?></a>
-      <a href="livetiming.php" class="btn btn--secondary">Ouvrir le live timing</a>
     </div>
   </div>
 
@@ -98,7 +97,7 @@ $seasonYear = $season['year'] ?? (int)date('Y');
           <p class="gp-plate-state"><?= htmlspecialchars($featuredLabel, ENT_QUOTES) ?></p>
           <p><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></p>
         </div>
-        <a href="<?= htmlspecialchars($gpHref, ENT_QUOTES) ?>" class="btn btn--secondary btn--small">Voir les horaires</a>
+        <a href="<?= htmlspecialchars($gpHref, ENT_QUOTES) ?>" class="btn btn--secondary btn--small"><?= $season['next_index'] === null ? 'Voir la course' : 'Voir les horaires' ?></a>
       </div>
     </article>
   <?php else: ?>

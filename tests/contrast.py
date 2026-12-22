@@ -1,6 +1,6 @@
 """Contraste WCAG des jetons de couleur de style.css, thème clair et sombre.
    python3 tests/contrast.py   (sortie non nulle si un couple échoue)
-   Texte : 4,5:1 minimum ; éléments graphiques (anneaux, encoches, bords) : 3:1."""
+   Texte : 4,5:1 minimum ; éléments graphiques (pneus, encoches, bords) : 3:1."""
 import re,sys
 css=open(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', 'style.css')).read()
 def block(sel):
@@ -18,15 +18,22 @@ def L(c):
 def cr(a,b):
     la,lb=L(a),L(b); return (max(la,lb)+.05)/(min(la,lb)+.05)
 pairs=[(t,b,4.5) for t in ('ink','ink-2','ink-3') for b in ('surface','page','sunken')]
-pairs+=[('kerb-text','surface',4.5),('kerb-text','page',4.5),('on-kerb','kerb',4.5),('on-kerb','kerb-hover',4.5),
+PNEUS=('soft','medium','hard','inter','wet')
+pairs+=[('on-action','action',4.5),('action','page',3),('action','surface',3),
+ ('gain-text','surface',4.5),('gain-text','page',4.5),('loss-text','surface',4.5),('loss-text','page',4.5),('loss-text','sunken',4.5),
  ('on-flag','flag-green',4.5),('on-flag','flag-red',4.5),('on-flag-yellow','flag-yellow',4.5),
- ('kerb','page',3),('kerb','surface',3),('control-border','surface',3),('ink-3','sunken',4.5)]+[(t,'surface',3) for t in ('tyre-soft','tyre-medium','tyre-hard','tyre-inter','tyre-wet')]+[('gain-text','surface',4.5),('gain-text','page',4.5)]+[(t,'page',3) for t in ('tyre-soft','tyre-medium','tyre-hard','tyre-inter','tyre-wet')]
+ ('control-border','surface',3),('control-border','page',3)]
+pairs+=[('on-tyre-'+t,'tyre-'+t,4.5) for t in PNEUS]
+# Fond du pneu sur la surface. En clair, le jaune et le blanc officiels sont sous 3:1 :
+# c'est leur contour (--tyre-line) qui doit y parvenir (DESIGN.md, section 3)
+paires_clair=[('tyre-soft','surface',3),('tyre-inter','surface',3),('tyre-wet','surface',3),('tyre-line','surface',3)]
+paires_sombre=[('tyre-'+t,'surface',3) for t in PNEUS]
 # Texte principal sur le fond de pulsation (pulsation au plus fort, posée sur la surface)
 pairs_pulse=[('ink','pulse'),('ink','pulse-best'),('ink-2','pulse')]
 bad=0
 for name,t in (('clair',light),('sombre',dark)):
     print('==',name)
-    for f,b,need in pairs:
+    for f,b,need in pairs+(paires_clair if name=='clair' else paires_sombre):
         if f not in t: print(f'  {f}: absent'); continue
         bg=rgb(t[b]); fg=rgb(t[f],bg); c=cr(fg,bg); ok=c>=need; bad+=not ok
         print(f"  {'OK ' if ok else 'KO '} {f:15} sur {b:12} {c:5.2f} (min {need})")
