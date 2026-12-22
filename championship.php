@@ -131,7 +131,7 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
   <?php endif; ?>
 <?php else: ?>
 
-  <?php $tetePilotes = max(1.0, $pilotes[0]['points']); ?>
+  <?php $tetePilotes = max(1.0, $pilotes[0]['points']); $teteEquipes = max(1.0, $equipes[0]['points'] ?? 1.0); ?>
   <div class="championship-layout">
 
     <!-- Pilotes -->
@@ -187,6 +187,7 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
               <th scope="col" class="c-pos"><abbr title="Position">Pos.</abbr></th>
               <th scope="col" class="c-move"><span aria-hidden="true">+/−</span><span class="visually-hidden">Places gagnées ou perdues</span></th>
               <th scope="col">Écurie</th>
+              <th scope="col" class="c-barre"><span class="visually-hidden">Points par rapport à la première</span></th>
               <th scope="col" class="c-num">Points</th>
               <th scope="col" class="c-num c-gp">Ce GP</th>
             </tr>
@@ -197,6 +198,7 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
                 <td class="c-pos"><?= $t['position'] ?? absent_html() ?></td>
                 <td class="c-move"><?= format_positions_gained_html($t['positions_gained']) ?></td>
                 <th scope="row"><?= driver_name_html(['name' => (string)$t['key']], 'team.php?year=' . (int)$year . '&nom=' . rawurlencode((string)$t['key'])) ?></th>
+                <td class="c-barre"><progress class="ch-bar" max="<?= htmlspecialchars((string)$teteEquipes, ENT_QUOTES) ?>" value="<?= htmlspecialchars((string)$t['points'], ENT_QUOTES) ?>" aria-hidden="true"></progress></td>
                 <td class="c-num c-total"><?= htmlspecialchars(format_points($t['points']) ?: '0', ENT_QUOTES) ?></td>
                 <td class="c-num c-gp"><?= htmlspecialchars(format_points_gained($t['points_gained']), ENT_QUOTES) ?></td>
               </tr>

@@ -173,7 +173,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
 | E11 | Page session | Onglets, rechargement et retour gardent la session ; détail d'un pilote au clavier ; barres d'écuries à au moins 3:1, une sur deux évidée |
 | E27 | Page session, mise en page | 1440, 768 et 390 px : 1re ligne à 480 px au plus, en-têtes collants, tableau jamais plus large que la page |
-| E28 | Autres pages, mise en page | 1440, 1030, 768 et 390 px : 1re ligne à 480 px au plus, en-têtes collants, aucun tableau coupé |
+| E28 | Autres pages, mise en page | 1440, 1030, 768, 390 et 320 px : 1re ligne à 480 px au plus (sauf 320), en-têtes collants, aucun tableau coupé |
 
 ### Apache (`apache.sh`)
 

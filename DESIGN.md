@@ -103,7 +103,7 @@ Les deux blocs du thème sombre (système et choix manuel) gardent les mêmes va
 
 - Largeur maximale `--maxw`, marges `--gutter`. Tout espacement est un token `--e-*`.
 - Points de rupture : **640, 760, 1024 px**. Pas de nouveau palier. **[fait]**
-- Aucun défilement horizontal de la page, à aucune largeur.
+- Aucun défilement horizontal de la page, à aucune largeur, 320 px compris. Sous 366 px, marges et données des tableaux se resserrent (16 → 14 px). **[fait]**
 - **Structure d'une page** : lien retour, titre, faits (date, circuit), choix ou onglets, donnée principale, détail, contexte.
 - Le titre et les faits tiennent en deux lignes ; aucun chiffre clé ni plan avant la donnée principale.
 - La 1re ligne de données est à **480 px du haut au plus**, à 1440 comme à 390 px (842 et 1 021 px à l'audit, A3). **[fait]** : 252 à 480 px selon la page, tests E27 et E28.

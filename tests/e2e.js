@@ -604,7 +604,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
       const defauts = [];
       const pages = ['index.php', `calendar.php?year=${ANNEE}`, `championship.php?year=${ANNEE}`, `drivers.php?year=${ANNEE}`,
         `driver.php?year=${ANNEE}&number=12`, `team.php?year=${ANNEE}&nom=${encodeURIComponent('Écurie 1')}`];
-      for (const [width, height] of [[1440, 900], [1030, 800], [768, 1024], [390, 844]]) {
+      for (const [width, height] of [[1440, 900], [1030, 800], [768, 1024], [390, 844], [320, 800]]) {
         const p = await navigateur.newPage({ viewport: { width, height } });
         for (const page of pages) {
           await p.goto(BASE + page, { waitUntil: 'networkidle' });
@@ -619,7 +619,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
             if (lignes.length > 15) { lignes[12].scrollIntoView(); entete = Math.round(lignes[12].closest('table').tHead.getBoundingClientRect().top); }
             return { haut, coupes, entete, page: document.documentElement.scrollWidth - larg };
           });
-          if (r.haut > 480 || r.coupes || r.entete || r.page > 0) defauts.push([width, page, r]);
+          if ((r.haut > 480 && width > 320) || r.coupes || r.entete || r.page > 0) defauts.push([width, page, r]);
         }
         await p.close();
       }

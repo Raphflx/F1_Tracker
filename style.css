@@ -1798,7 +1798,8 @@ h3 {
 /* Points : fine barre proportionnelle au leader */
 .ch-bar {
   display: block;
-  width: 96px;
+  width: 100%;
+  min-width: 48px;
   height: 6px;
   border: 0;
   border-radius: 3px;
@@ -2346,7 +2347,7 @@ h3 {
 }
 
 .champ-table .c-barre {
-  width: 112px;
+  width: 20%;
 }
 
 .champ-table .c-total {
@@ -3616,5 +3617,17 @@ a.res-pilote:focus-visible {
 
   .bilan > :first-child {
     grid-column: 1 / -1;
+  }
+}
+
+/* Écrans de moins de 366 px et zoom à 400 % : marges et données se resserrent (16 → 14 px)
+   pour que les tableaux tiennent sans défilement horizontal de la page */
+@media (max-width: 640px) {
+  :root {
+    --gutter: clamp(var(--e-3), calc(20vw - 56px), 20px);
+  }
+
+  .res-table tbody {
+    font-size: clamp(var(--t-2), 4.375vw, var(--t-3));
   }
 }
