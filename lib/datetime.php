@@ -148,12 +148,12 @@ function format_race_duration(?float $seconds): string
 }
 
 /**
- * Écart au premier : 1.672 → "+1.672" ; "+1 LAP" → "+1 tour" ; "+2 LAPS" → "+2 tours".
+ * Écart au premier : 1.672 → "+1.672 s" (espace insécable) ; "+1 LAP" → "+1 tour" ; "+2 LAPS" → "+2 tours".
  */
 function format_gap(mixed $gap): string
 {
     if (is_int($gap) || is_float($gap)) {
-        return sprintf('+%.3f', $gap);
+        return sprintf("+%.3f\u{00A0}s", $gap);
     }
     if (is_string($gap) && preg_match('/^\+?(\d+)\s*LAPS?$/i', trim($gap), $m)) {
         return '+' . $m[1] . ((int)$m[1] > 1 ? ' tours' : ' tour');

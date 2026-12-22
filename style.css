@@ -954,29 +954,6 @@ h3 {
 /* ---------------------------------------------------------
    12) Détail d'un Grand Prix
    --------------------------------------------------------- */
-.gp-facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, auto));
-  justify-content: start;
-  gap: var(--e-2) var(--e-7);
-  margin: 0;
-}
-
-.gp-facts div {
-  display: grid;
-  gap: 2px;
-}
-
-.gp-facts dt {
-  color: var(--ink-3);
-  font-size: var(--t-2);
-}
-
-.gp-facts dd {
-  margin: 0;
-  font-size: var(--t-3);
-  font-weight: 500;
-}
 
 .gp-layout {
   display: grid;
@@ -1868,77 +1845,6 @@ h3 {
   margin-bottom: var(--e-6);
 }
 
-.results-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--e-4);
-  margin-bottom: var(--e-1);
-}
-
-.results-title {
-  font-size: var(--t-4);
-}
-
-.result-session {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-}
-
-.result-session + .result-session {
-  margin-top: var(--e-2);
-}
-
-.result-session summary {
-  display: flex;
-  align-items: center;
-  gap: var(--e-2) var(--e-4);
-  min-height: 56px;
-  padding: var(--e-2) 20px;
-  border-radius: var(--r-panel);
-  cursor: pointer;
-  list-style: none;
-  transition: background-color var(--fast) var(--ease);
-}
-
-.result-session summary::-webkit-details-marker {
-  display: none;
-}
-
-.result-session summary:hover {
-  background: var(--page);
-}
-
-.result-session summary:focus-visible {
-  outline-offset: -2px;
-}
-
-.rs-name {
-  font-size: var(--t-3);
-  font-weight: 600;
-}
-
-.rs-winner {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-2);
-  font-size: var(--t-2);
-}
-
-.result-session summary .icon {
-  flex: none;
-  margin-left: auto;
-  color: var(--ink-3);
-  transition: transform var(--fast) var(--ease);
-}
-
-.result-session[open] summary .icon {
-  transform: rotate(90deg);
-}
-
 .results-scroll {
   overflow-x: auto;
   padding: 0 var(--e-3) var(--e-3);
@@ -1998,11 +1904,6 @@ h3 {
 
 .results-table .rt-points {
   font-weight: 600;
-}
-
-/* Meilleur temps : colonne réservée au mobile (Q1/Q2/Q3 sur grand écran) */
-.results-table .rt-best {
-  display: none;
 }
 
 .results-table tr.is-out td,
@@ -2750,10 +2651,17 @@ h3 {
 
 /* Faits marquants d'une course : quatre chiffres, chacun avec le pilote concerné */
 .highlights {
-  padding: var(--e-1) 20px var(--e-3);
+  margin-top: var(--e-6);
+}
+
+.highlights h3 {
+  margin-bottom: var(--e-3);
+  font-size: var(--t-4);
+  line-height: 1.3;
 }
 
 .highlights-grid {
+  background: var(--surface);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--e-2);
@@ -2765,8 +2673,6 @@ h3 {
   align-content: start;
   gap: var(--e-1);
   padding: 14px var(--e-4);
-  background: var(--page);
-  border-radius: var(--r-control);
 }
 
 .highlight dt {
@@ -2803,6 +2709,7 @@ h3 {
 
 .hl-driver {
   display: inline-flex;
+  vertical-align: bottom;
   align-items: center;
   gap: 6px;
   color: var(--ink);
@@ -3086,11 +2993,6 @@ h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .gp-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--e-4) var(--e-5);
-  }
-
   .site-footer-inner {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--e-4);
@@ -3367,21 +3269,6 @@ h3 {
 }
 
 @media (max-width: 640px) {
-  .result-session summary {
-    flex-wrap: wrap;
-    padding: var(--e-2) var(--e-4);
-  }
-
-  .rs-winner {
-    order: 3;
-    flex-basis: 100%;
-    margin-top: calc(-1 * var(--e-1));
-  }
-
-  .result-session summary .icon {
-    order: 2;
-  }
-
   .results-scroll {
     padding: 0 var(--e-1) var(--e-2);
   }
@@ -3399,17 +3286,10 @@ h3 {
     width: 36px;
   }
 
-  /* Vue essentielle : position, pilote, temps ; le détail reste sur grand écran */
+  /* Vue essentielle : le détail reste sur grand écran */
   .results-table .rt-team,
-  .results-table .rt-name,
-  .results-table .rt-laps,
-  .results-table .rt-q,
-  .results-table .rt-gap {
+  .results-table .rt-name {
     display: none;
-  }
-
-  .results-table .rt-best {
-    display: table-cell;
   }
 }
 
@@ -3445,10 +3325,6 @@ h3 {
 }
 
 @media (max-width: 640px) {
-  .highlights {
-    padding: var(--e-1) var(--e-3) var(--e-3);
-  }
-
   .highlight {
     padding: var(--e-3);
   }
@@ -3515,6 +3391,520 @@ h3 {
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
+}
+
+/* ---------------------------------------------------------
+   Composants de la page session (règles : DESIGN.md, sections 7 et 8)
+   --------------------------------------------------------- */
+
+/* Onglets de sessions : de vrais liens, l'onglet actif est souligné à l'encre */
+.session-tabs {
+  margin-bottom: var(--e-4);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.session-tabs ul {
+  display: flex;
+  gap: var(--e-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+
+.session-tabs a:hover {
+  border-bottom-color: var(--control-border);
+  color: var(--ink);
+}
+
+.session-tabs a:active {
+  background: var(--sunken);
+}
+
+.session-tabs a:focus-visible {
+  outline-offset: -2px;
+}
+
+.session-tabs a[aria-current="page"] {
+  border-bottom-color: var(--action);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* À venir : en retrait ; annulée : barrée (et dite aux lecteurs d'écran) */
+.session-tabs .is-upcoming {
+  color: var(--ink-3);
+}
+
+.session-tabs .is-cancelled {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.tab-court {
+  display: none;
+}
+
+/* Tableau de résultats : posé sur la surface, en-têtes collants (aucun ancêtre en overflow) */
+.res-table {
+  width: 100%;
+  border-spacing: 0;
+  background: var(--surface);
+}
+
+.res-table thead {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}
+
+.res-table tr {
+  position: relative;
+}
+
+.res-table th,
+.res-table td {
+  height: 44px;
+  padding: 0 var(--e-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.res-table thead th,
+.res-table thead td {
+  height: 40px;
+  border-bottom-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: var(--t-2);
+}
+
+.res-table tbody {
+  font-stretch: var(--narrow);
+}
+
+.res-table tbody tr:not(.res-detail):hover {
+  background: var(--sunken);
+}
+
+.res-table .c-num,
+.res-table .c-pos {
+  text-align: right;
+}
+
+.res-table .c-pos {
+  width: 48px;
+  padding-left: var(--e-3);
+}
+
+.res-table tbody .c-pos,
+.res-table--race tbody .c-pts,
+.res-table--qualifying tbody .c-pts {
+  font-weight: 600;
+}
+
+.res-table .c-pts {
+  padding-right: var(--e-3);
+}
+
+.res-table abbr {
+  text-decoration: none;
+}
+
+.c-grille-in {
+  display: inline-grid;
+  align-items: center;
+  grid-template-columns: 2ch 4ch;
+  gap: var(--e-2);
+  color: var(--ink-2);
+}
+
+.c-grille-in .ch-move {
+  text-align: left;
+}
+
+.res-table tbody .c-equipe,
+.res-table tr.is-out .c-pos,
+.res-table tr.is-out .c-temps {
+  color: var(--ink-2);
+}
+
+.res-table .is-absent {
+  color: var(--ink-3);
+}
+
+/* Ligne pilote : barre d'écurie (évidée pour le plus grand numéro des deux), nom, statut */
+.res-pilote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: 44px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+a.res-pilote:hover .res-nom {
+  text-decoration: underline;
+}
+
+a.res-pilote:focus-visible {
+  outline-offset: -2px;
+}
+
+.res-table tr.is-first .res-pilote,
+.res-table tr.is-first .c-temps {
+  font-weight: 600;
+}
+
+.res-nom small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--t-2);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.res-nom:has(small) {
+  line-height: 1.2;
+}
+
+.team-bar {
+  flex: none;
+  width: 6px;
+  height: 24px;
+  border: 2px solid var(--team, var(--ink-3));
+  border-radius: 2px;
+  background: var(--team, var(--ink-3));
+}
+
+.team-bar--2 {
+  background: transparent;
+}
+
+/* Ruban de pneus : un segment par train, axe des tours commun */
+.res-table .c-ruban {
+  width: 42%;
+  padding: 0 20px 0 var(--e-4);
+}
+
+.ruban {
+  display: block;
+  height: 16px;
+  overflow: visible;
+}
+
+.ruban-seg rect {
+  x: 1px;
+  width: calc(100% - 2px);
+  fill: var(--sunken);
+}
+
+.ruban-seg text {
+  fill: var(--ink);
+  font-size: var(--t-1);
+  font-stretch: 100%;
+  font-weight: 600;
+}
+
+.ruban-seg--soft rect { fill: var(--tyre-soft); }
+.ruban-seg--medium rect { fill: var(--tyre-medium); }
+.ruban-seg--hard rect { fill: var(--tyre-hard); }
+.ruban-seg--intermediate rect { fill: var(--tyre-inter); }
+.ruban-seg--wet rect { fill: var(--tyre-wet); }
+.ruban-seg--soft text { fill: var(--on-tyre-soft); }
+.ruban-seg--medium text { fill: var(--on-tyre-medium); }
+.ruban-seg--hard text { fill: var(--on-tyre-hard); }
+.ruban-seg--intermediate text { fill: var(--on-tyre-inter); }
+.ruban-seg--wet text { fill: var(--on-tyre-wet); }
+
+/* Contour des gommes claires et inconnues, tracé à l'intérieur du segment */
+.ruban-seg--medium rect,
+.ruban-seg--hard rect {
+  y: 0.5px;
+  height: calc(100% - 1px);
+  stroke: var(--tyre-line);
+}
+
+.ruban-seg--inconnu rect {
+  y: 0.5px;
+  height: calc(100% - 1px);
+  stroke: var(--control-border);
+}
+
+.ruban-croix path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.ruban-axe {
+  display: block;
+  height: 16px;
+  overflow: visible;
+}
+
+.ruban-axe text {
+  fill: var(--ink-3);
+  font-size: var(--t-1);
+}
+
+/* Détail d'un pilote, à la demande (script/results.js) */
+.res-table .c-plus {
+  width: 44px;
+  padding: 0;
+}
+
+.res-plus {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.res-plus:hover {
+  color: var(--ink);
+}
+
+.res-plus:active {
+  background: var(--sunken);
+}
+
+.res-plus:focus-visible {
+  outline-offset: -2px;
+}
+
+.res-plus .icon {
+  transition: transform var(--fast) var(--ease);
+}
+
+.res-plus[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+.res-table .res-detail td {
+  height: auto;
+  padding: var(--e-3) var(--e-3) var(--e-4) 56px;
+  background: var(--sunken);
+  font-stretch: 100%;
+  font-size: var(--t-2);
+  white-space: normal;
+}
+
+.res-detail dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-3) var(--e-6);
+  margin: 0;
+}
+
+.res-detail dt {
+  color: var(--ink-2);
+}
+
+.res-detail dd {
+  margin: 0;
+}
+
+.res-trains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2) var(--e-4);
+  margin: var(--e-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.res-trains li {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+/* Session affichée : titre, faits, tableau, légende */
+.gp-head {
+  display: grid;
+  gap: var(--e-1);
+  margin-bottom: var(--e-3);
+}
+
+.gp-lieu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--e-2);
+  color: var(--ink-2);
+}
+
+.session-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--e-3);
+  margin-bottom: var(--e-3);
+}
+
+.session-head h2 {
+  font-size: var(--t-4);
+  line-height: 1.3;
+}
+
+.session-view {
+  margin-bottom: var(--e-7);
+}
+
+.res-pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-5);
+  margin-top: var(--e-3);
+  color: var(--ink-2);
+  font-size: var(--t-2);
+}
+
+.res-legende {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.res-legende li {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.res-legende .ruban-croix {
+  width: 14px;
+  height: 14px;
+}
+
+/* Message avec une issue : texte, puis « Réessayer » */
+.notice--action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-4);
+}
+
+@media (max-width: 1024px) {
+  .res-table--race .c-equipe {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .session-tabs ul {
+    justify-content: space-between;
+    gap: 0;
+    font-stretch: var(--narrow);
+  }
+
+  .session-tabs a {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0 var(--e-1);
+  }
+
+  .tab-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .tab-court {
+    display: inline;
+  }
+
+  .res-prenom,
+  .res-table .c-equipe,
+  .c-grille-n {
+    display: none;
+  }
+
+  .res-table th,
+  .res-table td {
+    padding: 0 var(--e-1);
+  }
+
+  .res-table .c-pos {
+    width: 32px;
+    padding-left: var(--e-1);
+  }
+
+  .c-grille-in {
+    grid-template-columns: 4ch;
+  }
+
+  /* « Abandon, 36 tours » passe sur deux lignes plutôt que d'élargir le tableau */
+  .res-table .c-temps {
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  /* Le ruban passe sous la ligne : la cellule sort du flux, la ligne lui garde la place */
+  .res-table--ruban tbody tr:not(.res-detail) > :not(.c-ruban) {
+    height: 64px;
+    padding-bottom: 20px;
+  }
+
+  .res-table--ruban thead th,
+  .res-table--ruban thead td {
+    height: 52px;
+    padding-bottom: 20px;
+  }
+
+  .res-table--ruban tr > .c-ruban {
+    position: absolute;
+    right: var(--e-4);
+    bottom: var(--e-2);
+    left: var(--e-2);
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .res-table--ruban thead .c-ruban {
+    bottom: 2px;
+  }
+
+  .ruban {
+    height: 12px;
+  }
+
+  .res-table .res-detail td {
+    padding: var(--e-3) var(--e-3) var(--e-4);
+  }
 }
 
 /* Titre de page : 24 px jusqu'à 760 px */

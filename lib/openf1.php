@@ -91,16 +91,25 @@ function openf1_fetch(string $pathAndQuery, int $timeoutSeconds): array
         : ($http_response_header ?? []);
     $statusLines = array_values(array_filter($headers, static fn($h) => str_starts_with((string)$h, 'HTTP/')));
     $statusLine  = (string)($statusLines[count($statusLines) - 1] ?? '');
-    $isHttpOk    = (bool)preg_match('#^HTTP/\S+\s+200\b#', $statusLine);
 
-    // OpenF1 répond 404 {"detail":"No results found."} quand un filtre ne trouve rien :
-    // c'est une liste vide, pas une panne (sinon une page entière tombe en erreur)
-    if ($raw !== false && preg_match('#^HTTP/\S+\s+404\b#', $statusLine)
+    return openf1_decode($url, $raw, $statusLine);
+}
+
+/**
+ * Corps d'une réponse OpenF1 → tableau PHP.
+ * OpenF1 répond 404 {"detail":"No results found."} quand un filtre ne trouve rien :
+ * c'est une liste vide, pas une panne (sinon une page entière tombe en erreur).
+ *
+ * @throws RuntimeException si erreur réseau/HTTP/JSON
+ */
+function openf1_decode(string $url, string|false|null $raw, string $statusLine): array
+{
+    if ($raw && preg_match('#^HTTP/\S+\s+404\b#', $statusLine)
         && str_contains((string)(json_decode($raw, true)['detail'] ?? ''), 'No results found')) {
         return [];
     }
 
-    if ($raw === false || !$isHttpOk) {
+    if (!$raw || !preg_match('#^HTTP/\S+\s+200\b#', $statusLine)) {
         throw new RuntimeException("Erreur lors de l'appel OpenF1: {$url} ({$statusLine})");
     }
 
@@ -110,6 +119,55 @@ function openf1_fetch(string $pathAndQuery, int $timeoutSeconds): array
     }
 
     return $data;
+}
+
+/**
+ * Met en cache plusieurs URL OpenF1 en parallèle (cache vide : une attente au lieu de
+ * plusieurs à la suite). Seules les URL sans copie sont demandées. Un échec est ignoré :
+ * openf1_get() refera l'appel et signalera l'erreur. Sans extension curl, ne fait rien.
+ *
+ * @param array<string, int> $urls  chemin OpenF1 => durée de vie en secondes (4 au plus)
+ */
+function openf1_prefetch(array $urls): void
+{
+    if (f1_demo_phase() !== null || !function_exists('curl_multi_init')) return;
+    $urls = array_filter($urls, static fn($chemin) => cache_read($chemin) === null, ARRAY_FILTER_USE_KEY);
+    if (count($urls) < 2) return;
+
+    $proxy  = getenv('https_proxy') ?: getenv('HTTPS_PROXY');
+    $multi  = curl_multi_init();
+    $appels = [];
+    foreach ($urls as $chemin => $ttl) {
+        $url = rtrim(OPENF1_BASE_URL, '/') . '/' . $chemin;
+        $c   = curl_init($url);
+        curl_setopt_array($c, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_TIMEOUT        => CACHE_TIMEOUT_SYNC,
+            CURLOPT_HTTPHEADER     => ['Accept: application/json', 'User-Agent: F1Tracker'],
+        ]);
+        if ($proxy && str_starts_with($url, 'https://')) curl_setopt($c, CURLOPT_PROXY, $proxy);
+        curl_multi_add_handle($multi, $c);
+        $appels[$chemin] = $c;
+    }
+
+    do {
+        $etat = curl_multi_exec($multi, $enCours);
+        if ($enCours) curl_multi_select($multi, 0.2);
+    } while ($enCours && $etat === CURLM_OK);
+
+    foreach ($appels as $chemin => $c) {
+        try {
+            $data = openf1_decode($chemin, curl_multi_getcontent($c), 'HTTP/1.1 ' . curl_getinfo($c, CURLINFO_RESPONSE_CODE));
+            cache_write($chemin, $data, null, $urls[$chemin]);
+        } catch (Throwable) {
+            // openf1_get() refera l'appel
+        }
+        curl_multi_remove_handle($multi, $c);
+    }
+    curl_multi_close($multi);
 }
 
 // --- Helpers de traitement des données OpenF1 ---
@@ -727,11 +785,13 @@ function f1_get_session_picker(int $year, int $meetingKey): array
  * Résultats des sessions terminées d'un Grand Prix (essais, qualifications, sprint, course).
  * Une entrée par session ayant des résultats, dans l'ordre chronologique :
  *   [session_key, session_name, kind ('race' | 'qualifying' | 'practice'), winner, rows[]]
- * Chaque ligne : position (null si non classé), status ('classified' | 'dnf' | 'dns' | 'dsq'),
- * pilote (acronym, name, team, team_colour), laps, points, duration, gap_to_leader, q[3].
+ * Chaque ligne : position (null si non classé), status ('classified' | 'dnf' | 'dns' | 'dsq' |
+ * 'unclassified' : ni position ni cause fournies), pilote (acronym, name, first_name, last_name,
+ * team, team_colour, second_car : plus grand numéro de l'écurie dans la session), laps, points, duration, gap_to_leader, q[3].
  * $sessions : sessions de f1_get_meeting() si déjà chargées (évite un appel).
+ * $courseKey : course ou sprint affiché, dont la grille et les pneus seront demandés ensuite.
  */
-function f1_get_meeting_results(int $meetingKey, ?array $sessions = null): array
+function f1_get_meeting_results(int $meetingKey, ?array $sessions = null, ?int $courseKey = null): array
 {
     $sessions ??= f1_get_meeting($meetingKey)['sessions'] ?? [];
     $now = time();
@@ -747,6 +807,15 @@ function f1_get_meeting_results(int $meetingKey, ?array $sessions = null): array
     // sinon ils peuvent encore être complétés ou corrigés (10 min)
     $finWeekend = max(array_map(static fn($s) => strtotime((string)($s['date_end'] ?? '')) ?: 0, $sessions));
     $ttl = $finWeekend < $now - 6 * 3600 ? CACHE_TTL_FINISHED : 600;
+
+    // Cache vide : résultats, pilotes, grille et pneus de la session affichée d'un seul coup
+    openf1_prefetch([
+        'session_result?meeting_key=' . $meetingKey => $ttl,
+        'drivers?meeting_key=' . $meetingKey        => $ttl,
+    ] + ($courseKey !== null ? [
+        'starting_grid?meeting_key=' . $meetingKey  => $ttl,
+        'stints?session_key=' . $courseKey          => $ttl,
+    ] : []));
 
     $resultats = openf1_get('session_result?meeting_key=' . $meetingKey, $ttl);
     if (!$resultats) {
@@ -795,12 +864,16 @@ function f1_get_meeting_results(int $meetingKey, ?array $sessions = null): array
 
             $rows[] = [
                 'position'      => isset($r['position']) && is_numeric($r['position']) ? (int)$r['position'] : null,
-                'status'        => !empty($r['dsq']) ? 'dsq' : (!empty($r['dns']) ? 'dns' : (!empty($r['dnf']) ? 'dnf' : 'classified')),
+                'status'        => !empty($r['dsq']) ? 'dsq' : (!empty($r['dns']) ? 'dns' : (!empty($r['dnf']) ? 'dnf'
+                    : (isset($r['position']) ? 'classified' : 'unclassified'))),
                 'driver_number' => $n,
                 'acronym'       => (string)($d['name_acronym'] ?? $n),
                 'name'          => $nom,
+                'first_name'    => (string)($d['first_name'] ?? ''),
+                'last_name'     => (string)($d['last_name'] ?? '') ?: $nom,
                 'team'          => (string)($d['team_name'] ?? ''),
                 'team_colour'   => team_colour_hex($d['team_colour'] ?? null),
+                'second_car'    => false,
                 'laps'          => isset($r['number_of_laps']) ? (int)$r['number_of_laps'] : null,
                 'points'        => $kind === 'race' && isset($r['points']) ? (float)$r['points'] : null,
                 'duration'      => $num($duree),
@@ -809,8 +882,21 @@ function f1_get_meeting_results(int $meetingKey, ?array $sessions = null): array
             ];
         }
 
-        // Classés d'abord, puis non classés (abandons, non-partants, disqualifiés)
-        usort($rows, static fn($a, $b) => [$a['position'] === null, $a['position']] <=> [$b['position'] === null, $b['position']]);
+        // Classés d'abord, puis non classés (abandons du plus long au plus court,
+        // puis non classés, disqualifiés et non-partants)
+        $rang = ['classified' => 0, 'dnf' => 1, 'unclassified' => 2, 'dsq' => 3, 'dns' => 4];
+        $cle  = static fn($r) => [$r['position'] === null, $r['position'], $rang[$r['status']], -(int)$r['laps']];
+        usort($rows, static fn($a, $b) => $cle($a) <=> $cle($b));
+
+        // Coéquipiers : même couleur, le plus grand numéro a une barre évidée
+        $premier = [];
+        foreach ($rows as $r) {
+            $premier[$r['team']] = min($premier[$r['team']] ?? PHP_INT_MAX, $r['driver_number']);
+        }
+        foreach ($rows as &$r) {
+            $r['second_car'] = $r['team'] !== '' && $r['driver_number'] !== $premier[$r['team']];
+        }
+        unset($r);
 
         $out[] = [
             'session_key'  => (int)$s['session_key'],
@@ -822,6 +908,87 @@ function f1_get_meeting_results(int $meetingKey, ?array $sessions = null): array
     }
 
     return $out;
+}
+
+/**
+ * Relais OpenF1 (endpoint stints) regroupés par pilote, un élément par train de pneus.
+ * OpenF1 découpe parfois un même train en plusieurs relais : deux relais qui se suivent,
+ * de même gomme et d'âge continu, n'en font qu'un. Fonction pure (tests/unit.php).
+ *
+ * @return array<int, list<array{compound: ?string, lap_start: int, lap_end: int, age: ?int}>>
+ *   compound : 'soft' | 'medium' | 'hard' | 'intermediate' | 'wet', null si inconnu ;
+ *   age : tours déjà faits par le train au début du relais
+ */
+function stints_merge(array $relais): array
+{
+    $gommes = ['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET'];
+    usort($relais, static fn($a, $b) => [(int)($a['lap_start'] ?? 0), (int)($a['stint_number'] ?? 0)]
+        <=> [(int)($b['lap_start'] ?? 0), (int)($b['stint_number'] ?? 0)]);
+
+    $out = [];
+    foreach ($relais as $r) {
+        $n     = (int)($r['driver_number'] ?? 0);
+        $debut = (int)($r['lap_start'] ?? 0);
+        $fin   = (int)($r['lap_end'] ?? 0);
+        if ($n <= 0 || $debut <= 0 || $fin < $debut) continue;
+
+        $gomme = strtoupper((string)($r['compound'] ?? ''));
+        $gomme = in_array($gomme, $gommes, true) ? strtolower($gomme) : null;
+        $age   = isset($r['tyre_age_at_start']) && is_numeric($r['tyre_age_at_start']) ? (int)$r['tyre_age_at_start'] : null;
+
+        $dernier = isset($out[$n]) ? array_key_last($out[$n]) : null;
+        if ($dernier !== null) {
+            $prec  = $out[$n][$dernier];
+            $debut = max($debut, $prec['lap_end'] + 1); // relais qui se chevauchent
+            if ($fin < $debut) continue;
+            if ($gomme !== null && $gomme === $prec['compound'] && $age !== null && $prec['age'] !== null
+                && $debut === $prec['lap_end'] + 1 && $age === $prec['age'] + $prec['lap_end'] - $prec['lap_start'] + 1) {
+                $out[$n][$dernier]['lap_end'] = $fin;
+                continue;
+            }
+        }
+        $out[$n][] = ['compound' => $gomme, 'lap_start' => $debut, 'lap_end' => $fin, 'age' => $age];
+    }
+    return $out;
+}
+
+/**
+ * Grille de départ et relais de pneus d'une course ou d'un sprint terminé.
+ * La grille est publiée par OpenF1 sous la séance qui la fixe : qualifications pour la
+ * course, qualifications sprint pour le sprint (pénalités comprises).
+ * $sessions : sessions de f1_get_meeting().
+ *
+ * @return array{grid: array<int, int>, stints: array<int, list<array>>}  clés : numéros des pilotes
+ */
+function f1_get_race_strategy(int $meetingKey, int $sessionKey, array $sessions): array
+{
+    $course = null;
+    foreach ($sessions as $s) {
+        if ((int)$s['session_key'] === $sessionKey) $course = $s;
+    }
+    if (!$course || ($course['session_type'] ?? '') !== 'Race') {
+        return ['grid' => [], 'stints' => []];
+    }
+
+    $fin = strtotime((string)($course['date_end'] ?? '')) ?: time();
+    $ttl = $fin < time() - 6 * 3600 ? CACHE_TTL_FINISHED : 600;
+
+    $sprint = ($course['session_name'] ?? '') === 'Sprint';
+    $seance = null;
+    foreach ($sessions as $s) {
+        if (($s['session_type'] ?? '') === 'Qualifying' && str_starts_with((string)$s['session_name'], 'Sprint') === $sprint) {
+            $seance = (int)$s['session_key'];
+        }
+    }
+
+    $grille = [];
+    foreach ($seance ? openf1_get('starting_grid?meeting_key=' . $meetingKey, $ttl) : [] as $g) {
+        if ((int)($g['session_key'] ?? 0) === $seance && (int)($g['position'] ?? 0) > 0) {
+            $grille[(int)$g['driver_number']] = (int)$g['position'];
+        }
+    }
+
+    return ['grid' => $grille, 'stints' => stints_merge(openf1_get('stints?session_key=' . $sessionKey, $ttl))];
 }
 
 /**
