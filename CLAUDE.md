@@ -255,3 +255,13 @@ F1_Tracker/
 - Pas de clé d'API en clair — utiliser un fichier .env ou un fichier de config exclu du dépôt.
 - Modifier le .gitignore si nécessaire pour protéger les fichiers sensibles.
 - Analyser, corriger et éviter les failles de sécurité (XSS, injections, exposition de données, etc.).
+
+## Interface
+@DESIGN.md
+- Avant toute modification visuelle, applique DESIGN.md.
+- Réutilise un composant existant avant d'en créer un.
+- Aucune couleur, taille ou espacement en dur : utilise les tokens.
+- Si une règle manque ou gêne, propose de modifier DESIGN.md et attends mon
+  accord. Ne la contourne pas en silence.
+- Avant de terminer une page, passe la checklist de DESIGN.md et donne-moi
+  le résultat, y compris les points non vérifiés.
