@@ -152,9 +152,9 @@ $stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session', 'cancelled'
 
 $backHref  = $seasonYear ? 'calendar.php?year=' . $seasonYear : 'calendar_year.php';
 $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
-$urlSession = static fn(int $cle): string => 'grandprix.php?meeting_key=' . (int)$meetingKey . '&amp;session=' . $cle;
+$urlSession = static fn(int $cle): string => 'grandprix.php?meeting_key=' . (int)$meetingKey . '&session=' . $cle;
 $urlIci     = $sessionKey ? $urlSession($sessionKey) : 'grandprix.php?meeting_key=' . (int)$meetingKey;
-$absent     = '<span class="is-absent"><span aria-hidden="true">—</span><span class="visually-hidden">Donnée absente</span></span>';
+$absent     = absent_html();
 
 // Date de la session, à l'heure de Paris : « dimanche 11 oct., 14:00 »
 $quand = '';
@@ -167,10 +167,7 @@ if ($session) {
 <a class="back-link" href="<?= $h($backHref) ?>"><?= icon('chevron-left') ?><?= $h($backLabel) ?></a>
 
 <?php if ($errorMessage): ?>
-  <div class="notice notice--action" role="alert">
-    <p><?= $h($errorMessage) ?></p>
-    <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
-  </div>
+  <?= retry_notice_html($errorMessage, $urlIci) ?>
 <?php endif; ?>
 
 <?php if (!$meeting): ?>
@@ -208,7 +205,7 @@ if ($session) {
             $suite  = match ($etats[$cle]) { 'past' => '', 'cancelled' => ', annulée', 'live' => ', en cours', default => ', à venir' };
           ?>
           <li>
-            <a href="<?= $urlSession($cle) ?>"<?= $classe ?><?= $cle === $sessionKey ? ' aria-current="page"' : '' ?>>
+            <a href="<?= $h($urlSession($cle)) ?>"<?= $classe ?><?= $cle === $sessionKey ? ' aria-current="page"' : '' ?>>
               <span class="tab-long"><?= $h($long) ?></span><span class="tab-court" aria-hidden="true"><?= $h($court) ?></span><?php if ($suite !== ''): ?><span class="visually-hidden"><?= $suite ?></span><?php endif; ?>
             </a>
           </li>
@@ -232,10 +229,7 @@ if ($session) {
       </div>
 
       <?php if ($resultsError): ?>
-        <div class="notice notice--action" role="alert">
-          <p>Les résultats n’ont pas pu être chargés depuis OpenF1.</p>
-          <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
-        </div>
+        <?= retry_notice_html('Les résultats n’ont pas pu être chargés depuis OpenF1.', $urlIci) ?>
 
       <?php elseif ($etat === 'cancelled'): ?>
         <p class="empty-state">Cette session a été annulée. Les autres sessions du week-end restent accessibles ci-dessus.</p>
@@ -254,17 +248,11 @@ if ($session) {
         </p>
 
       <?php elseif (!$res): ?>
-        <div class="notice notice--action" role="status">
-          <p>OpenF1 n’a pas encore publié les résultats de cette session.</p>
-          <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
-        </div>
+        <?= retry_notice_html('OpenF1 n’a pas encore publié les résultats de cette session.', $urlIci, 'status') ?>
 
       <?php else: ?>
         <?php if ($strategyError): ?>
-          <div class="notice notice--action" role="status">
-            <p>La grille de départ et les pneus n’ont pas pu être chargés depuis OpenF1.</p>
-            <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
-          </div>
+          <?= retry_notice_html('La grille de départ et les pneus n’ont pas pu être chargés depuis OpenF1.', $urlIci, 'status') ?>
         <?php endif; ?>
 
         <table class="res-table res-table--<?= $kind ?><?= $ruban ? ' res-table--ruban' : '' ?>">
@@ -305,7 +293,6 @@ if ($session) {
                 $depart  = $grille[$n] ?? null;
                 // OpenF1 donne parfois un relais d'un tour à un pilote qui n'a pas pris le départ
                 $relais  = $r['status'] === 'dns' ? [] : ($strategie['stints'][$n] ?? []);
-                $balise  = $liens ? 'a' : 'span';
               ?>
               <tr<?= $classe ?><?= $couleur ?>>
                 <td class="c-pos"><?= $r['position'] ?? '' ?></td>
@@ -316,10 +303,8 @@ if ($session) {
                   </span></td>
                 <?php endif; ?>
                 <th scope="row">
-                  <<?= $balise ?> class="res-pilote"<?= $liens ? ' href="driver.php?year=' . (int)$seasonYear . '&amp;number=' . $n . '"' : '' ?>>
-                    <span class="team-bar<?= $r['second_car'] ? ' team-bar--2' : '' ?>" aria-hidden="true"></span>
-                    <span class="res-nom"><?php if ($r['first_name'] !== '' && $r['last_name'] !== $r['name']): ?><span class="res-prenom"><?= $h($r['first_name']) ?> </span><?php endif; ?><?= $h($r['last_name']) ?><?php if ($kind === 'qualifying' && $statut !== null && array_filter($r['q'])): ?><small><?= $h($statut) ?></small><?php endif; ?></span>
-                  </<?= $balise ?>>
+                  <?= driver_name_html($r, $liens ? 'driver.php?year=' . (int)$seasonYear . '&number=' . $n : null,
+                      $kind === 'qualifying' && $statut !== null && array_filter($r['q']) ? $statut : '') ?>
                 </th>
                 <td class="c-equipe"><?= $r['team'] !== '' ? $h($r['team']) : $absent ?></td>
 
@@ -385,22 +370,7 @@ if ($session) {
         <?php if ($kind === 'race'): ?>
           <div class="res-pied">
             <?php if ($ruban): ?>
-              <?php
-                $vues    = array_unique(array_merge(...array_map(static fn($l) => array_column($l, 'compound'), array_values($strategie['stints']))));
-                $gommes  = array_filter(array_keys(PNEUS), static fn($g) => in_array($g, $vues, true));
-                $legende = ['soft' => 'Tendre', 'medium' => 'Medium', 'hard' => 'Dur', 'intermediate' => 'Intermédiaire', 'wet' => 'Pluie'];
-              ?>
-              <ul class="res-legende" aria-label="Légende des pneus">
-                <?php foreach ($gommes as $g): ?>
-                  <li><span class="tyre tyre--<?= $g ?>" aria-hidden="true"><?= PNEUS[$g][0] ?></span><?= $legende[$g] ?></li>
-                <?php endforeach; ?>
-                <?php if (in_array(null, $vues, true)): ?>
-                  <li><span class="tyre" aria-hidden="true">?</span>Pneu inconnu</li>
-                <?php endif; ?>
-                <?php if (array_filter($rows, static fn($r) => $r['status'] === 'dnf')): ?>
-                  <li><svg class="ruban-croix" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M3 3l8 8M11 3l-8 8"/></svg>Abandon</li>
-                <?php endif; ?>
-              </ul>
+              <?= tyre_legend_html($strategie['stints'], (bool)array_filter($rows, static fn($r) => $r['status'] === 'dnf')) ?>
             <?php elseif (!$strategyError): ?>
               <p>Pneus non fournis par OpenF1 pour cette session.</p>
             <?php endif; ?>

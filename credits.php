@@ -16,8 +16,8 @@ $pageTitle = 'Crédits et mentions – F1 Tracker';
 require __DIR__ . '/includes/header.php';
 ?>
 
-<header class="page-head">
-  <h1 class="display display--l">Crédits et mentions</h1>
+<header class="gp-head">
+  <h1 class="display">Crédits et mentions</h1>
 </header>
 
 <div class="prose">
@@ -26,7 +26,7 @@ require __DIR__ . '/includes/header.php';
     <p>
       F1 Tracker est un projet personnel, développé à des fins pédagogiques et expérimentales.
       Il présente de façon lisible les informations du championnat du monde de Formule 1 :
-      calendrier, horaires des sessions et suivi en direct.
+      calendrier, horaires, résultats, pneus et championnats.
     </p>
   </section>
 
@@ -39,6 +39,7 @@ require __DIR__ . '/includes/header.php';
     <ul>
       <li>calendrier des Grands Prix ;</li>
       <li>sessions (essais, qualifications, sprint, course) ;</li>
+      <li>résultats, grilles de départ, pneus et championnats ;</li>
       <li>données météo ;</li>
       <li>événements de course (direction de course).</li>
     </ul>

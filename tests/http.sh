@@ -65,7 +65,7 @@ verifier H3 "Grand Prix inconnu : 200 + message clair" "1" "$(page 'grandprix.ph
 ANNULE=$((ANNEE * 100 + 2))
 cal=$(page "calendar.php?year=$ANNEE")
 verifier H3b "GP annulé : ligne « Annulé », non numéroté, hors bande de saison (8 manches)" "1 8" \
-  "$(echo "$cal" | grep -A12 "meeting_key=$ANNULE" | grep -c '>Annulé<') $(echo "$cal" | grep -c '<li class="is-\(past\|next\|live\|upcoming\)"')"
+  "$(echo "$cal" | grep -A12 "meeting_key=$ANNULE" | grep -c '>Annulé<') $(echo "$cal" | grep -o '<li class="is-\(past\|next\|live\|upcoming\)"' | wc -l | tr -d ' ')"
 verifier H3c "GP annulé : avis sur sa page et sessions « Annulée »" "1 5" \
   "$(page "grandprix.php?meeting_key=$ANNULE" | grep -c 'Ce Grand Prix est annulé') $(page "grandprix.php?meeting_key=$ANNULE" | grep -c '<span>Annulée</span>')"
 
@@ -87,7 +87,7 @@ ch=$(page "championship.php")
 verifier H3g "Championnat : 20 pilotes, 10 écuries, après la manche 7 sur 8, pas encore de champion" "20 10 1 0" \
   "$(echo "$ch" | sed -n '/titre-pilotes/,/titre-equipes/p' | grep -c '<tr data-team-colour') $(echo "$ch" | sed -n '/titre-equipes/,$p' | grep -c '<tr data-team-colour') $(echo "$ch" | grep -c 'après la manche 7 sur 8') $(echo "$ch" | grep -c 'Champion :')"
 verifier H3h "Championnat : le pilote 2 prend la tête au dernier GP (▲1 / ▼1, +25)" "1 1 1" \
-  "$(echo "$ch" | grep -c 'Gagne 1 place') $(echo "$ch" | grep -c 'Perd 1 place') $(echo "$ch" | grep -c 'ch-gained">+25<')"
+  "$(echo "$ch" | grep -c 'Gagne 1 place') $(echo "$ch" | grep -c 'Perd 1 place') $(echo "$ch" | grep -A13 'number=12"' | grep -c 'c-gp">+25<')"
 verifier H3i "Championnat : saison précédente complète (champion), GP inconnu ignoré, saison vide" "2 1 1" \
   "$(page "championship.php?year=$((ANNEE - 1))" | grep -c 'Champion :') $(page "championship.php?year=$ANNEE&apres=999" | grep -c 'après la manche 7 sur 8') $(page 'championship.php?year=2030' | grep -c 'Aucun classement publié')"
 
@@ -104,25 +104,27 @@ verifier H26 "Faits marquants : bloc sur la course d'un GP passé (1, avec 4 tui
 
 # --- Fiche pilote -----------------------------------------------------------
 # P02 (n° 12) : gagne les courses à partir du 6e GP (3 victoires), 2e avant ; jamais en pole
+# Valeur d'un libellé du bilan : premier nombre du <dd> qui suit le <dt>
+bilan() { echo "$1" | tr -d '\n' | grep -oE "<dt>$2</dt> *<dd>[0-9]+" | grep -oE '[0-9]+$'; }
 fp=$(page "driver.php?year=$ANNEE&number=12")
 verifier H27 "Fiche P02 : 1er au championnat, 3 victoires, 7 podiums, 0 pole, 0 abandon, 7 courses" "1 3 7 0 0 7" \
-  "$(echo "$fp" | grep -A2 '>Championnat</dt>' | grep -o 'ds-value">[0-9]*' | grep -o '[0-9]*$') $(echo "$fp" | grep -A2 -E '>(Victoires|Podiums|Pole positions|Abandons)</dt>' | grep -o 'ds-value">[0-9]*' | grep -o '[0-9]*$' | tr '\n' ' ' | sed 's/ $//') $(echo "$fp" | grep -o 'sur [0-9]* courses' | head -1 | grep -o '[0-9]*')"
+  "$(bilan "$fp" Championnat) $(bilan "$fp" Victoires) $(bilan "$fp" Podiums) $(bilan "$fp" "Pole positions") $(bilan "$fp" Abandons) $(bilan "$fp" Courses)"
 verifier H28 "Fiche P20 (n° 30) : 7 abandons ; liens vers les fiches depuis le championnat (20) et les résultats d'un GP" "7 20 1" \
-  "$(page "driver.php?year=$ANNEE&number=30" | grep -A2 '>Abandons</dt>' | grep -o 'ds-value">[0-9]*' | grep -o '[0-9]*$') $(page championship.php | grep -c 'href="driver.php?year=') $([ "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'href="driver.php?year=')" -ge 20 ] && echo 1)"
+  "$(bilan "$(page "driver.php?year=$ANNEE&number=30")" Abandons) $(page championship.php | grep -c 'href="driver.php?year=') $([ "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'href="driver.php?year=')" -ge 20 ] && echo 1)"
 verifier H29 "Fiche pilote : sans numéro → 400, pilote sans résultat → 404 + message" "400 404 1" \
   "$(code driver.php) $(code "driver.php?year=$ANNEE&number=99") $(page "driver.php?year=$ANNEE&number=99" | grep -c 'Aucun résultat pour ce pilote')"
 # --- Page des pilotes ------------------------------------------------------
 pp=$(page "drivers.php?year=$ANNEE")
-ordreCh=$(page "championship.php?year=$ANNEE" | grep -oE 'class="ch-team-name">[^<]+' | sed 's/.*>//' | tr '\n' '|')
-ordreP=$(echo "$pp" | grep -oE 'class="team-card-link"[^>]*>[^<]+' | sed 's/.*>//' | tr '\n' '|')
+ordreCh=$(page "championship.php?year=$ANNEE" | grep -oE 'href="team\.php[^>]*>.*class="res-nom">[^<]+' | sed 's/.*>//' | tr '\n' '|')
+ordreP=$(echo "$pp" | grep -oE 'class="team-link"[^>]*>[^<]+' | sed 's/.*>//' | tr '\n' '|')
 verifier H31a "Pilotes : 20 liens vers les fiches, 10 écuries dans l'ordre des constructeurs" "20 10 oui" \
-  "$(echo "$pp" | grep -oE "href=\"driver\.php\?year=$ANNEE&amp;number=[0-9]+\"" | sort -u | wc -l | tr -d ' ') $(echo "$pp" | grep -c 'class="team-card-name"') $([ -n "$ordreP" ] && [ "$ordreP" = "$ordreCh" ] && echo oui || echo "« $ordreP » ≠ « $ordreCh »")"
+  "$(echo "$pp" | grep -oE "href=\"driver\.php\?year=$ANNEE&amp;number=[0-9]+\"" | sort -u | wc -l | tr -d ' ') $(echo "$pp" | grep -c 'class="team-link"') $([ -n "$ordreP" ] && [ "$ordreP" = "$ordreCh" ] && echo oui || echo "« $ordreP » ≠ « $ordreCh »")"
 # --- Écuries ------------------------------------------------------------------
 verifier H39 "Pilotes et écuries : titre, 10 liens vers les fiches écurie" "1 1 10" \
   "$(echo "$pp" | grep -c '<title>Pilotes et écuries') $(echo "$pp" | grep -c '<h1[^>]*>Pilotes et écuries') $(echo "$pp" | grep -oE 'href="team\.php\?year=[0-9]+&amp;nom=[^"]+"' | sort -u | wc -l | tr -d ' ')"
 fe=$(page "team.php?year=$ANNEE&nom=%C3%89curie+1")
 verifier H39b "Fiche Écurie 1 : 200, 2 pilotes, 7 GP, 8 actualités triées, liens sûrs, titre piégé échappé" "200 2 7 8 Article_3 8 0 0 1" \
-  "$(code "team.php?year=$ANNEE&nom=%C3%89curie+1") $(echo "$fe" | grep -oE 'href="driver\.php\?year=[0-9]+&amp;number=[0-9]+"' | sort -u | wc -l | tr -d ' ') $(echo "$fe" | grep -c 'class="team-round"') $(echo "$fe" | grep -c 'class="news-item"') $(echo "$fe" | grep -oE 'class="news-link"[^>]*>Article [0-9]+' | head -1 | grep -oE 'Article [0-9]+' | tr ' ' _) $(echo "$fe" | grep -c 'target="_blank" rel="noopener noreferrer"') $(echo "$fe" | grep -c 'javascript:') $(echo "$fe" | grep -c '<script>alert') $(echo "$fe" | grep -c '&lt;script&gt;alert(1)&lt;/script&gt;')"
+  "$(code "team.php?year=$ANNEE&nom=%C3%89curie+1") $(echo "$fe" | grep -oE 'href="driver\.php\?year=[0-9]+&amp;number=[0-9]+"' | sort -u | wc -l | tr -d ' ') $(echo "$fe" | grep -cE 'class="team-round( is-[a-z]+)?"') $(echo "$fe" | grep -c 'class="news-item"') $(echo "$fe" | grep -oE 'class="news-link"[^>]*>Article [0-9]+' | head -1 | grep -oE 'Article [0-9]+' | tr ' ' _) $(echo "$fe" | grep -c 'target="_blank" rel="noopener noreferrer"') $(echo "$fe" | grep -c 'javascript:') $(echo "$fe" | grep -c '<script>alert') $(echo "$fe" | grep -c '&lt;script&gt;alert(1)&lt;/script&gt;')"
 verifier H39c "Fiche écurie : sans nom → 400, inconnue → 404 + message, nom piégé jamais renvoyé tel quel" "400 404 1 0" \
   "$(code "team.php?year=$ANNEE") $(code "team.php?year=$ANNEE&nom=Inconnue") $(page "team.php?year=$ANNEE&nom=Inconnue" | grep -c 'Aucune écurie') $(page "team.php?year=$ANNEE&nom=%3Cscript%3Ex%3C%2Fscript%3E" | grep -c '<script>x')"
 touch "$MOCK_CTRL/news_down"
@@ -137,7 +139,7 @@ verifier H31f "Pilotes : saison invalide ignorée (200), fiche → retour vers l
 ch() { page "championship.php?year=$ANNEE$1"; }
 sel() { grep -o 'class="evo-line is-selected"' | wc -l | tr -d ' '; }
 verifier H38 "Évolution : 20 lignes, 5 pilotes mis en avant par défaut, tableau de 20 pilotes × 7 manches" "20 5 20 140" \
-  "$(ch '' | grep -c '<path class="evo-line') $(ch '' | sel) $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<th scope="row"') $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<td class="rt-num"')"
+  "$(ch '' | grep -c '<path class="evo-line') $(ch '' | sel) $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<th scope="row"') $(ch '' | sed -n '/evo-table/,/<\/table>/p' | grep -c '<td class="c-num"')"
 verifier H38b "Évolution : choix par l'adresse, valeurs inconnues ignorées, 8 au plus, vide = aucun, formulaire sans JS" "2 1 8 0 2" \
   "$(ch '&pilotes=12,30' | sel) $(ch '&pilotes=99,abc,12' | sel) $(ch '&pilotes=11,12,13,14,15,16,17,18,19,20' | sel) $(ch '&pilotes=' | sel) $(ch '&pilotes%5B%5D=12&pilotes%5B%5D=13' | sel)"
 verifier H38c "Évolution : couleurs dans l'ordre du choix (n° 30 → 1, n° 12 → 2)" '30:1 12:2 ' \
@@ -147,6 +149,13 @@ verifier H38d "Évolution « Tout » : ?pilotes=tout → toutes les lignes, acro
   "$(ch '&pilotes=tout' | grep -c 'class="evo-chart is-tout"') $([ "$nbEtiq" -ge 1 ] && [ "$nbEtiq" -lt 20 ] && echo oui || echo "$nbEtiq") $(ch '&pilotes=tout' | sel) $(ch '' | grep -c 'pilotes=tout#evolution')"
 verifier H30 "OpenF1 « No results found » (404) traité comme une liste vide : saison sans GP → 200 et []" '200 {"data":[],"error":null}' \
   "$(code 'api/meetings.php?year=2031') $(page 'api/meetings.php?year=2031')"
+
+# --- Accueil et messages d'erreur ------------------------------------------------
+acc=$(page index.php)
+verifier H40 "Accueil : podium de la dernière course (3 pilotes, 3 rubans, légende), bouton vers sa session, prochain Grand Prix" "3 3 1 1 1" \
+  "$(echo "$acc" | grep -c 'class="res-pilote"') $(echo "$acc" | grep -c 'class="ruban"') $(echo "$acc" | grep -c 'aria-label="Légende des pneus"') $(echo "$acc" | grep -cE 'grandprix\.php\?meeting_key=[0-9]+&amp;session=[0-9]+">Voir la course') $(echo "$acc" | grep -c '>Voir les horaires<')"
+verifier H41 "Noms OpenF1 en français : aucun « … Grand Prix » anglais ni « Race » sur les pages et dans l'agenda" "0" \
+  "$( (for p in index.php "calendar.php?year=$ANNEE" "championship.php?year=$ANNEE" "driver.php?year=$ANNEE&number=12" "team.php?year=$ANNEE&nom=%C3%89curie+1" livetiming.php "api/agenda.php?year=$ANNEE"; do page "$p"; done) | grep -cE '(Italian|Bahrain|British|Belgian|Dutch|Spanish|Austrian|Monaco|Hungarian) Grand Prix|>Race<|SUMMARY:Race|Practice [123]')"
 
 # --- Agenda (.ics) --------------------------------------------------------
 hdr=$(curl -s -D - -o /dev/null "$APP/api/agenda.php?meeting_key=$DERNIER_GP")
@@ -194,12 +203,13 @@ verifier H32c "Drapeaux flag-icons : 4:3 (56 × 42), licence MIT jointe et cité
   "$formats $(grep -c 'Panayiotis Lipiridis' img/drapeaux/LICENSE-flag-icons.txt 2>/dev/null || echo 0) $(page credits.php | grep -q 'github.com/lipis/flag-icons' && echo 1 || echo 0)"
 attrs=$(for p in index.php "calendar.php?year=$ANNEE" "driver.php?year=$ANNEE&number=12"; do page "$p"; done \
   | grep -oE '<img class="flag"[^>]*>' | grep -oE 'width="[0-9]+" height="[0-9]+"' | sort -u | tr '\n' ' ')
-verifier H32d "Drapeaux : dimensions déclarées en 4:3 (pas de décalage au chargement)" 'width="20" height="15" width="28" height="21" ' "$attrs"
+verifier H32d "Drapeaux : dimensions déclarées en 4:3 (pas de décalage au chargement)" 'width="28" height="21" ' "$attrs"
 verifier H32b "Page d'un GP : plan SVG du circuit affiché" "1" \
   "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 9))" | grep -c 'src="img/circuits/[a-z-]*\.svg"')"
 nonVersionnes=$(echo "$html" | grep -oE '(<script src|<link rel="stylesheet" href)="[^"]*"' | grep -vc '?v=[0-9]')
 verifier H33 "CSS et JS des pages versionnés (?v=)" "0" "$nonVersionnes"
-verifier H34 "Plan de l'accueil chargé en priorité" "1" "$(page index.php | grep -c 'fetchpriority="high"')"
+verifier H34 "Plan : prioritaire sur la page d'un GP, différé sur l'accueil (sous le podium)" "1 1" \
+  "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 9))" | grep -c 'fetchpriority="high"') $(page index.php | grep -c 'class="home-next-plan".*loading="lazy"')"
 verifier H35 "Police ≤ 60 Ko (axes limités à ceux du site)" "1" "$([ "$(wc -c < fonts/archivo-variable.woff2)" -le 61440 ] && echo 1)"
 verifier H36 ".htaccess : cache des fichiers statiques et compression" "1 1 1" \
   "$(grep -c 'immutable' .htaccess) $(grep -c 'max-age=2592000' .htaccess) $(grep -c 'AddOutputFilterByType DEFLATE' .htaccess)"

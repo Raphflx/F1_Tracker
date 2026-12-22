@@ -155,6 +155,17 @@ verifier('U8g', 'Fiche écurie : bilan cumulé, meilleur résultat par GP (aband
      [[1, 'AAA', 40.0, false], [5, 'BBB', 8.5, false], [null, null, 0.0, true]]],
     [$ecurie['stats'], array_map(static fn($r) => [$r['best']['position'] ?? null, $r['best']['acronym'] ?? null, $r['points'], $r['absent']], $ecurie['rounds'])]);
 
+verifier('U8o', 'Nom de pilote : échappé, prénom à part, barre évidée du coéquipier, sans lien si absent',
+    [true, true, true, false],
+    [str_contains(driver_name_html(['name' => 'A <B>', 'first_name' => 'A', 'last_name' => '<B>', 'second_car' => true], 'x?a=1&b=2'), '<span class="res-prenom">A </span>&lt;B&gt;'),
+     str_contains(driver_name_html(['name' => 'B', 'second_car' => true]), 'team-bar--2'),
+     str_contains(driver_name_html(['name' => 'B'], 'x?a=1&b=2'), 'href="x?a=1&amp;b=2"'),
+     str_contains(driver_name_html(['name' => 'B']), '<a ')]);
+$classe = team_season_compute([['driver' => ['acronym' => 'AAA', 'last_name' => 'Alpha'], 'stats' => [], 'rounds' => [
+    ['round' => 1, 'meeting_key' => 10, 'meeting_name' => 'GP 1', 'absent' => false, 'points' => 0.0, 'race' => ['status' => 'dnf', 'position' => 18]]]]]);
+verifier('U8p', 'Fiche écurie : un abandon classé garde sa position, avec le nom du pilote',
+    [18, 'Alpha'], [$classe['rounds'][0]['best']['position'] ?? null, $classe['rounds'][0]['best']['name'] ?? null]);
+
 // Actualités : recherche par écurie, lecture du flux (tri, suffixe « - Média », liens sûrs)
 verifier('U8h', 'Actualités : recherche « nom court » + F1',
     ['"Red Bull" F1', '"Haas" F1', '"Racing Bulls" F1', '"Ferrari" F1'],

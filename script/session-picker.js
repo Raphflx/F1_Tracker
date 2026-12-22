@@ -70,7 +70,7 @@
     const maintenues = sessions.filter((s) => !s.is_cancelled);
     const defaut = dernierCommence(maintenues, 'date_start');
     remplir(selSession, sessions, (s) => s.session_key,
-      (s) => s.session_name + ', ' + jour.format(new Date(s.paris_start)) + (s.is_cancelled ? ' (annulée)' : ''),
+      (s) => s.session_label + ', ' + jour.format(new Date(s.paris_start)) + (s.is_cancelled ? ' (annulée)' : ''),
       defaut ? defaut.session_key : null);
     // Session annulée : visible mais non sélectionnable
     [...selSession.options].forEach((o, i) => { o.disabled = !!sessions[i].is_cancelled; });
@@ -99,7 +99,7 @@
         .sort((a, b) => Date.parse(a.weekend_start || 0) - Date.parse(b.weekend_start || 0));
       const defaut = dernierCommence(meetings.filter((m) => !m.is_cancelled), 'weekend_start');
       remplir(selMeeting, meetings, (m) => m.meeting_key,
-        (m) => (m.meeting_name || m.country_name) + (m.is_cancelled ? ' (annulé)' : ''),
+        (m) => (m.meeting_label || m.country_name) + (m.is_cancelled ? ' (annulé)' : ''),
         defaut ? defaut.meeting_key : null);
       await remplirSessions();
       etat = instantane();

@@ -249,8 +249,9 @@ function circuit_svg(array $trace, float $rotation = 0.0): string
             }
             $x += $avance * $k;
         }
-        $rendu[] = sprintf('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="6" fill="%s"/><g fill="%s">%s</g>',
-            $cx - $dl, $cy - $dh, 2 * $dl, 2 * $dh, CIRCUIT_COULEURS['piste'], CIRCUIT_COULEURS['secteurs'][$s], $glyphes);
+        $rendu[] = sprintf('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="6" fill="%s" stroke="%s" stroke-width="2"/><g fill="%s">%s</g>',
+            $cx - $dl, $cy - $dh, 2 * $dl, 2 * $dh, CIRCUIT_COULEURS['piste'], CIRCUIT_COULEURS['secteurs'][$s],
+            CIRCUIT_COULEURS['damier'], $glyphes);
     }
 
     $rendu[] = '</svg>';
@@ -334,7 +335,7 @@ function championship_chart_svg(array $manches, array $pilotes, array $choix, bo
     $svg = [sprintf('<svg class="evo-chart%s" viewBox="0 0 %d %d" data-gauche="%d" data-droite="%d" data-haut="%d" data-bas="%d" data-max="%s" data-manches="%s" data-noms="%s" aria-hidden="true" focusable="false">',
         $tout ? ' is-tout' : '', $W, $H, $g, $W - $d, $h, $H - $b, $f($haut),
         implode('|', array_map(static fn($m) => (int)$m['round'], $manches)),
-        htmlspecialchars(implode('|', array_map(static fn($m) => str_replace('|', ' ', (string)$m['meeting_name']), $manches)), ENT_QUOTES))];
+        htmlspecialchars(implode('|', array_map(static fn($m) => str_replace('|', ' ', meeting_name_fr((string)$m['meeting_name'])), $manches)), ENT_QUOTES))];
 
     // Grille et axes (traits fins, discrets)
     $svg[] = '<g class="evo-grid">';
@@ -540,6 +541,85 @@ function format_result_status(array $r): ?string
         'unclassified' => 'Non classé',
         default => null,
     };
+}
+
+/**
+ * Nom d'un pilote précédé de la barre de son écurie, en lien vers sa fiche si $href est donné.
+ * $p : name, first_name, last_name, second_car. $note : petit texte sous le nom (statut…).
+ */
+function driver_name_html(array $p, ?string $href = null, string $note = ''): string
+{
+    $h = static fn(string $t): string => htmlspecialchars($t, ENT_QUOTES);
+    $nom = ($p['last_name'] ?? '') !== '' ? $p['last_name'] : $p['name'];
+    $prenom = ($p['first_name'] ?? '') !== '' && $nom !== $p['name'] ? '<span class="res-prenom">' . $h($p['first_name']) . ' </span>' : '';
+    $balise = $href !== null ? 'a' : 'span';
+    return '<' . $balise . ' class="res-pilote"' . ($href !== null ? ' href="' . $h($href) . '"' : '') . '>'
+        . '<span class="team-bar' . (!empty($p['second_car']) ? ' team-bar--2' : '') . '" aria-hidden="true"></span>'
+        . '<span class="res-nom">' . $prenom . $h($nom) . ($note !== '' ? '<small>' . $h($note) . '</small>' : '') . '</span></' . $balise . '>';
+}
+
+/** Drapeau et nom d'un Grand Prix, en lien vers sa page. $r : meeting_key, meeting_name, country_code. */
+function meeting_link_html(array $r): string
+{
+    $drapeau = country_flag_path($r['country_code'] ?? null);
+    return '<a class="gp-link" href="grandprix.php?meeting_key=' . (int)$r['meeting_key'] . '">'
+        . ($drapeau ? '<img class="flag" src="' . htmlspecialchars($drapeau, ENT_QUOTES) . '" alt="" width="28" height="21" loading="lazy">' : '')
+        . '<span>' . htmlspecialchars(meeting_name_fr($r['meeting_name'] ?? null) ?: 'Grand Prix', ENT_QUOTES) . '</span></a>';
+}
+
+/** Donnée absente : tiret visible, texte pour les lecteurs d'écran (DESIGN.md, section 5). */
+function absent_html(): string
+{
+    return '<span class="is-absent"><span aria-hidden="true">—</span><span class="visually-hidden">Donnée absente</span></span>';
+}
+
+/** Message d'erreur avec le bouton « Réessayer » ($url : la même page). */
+function retry_notice_html(string $message, string $url, string $role = 'alert'): string
+{
+    return '<div class="notice notice--action" role="' . htmlspecialchars($role, ENT_QUOTES) . '"><p>' . htmlspecialchars($message, ENT_QUOTES)
+        . '</p><a class="btn btn--secondary btn--small" href="' . htmlspecialchars($url, ENT_QUOTES) . '">Réessayer</a></div>';
+}
+
+/**
+ * Bande de la saison : une encoche par manche numérotée, puis la légende des états présents.
+ * La bande est décorative pour les lecteurs d'écran : l'avancement est écrit à côté.
+ */
+function season_strip_html(array $meetings): string
+{
+    $noms = ['past' => 'Courue', 'live' => 'En cours', 'next' => 'Prochaine', 'upcoming' => 'À venir'];
+    $encoches = $legende = '';
+    $vus = [];
+    foreach ($meetings as $m) {
+        if ($m['round'] === null) continue;
+        $vus[$m['state']] = true;
+        $encoches .= sprintf('<li class="is-%s" title="%s">%d</li>', htmlspecialchars($m['state'], ENT_QUOTES),
+            htmlspecialchars($m['round'] . '. ' . ($m['meeting_label'] ?? ''), ENT_QUOTES), $m['round']);
+    }
+    foreach ($noms as $etat => $nom) {
+        if (isset($vus[$etat])) $legende .= '<li><span class="season-cle is-' . $etat . '"></span>' . $nom . '</li>';
+    }
+    return '<div aria-hidden="true"><ol class="season-strip">' . $encoches . '</ol>'
+        . (count($vus) > 1 ? '<ul class="res-legende">' . $legende . '</ul>' : '') . '</div>';
+}
+
+/** Légende d'un tableau à ruban : seulement les gommes présentes, et la croix d'abandon. */
+function tyre_legend_html(array $stints, bool $abandons = false): string
+{
+    $noms = ['soft' => 'Tendre', 'medium' => 'Medium', 'hard' => 'Dur', 'intermediate' => 'Intermédiaire', 'wet' => 'Pluie'];
+    $vues = array_unique(array_merge([], ...array_map(static fn($l) => array_column($l, 'compound'), array_values($stints))));
+    $html = '';
+    foreach (PNEUS as $g => [$lettre]) {
+        if (in_array($g, $vues, true)) {
+            $html .= '<li><span class="tyre tyre--' . $g . '" aria-hidden="true">' . $lettre . '</span>' . $noms[$g] . '</li>';
+        }
+    }
+    if (in_array(null, $vues, true)) {
+        $html .= '<li><span class="tyre" aria-hidden="true">?</span>Pneu inconnu</li>';
+    }
+    if ($abandons) {
+        $html .= '<li><svg class="ruban-croix" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M3 3l8 8M11 3l-8 8"/></svg>Abandon</li>';
+    }
+    return '<ul class="res-legende" aria-label="Légende des pneus">' . $html . '</ul>';
 }
 
 /** Gommes : [lettre, nom au pluriel, variante CSS (.tyre--…, .ruban-seg--…)]. */

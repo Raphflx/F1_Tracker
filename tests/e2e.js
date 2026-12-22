@@ -175,7 +175,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
       const sessions = await p.$$eval('[data-picker=session] option', (o) => o.length);
       await p.click('.session-picker button');
       await p.waitForLoadState('networkidle');
-      verifier('E8', 'Cascade : saison précédente > Italian Grand Prix > session affichée', [5, 'Italian Grand Prix', 'Race'],
+      verifier('E8', 'Cascade : saison précédente > Grand Prix d’Italie > session affichée', [5, 'Grand Prix d’Italie', 'Course'],
         [sessions, (await p.textContent('.live-gp')).trim(), (await p.textContent('.live-head h1')).trim()]);
       await p.close();
     }
@@ -267,9 +267,8 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
         .map((a) => a.innerText.trim()));  // texte visible (« Pilotes » seul en mobile)
       const onglet = p.locator('.site-nav a[href="drivers.php"]');
       if (await onglet.count()) { await onglet.click(); await p.waitForLoadState('networkidle'); }
-      const premier = p.locator('.driver-card').first();
-      const nom = premier.locator('.driver-card-name');
-      const attendu = (await nom.count()) ? (await nom.textContent()).trim() : null;
+      const premier = p.locator('.res-pilote').first();
+      const attendu = (await premier.count()) ? (await premier.textContent()).trim() : null;
       if (attendu) { await premier.click(); await p.waitForLoadState('networkidle'); }
       verifier('E22', 'Mobile : 4 onglets dont « Pilotes » ; liste → clic sur le 1er pilote → sa fiche',
         [['Accueil', 'Calendrier', 'Pilotes', 'Championnat'], true],
@@ -280,7 +279,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
     // --- E23 Tablette : l'en-tête (marque, liens, outils) tient sans débordement ni retour à la ligne ---
     if (partie('E23')) {
       const defauts = [];
-      for (const largeur of [660, 768, 900, 1024]) {
+      for (const largeur of [660, 768, 900, 1024, 1030]) {
         const p = await navigateur.newPage({ viewport: { width: largeur, height: 600 } });
         await p.goto(BASE + 'drivers.php', { waitUntil: 'networkidle' });
         const r = await p.evaluate(() => {
@@ -317,6 +316,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
       const etiquettes = await p.evaluate(() => [...document.querySelectorAll('.evo-label')]
         .filter((t) => t.getBoundingClientRect().width > 0).length);
       // Survol de la dernière manche, puis flèche gauche au clavier
+      await p.locator('.evo-chart').evaluate((g) => g.scrollIntoView({ block: 'center' }));
       const box = await p.locator('.evo-chart').boundingBox();
       await p.mouse.move(box.x + box.width * (696 / 760), box.y + box.height / 2);
       const bulle = await p.evaluate(() => {
@@ -347,6 +347,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
         [...document.querySelectorAll('.evo-label')].filter((t) => t.getBoundingClientRect().width > 0).length,
         document.querySelectorAll('.evo-line.is-selected').length, new URL(location.href).searchParams.get('pilotes')]);
       // Survol à la hauteur de la ligne du 1er au classement, à la dernière manche
+      await p.locator('.evo-chart').evaluate((g) => g.scrollIntoView({ block: 'center' }));
       const cible = await p.evaluate(() => {
         const l = document.querySelector('.evo-line[data-numero="12"]');
         const r = l.getBoundingClientRect();
@@ -376,7 +377,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
       const p = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
       await p.goto(BASE + 'drivers.php', { waitUntil: 'networkidle' });
       const onglet1440 = (await p.locator('.site-nav a[href="drivers.php"]').innerText()).trim();
-      const lienEcurie = p.locator('.team-card-link').first();
+      const lienEcurie = p.locator('.team-link').first();
       const nom = (await lienEcurie.count()) ? (await lienEcurie.innerText()).trim() : null;
       if (nom) { await lienEcurie.click(); await p.waitForLoadState('networkidle'); }
       const fiche = await p.evaluate(() => [document.querySelector('h1')?.textContent.trim(),
@@ -596,6 +597,33 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
         await p.close();
       }
       verifier('E27', 'Page session (1440, 768, 390 px ; course, qualif., essais) : 1re ligne ≤ 480 px, en-têtes collants, rien de coupé', [], defauts);
+    }
+
+    // --- E28 Autres pages : donnée principale haute, rien de coupé, en-têtes collants --------
+    if (partie('E28')) {
+      const defauts = [];
+      const pages = ['index.php', `calendar.php?year=${ANNEE}`, `championship.php?year=${ANNEE}`, `drivers.php?year=${ANNEE}`,
+        `driver.php?year=${ANNEE}&number=12`, `team.php?year=${ANNEE}&nom=${encodeURIComponent('Écurie 1')}`];
+      for (const [width, height] of [[1440, 900], [1030, 800], [768, 1024], [390, 844]]) {
+        const p = await navigateur.newPage({ viewport: { width, height } });
+        for (const page of pages) {
+          await p.goto(BASE + page, { waitUntil: 'networkidle' });
+          const r = await p.evaluate(() => {
+            const ligne = document.querySelector('.res-table tbody tr, .calendar-row');
+            const haut = Math.round(ligne.getBoundingClientRect().top);
+            const larg = document.documentElement.clientWidth;
+            const coupes = [...document.querySelectorAll('main table')].filter((t) => !t.closest('.table-scroll')
+              && t.getBoundingClientRect().right > larg - 8).length;
+            const lignes = document.querySelectorAll('.res-table:first-of-type tbody tr');
+            let entete = 0;
+            if (lignes.length > 15) { lignes[12].scrollIntoView(); entete = Math.round(lignes[12].closest('table').tHead.getBoundingClientRect().top); }
+            return { haut, coupes, entete, page: document.documentElement.scrollWidth - larg };
+          });
+          if (r.haut > 480 || r.coupes || r.entete || r.page > 0) defauts.push([width, page, r]);
+        }
+        await p.close();
+      }
+      verifier('E28', 'Accueil, calendrier, championnat, pilotes, fiches (1440 à 390 px) : 1re ligne ≤ 480 px, en-têtes collants, rien de coupé', [], defauts);
     }
 
     // --- E12 Faits marquants : chargés en asynchrone, emplacements gris remplacés ------

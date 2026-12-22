@@ -73,7 +73,6 @@
   --map-bg: #f1f2f3;
 
   /* Manche courue (bande de saison) */
-  --tick-done: #14191d;
 
   /* Pilotes choisis dans un graphique (palette catégorielle validée, cf. CLAUDE.md) */
   --serie-1: #257de0;
@@ -172,7 +171,6 @@
     --on-flag-yellow: #14191d;
 
     --map-bg: #dfe2e5;
-    --tick-done: #8d99a0;
     /* Paliers sombres des mêmes teintes */
     --serie-1: #338ced;
     --serie-2: #e76624;
@@ -230,7 +228,6 @@
   --on-flag-yellow: #14191d;
 
   --map-bg: #dfe2e5;
-  --tick-done: #8d99a0;
   /* Paliers sombres des mêmes teintes */
   --serie-1: #338ced;
   --serie-2: #e76624;
@@ -291,7 +288,7 @@ main {
   width: 100%;
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: 40px var(--gutter) 96px;
+  padding: var(--e-6) var(--gutter) 96px;
 }
 
 img {
@@ -358,19 +355,6 @@ h3 {
   text-wrap: balance;
 }
 
-.display--xl {
-  font-size: var(--t-6);
-}
-
-.display--l {
-  font-size: var(--t-6);
-}
-
-.display--m {
-  font-size: var(--t-6);
-  line-height: 1.1;
-}
-
 .lead {
   max-width: 34em;
   color: var(--ink-2);
@@ -398,7 +382,7 @@ h3 {
   height: 64px;
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: var(--e-6);
 }
 
 .site-header .brand {
@@ -531,7 +515,7 @@ h3 {
   justify-content: center;
   gap: var(--e-2);
   height: 44px;
-  padding: 0 20px;
+  padding: 0 var(--e-4);
   border: 1px solid transparent;
   border-radius: var(--r-control);
   font: inherit;
@@ -568,7 +552,7 @@ h3 {
 
 .btn--small {
   height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--e-3);
   font-size: var(--t-2);
 }
 
@@ -585,7 +569,7 @@ h3 {
   align-items: center;
   gap: var(--e-1);
   min-height: 44px;
-  margin: -10px 0 14px;
+  margin: -10px 0 var(--e-3);
   color: var(--ink-2);
   font-size: var(--t-2);
   text-decoration: none;
@@ -597,222 +581,158 @@ h3 {
 }
 
 /* ---------------------------------------------------------
-   7) Signature : la bande de manches de la saison
-   Une encoche par manche : courue (encre), prochaine (contour encre), à venir (vide).
+   7) Bande de la saison : une encoche numérotée par manche
+   Courue (fond encre), prochaine (contour encre), à venir (vide).
    --------------------------------------------------------- */
 .season-strip {
   display: flex;
-  gap: var(--e-1);
-  height: 32px;
-  margin: 0;
+  gap: 2px;
+  margin: 0 0 var(--e-2);
   padding: 0;
   list-style: none;
 }
 
 .season-strip li {
   flex: 1 1 0;
-  min-width: 2px;
-  border-radius: 2px;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
+  height: var(--e-5);
+  color: var(--ink-3);
+  font-size: var(--t-1);
+  font-stretch: var(--narrow);
+  line-height: var(--e-5);
+  text-align: center;
 }
 
-.season-strip .is-past {
-  background: var(--tick-done);
+.season-strip li,
+.season-cle {
+  border-radius: 2px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.season-strip .is-past,
+.season-cle.is-past {
+  background: var(--action);
+  color: var(--on-action);
   box-shadow: none;
 }
 
 .season-strip .is-next,
-.season-strip .is-live {
-  background: var(--surface);
+.season-strip .is-live,
+.season-cle.is-next,
+.season-cle.is-live {
+  color: var(--ink);
   box-shadow: inset 0 0 0 2px var(--ink);
 }
 
-.season-strip-caption {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--e-4);
-  margin-top: var(--e-2);
-  color: var(--ink-3);
-  font-size: var(--t-2);
+.season-cle {
+  width: var(--e-4);
+  height: var(--e-4);
 }
 
 /* ---------------------------------------------------------
    8) Accueil
    --------------------------------------------------------- */
-.home-hero {
+.home-next {
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   align-items: center;
-  gap: 56px;
-  padding: var(--e-5) 0 56px;
-}
-
-.home-hero-text {
-  display: grid;
   gap: var(--e-5);
+  margin-bottom: var(--e-7);
 }
 
-.home-hero-text .actions {
-  margin-top: var(--e-2);
+.home-next-text {
+  display: grid;
+  justify-items: start;
+  gap: var(--e-3);
+}
+
+.home-next h2 {
+  font-size: var(--t-4);
+  line-height: 1.3;
+}
+
+.home-next-plan {
+  width: 100%;
+  height: auto;
+  background: var(--map-bg);
+  border-radius: var(--r-control);
 }
 
 .home-season {
-  padding: var(--e-6) 0 var(--e-7);
-  border-top: 1px solid var(--line);
+  margin-bottom: var(--e-7);
 }
 
-.home-season h2 {
-  margin-bottom: var(--e-4);
-  font-size: var(--t-3);
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-/* Fiche « prochain Grand Prix » */
-.gp-plate {
-  display: grid;
-  gap: 20px;
-  padding: var(--e-5);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-}
-
-.gp-plate-map {
-  aspect-ratio: 1080 / 608;
-  display: grid;
-  place-items: center;
-  background: var(--map-bg);
-  border-radius: var(--r-control);
-  overflow: hidden;
-}
-
-.gp-plate-map img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.gp-plate-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--e-4);
-}
-
-.gp-plate-state {
-  color: var(--ink);
-  font-size: var(--t-2);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.gp-plate-title {
-  font-size: var(--t-5);
-  font-weight: 600;
-  line-height: 1.15;
-}
-
-.gp-plate-foot {
+.home-liens {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--e-3);
-  padding-top: var(--e-4);
-  border-top: 1px solid var(--line);
-}
-
-.gp-plate--empty {
-  min-height: 320px;
-  align-content: center;
-  justify-items: start;
+  gap: 0 var(--e-5);
+  margin-top: var(--e-2);
 }
 
 .home-about {
   max-width: 40em;
-  margin-top: var(--e-4);
   color: var(--ink-2);
 }
 
 .home-about h2 {
   margin-bottom: var(--e-2);
   color: var(--ink);
-  font-size: var(--t-3);
+  font-size: var(--t-4);
 }
 
-/* ---------------------------------------------------------
-   9) En-têtes de page
-   --------------------------------------------------------- */
-.page-head {
-  display: grid;
-  gap: var(--e-4);
-  margin-bottom: 40px;
-}
+@media (max-width: 760px) {
+  .home-next {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.page-head--split {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  column-gap: var(--e-6);
-}
-
-.page-head .lead {
-  font-size: var(--t-3);
+  .res-pied > .btn {
+    width: 100%;
+  }
 }
 
 /* ---------------------------------------------------------
    10) Choix de la saison
    --------------------------------------------------------- */
-.year-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: var(--e-3);
+.year-list {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.year-grid a {
-  display: grid;
-  gap: var(--e-1);
-  padding: 20px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
+}
+
+.year-list a {
+  display: grid;
+  grid-template-columns: 5ch minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--e-4);
+  min-height: 48px;
+  padding: 0 var(--e-3);
+  border-bottom: 1px solid var(--line);
   text-decoration: none;
-  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
 
-.year-grid a:hover {
-  border-color: var(--line-strong);
-  background: var(--page);
+.year-list a:hover {
+  background: var(--sunken);
 }
 
-.year-grid .year {
-  font-size: var(--t-6);
+.year-list a:focus-visible {
+  outline-offset: -2px;
+}
+
+.year-list .year {
   font-weight: 600;
-  line-height: 1;
 }
 
-.year-grid .meta {
-  min-height: 1.55em;
-}
-
-.year-grid .is-current {
-  border-color: var(--ink);
-}
-
-.year-grid .is-current .meta {
-  color: var(--ink);
-  font-weight: 500;
+.year-list .icon {
+  color: var(--ink-3);
 }
 
 /* ---------------------------------------------------------
    11) Calendrier d'une saison
    --------------------------------------------------------- */
 .season-summary {
-  margin-bottom: 40px;
+  margin-bottom: var(--e-6);
 }
 
 .calendar-list {
@@ -1050,7 +970,7 @@ h3 {
 }
 
 .schedule-day {
-  padding-top: 20px;
+  padding-top: var(--e-4);
 }
 
 .schedule-day h3 {
@@ -1075,7 +995,7 @@ h3 {
   grid-template-columns: minmax(0, 1fr) 88px 120px;
   align-items: baseline;
   gap: var(--e-3);
-  padding: 10px 0;
+  padding: var(--e-2) 0;
 }
 
 .schedule-row + .schedule-row {
@@ -1131,7 +1051,7 @@ h3 {
 }
 
 .schedule-empty {
-  padding-top: 20px;
+  padding-top: var(--e-4);
   color: var(--ink-2);
 }
 
@@ -1271,7 +1191,7 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 20px;
+  column-gap: var(--e-4);
   row-gap: var(--e-1);
   min-height: 1em;
   font-size: var(--t-7);
@@ -1339,7 +1259,7 @@ h3 {
   display: grid;
   align-content: start;
   gap: var(--e-2);
-  padding: 20px var(--e-5);
+  padding: var(--e-4) var(--e-5);
 }
 
 .metric + .metric {
@@ -1391,7 +1311,7 @@ h3 {
 /* Mode démo */
 .demo-bar {
   margin-bottom: var(--e-6);
-  padding: var(--e-4) 20px;
+  padding: var(--e-4) var(--e-4);
   background: var(--sunken);
   border-radius: var(--r-panel);
 }
@@ -1421,7 +1341,7 @@ h3 {
 .demo-bar summary {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--e-2);
   min-height: 44px;
   color: var(--ink);
   font-size: var(--t-2);
@@ -1460,7 +1380,7 @@ h3 {
 .demo-form input {
   width: 100%;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--e-2);
   border: 1px solid var(--control-border);
   border-radius: var(--r-control);
   background: var(--surface);
@@ -1631,7 +1551,7 @@ h3 {
 .st-driver {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--e-2);
   min-width: 0;
 }
 
@@ -1665,7 +1585,7 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--e-2);
 }
 
 .st-tyre-age {
@@ -1702,7 +1622,7 @@ h3 {
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: var(--e-3) var(--e-5);
   margin: 0;
-  padding: var(--e-3) var(--e-3) 20px 64px;
+  padding: var(--e-3) var(--e-3) var(--e-4) var(--e-7);
 }
 
 .st-details div {
@@ -1734,7 +1654,7 @@ h3 {
 .st-stint {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--e-2);
 }
 
 .standings-hint {
@@ -1845,72 +1765,6 @@ h3 {
   margin-bottom: var(--e-6);
 }
 
-.results-scroll {
-  overflow-x: auto;
-  padding: 0 var(--e-3) var(--e-3);
-}
-
-.results-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--t-3);
-}
-
-.results-table th,
-.results-table td {
-  height: 44px;
-  padding: 0 var(--e-2);
-  border-top: 1px solid var(--line);
-  text-align: left;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.results-table thead th {
-  height: 36px;
-  border-top: 0;
-  color: var(--ink-3);
-  font-size: var(--t-2);
-}
-
-.results-table .rt-pos {
-  width: 48px;
-  font-weight: 600;
-}
-
-.results-table thead .rt-pos {
-  font-weight: 400;
-}
-
-.rt-driver-in {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.rt-driver strong {
-  font-weight: 600;
-}
-
-.rt-name,
-.results-table .rt-team {
-  color: var(--ink-2);
-  font-size: var(--t-2);
-}
-
-.results-table .rt-num {
-  text-align: right;
-}
-
-.results-table .rt-points {
-  font-weight: 600;
-}
-
-.results-table tr.is-out td,
-.results-table tr.is-out .rt-driver {
-  color: var(--ink-3);
-}
-
 /* Championnat : deux classements côte à côte (pilotes, constructeurs) */
 .championship-picker {
   grid-template-columns: 120px minmax(0, 1fr) auto;
@@ -1922,37 +1776,6 @@ h3 {
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   align-items: start;
   gap: var(--e-4);
-}
-
-.championship-panel {
-  padding: 20px var(--e-2) var(--e-2);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-}
-
-.championship-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--e-1) var(--e-4);
-  padding: 0 var(--e-3) var(--e-2);
-}
-
-.championship-head h2 {
-  font-size: var(--t-4);
-}
-
-.championship-champion {
-  color: var(--ink);
-  font-size: var(--t-2);
-  font-weight: 600;
-}
-
-.championship-table .ch-move-col {
-  width: 40px;
-  padding-left: 0;
 }
 
 .ch-move {
@@ -1972,22 +1795,9 @@ h3 {
   color: var(--ink-3);
 }
 
-/* Points : fine barre proportionnelle au leader, puis la valeur */
-.ch-points-in {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  font-weight: 600;
-}
-
-/* Largeur fixe du nombre : toutes les barres démarrent au même endroit */
-.ch-points-val {
-  min-width: 4ch;
-  text-align: right;
-}
-
+/* Points : fine barre proportionnelle au leader */
 .ch-bar {
+  display: block;
   width: 96px;
   height: 6px;
   border: 0;
@@ -2011,75 +1821,69 @@ h3 {
   background: var(--ink-3);
 }
 
-.championship-table tr.is-first .ch-bar::-webkit-progress-value {
+.champ-table tr.is-first .ch-bar::-webkit-progress-value {
   background: var(--action);
 }
 
-.championship-table tr.is-first .ch-bar::-moz-progress-bar {
+.champ-table tr.is-first .ch-bar::-moz-progress-bar {
   background: var(--action);
 }
 
-.ch-gap,
-.ch-gained {
-  color: var(--ink-2);
-}
-
-.ch-team-name {
-}
-
-.championship-note {
-  margin-top: var(--e-4);
-}
-
-/* Lien vers la fiche pilote (tableaux de résultats et de championnat) : toute la
-   cellule est cliquable, 44 px de haut */
-.driver-link {
-  min-height: 44px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.driver-link:hover .rt-name,
-.driver-link:hover strong {
-  text-decoration: underline;
-}
-
-.driver-link:focus-visible {
-  outline-offset: -2px;
-}
-
-/* Fiche pilote */
+/* Fiches pilote et écurie : numéro ou barre à la couleur de l'écurie, puis le nom */
 .driver-head {
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  column-gap: var(--e-5);
+  gap: var(--e-4);
+  margin-bottom: var(--e-4);
 }
 
 .driver-number {
-  min-width: 2ch;
   color: var(--team, var(--ink-3));
   font-size: var(--t-7);
   font-weight: 600;
   line-height: 1;
-  text-align: right;
 }
 
-.driver-meta {
-  display: flex;
+.team-head .team-bar {
+  height: var(--e-7);
+}
+
+.gp-head + .prose,
+.gp-head + .session-view {
+  margin-top: var(--e-5);
+}
+
+.team-link {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-top: var(--e-2);
+  min-height: 36px;
+  color: inherit;
+}
+
+/* Bilan de la saison : libellé et valeur, sans cartes */
+.bilan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-3) var(--e-6);
+  margin: 0 0 var(--e-6);
+}
+
+.bilan dt {
+  color: var(--ink-2);
+  font-size: var(--t-2);
+}
+
+.bilan dd {
+  margin: 0;
+  font-size: var(--t-4);
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 /* Évolution du championnat (championship.php) : tous les pilotes en gris (contexte),
    les pilotes choisis en couleur (--serie-1…8) avec leur acronyme au bout de la ligne */
 .evo {
-  margin-top: var(--e-5);
-  padding: 20px 20px var(--e-4);
-}
-
-.evo .championship-head {
-  padding: 0;
+  margin-top: var(--e-7);
 }
 
 .evo-form {
@@ -2109,7 +1913,18 @@ h3 {
   position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--e-2);
+}
+
+.evo-nom {
+  color: var(--ink-2);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.evo-nom strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .evo-option {
@@ -2117,7 +1932,7 @@ h3 {
   align-items: center;
   gap: var(--e-2);
   min-height: 44px;
-  padding: 0 var(--e-3) 0 10px;
+  padding: 0 var(--e-3) 0 var(--e-2);
   border: 1px solid var(--control-border);
   border-radius: var(--r-control);
   font-size: var(--t-2);
@@ -2167,6 +1982,11 @@ h3 {
 
 .evo-figure {
   margin: 0;
+}
+
+.evo-scroll,
+.evo-points {
+  background: var(--surface);
 }
 
 .evo-scroll {
@@ -2317,7 +2137,7 @@ h3 {
   z-index: 5;
   top: 8px;
   min-width: 170px;
-  padding: 10px var(--e-3);
+  padding: var(--e-2) var(--e-3);
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
@@ -2327,7 +2147,7 @@ h3 {
 }
 
 .evo-tooltip-titre {
-  margin-bottom: 6px;
+  margin-bottom: var(--e-2);
   color: var(--ink-2);
   font-size: var(--t-1);
 }
@@ -2373,44 +2193,38 @@ h3 {
   cursor: pointer;
 }
 
-/* Fiche écurie (team.php) : en-tête à la couleur de l'écurie, pilotes et actualités
-   côte à côte (empilés sous 1024 px), Grand Prix par Grand Prix */
-.team-head {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 20px;
-}
-
-.team-head-bar {
-  width: 8px;
-  height: 72px;
-  border-radius: 4px;
-  background: var(--team, var(--ink-3));
-}
-
+/* Fiche écurie (team.php) : à gauche les Grands Prix, à droite pilotes et actualités ;
+   sous 1024 px : pilotes, Grands Prix, actualités */
 .team-grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--e-4);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-rows: auto 1fr;
   align-items: start;
-  margin-bottom: var(--e-5);
+  gap: var(--e-6) var(--e-5);
+  margin-bottom: var(--e-7);
 }
 
-.team-card-title {
-  font-size: var(--t-3);
-  font-weight: 600;
+.team-rounds {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+}
+
+.team-pilotes,
+.team-news {
+  grid-column: 2;
 }
 
 .news-list {
   margin: 0;
   padding: 0 var(--e-3);
+  background: var(--surface);
   list-style: none;
 }
 
 .news-item {
   display: grid;
   gap: 2px;
-  padding: var(--e-1) 0 10px;
+  padding: var(--e-1) 0 var(--e-2);
 }
 
 .news-item + .news-item {
@@ -2437,23 +2251,26 @@ h3 {
   font-size: var(--t-2);
 }
 
-.team-news-vide,
 .team-news-source {
-  padding: var(--e-2) var(--e-3);
-}
-
-.team-rounds {
-  margin-bottom: var(--e-5);
+  padding-top: var(--e-2);
 }
 
 @media (max-width: 1024px) {
   .team-grid {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .team-rounds,
+  .team-pilotes,
+  .team-news {
+    grid-row: auto;
+    grid-column: 1;
   }
 }
 
 /* Onglet « Pilotes et écuries » : « Pilotes » seul quand la place manque */
-@media (max-width: 1180px) {
+@media (max-width: 1024px) {
   .nav-suite {
     display: none;
   }
@@ -2465,188 +2282,97 @@ h3 {
   justify-content: start;
 }
 
-.drivers-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: var(--e-4);
-}
-
-.team-card {
-  padding: var(--e-4) var(--e-2) var(--e-2);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-}
-
-.team-card-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 var(--e-3) 10px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: var(--e-1);
-}
-
-.team-card-name {
-  min-width: 0;
-  font-size: var(--t-3);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.team-card-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.team-card-link:hover {
-  text-decoration: underline;
-}
-
-.team-card-rank {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.driver-cards {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.driver-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  padding: var(--e-2) var(--e-3);
-  border-radius: var(--r-control);
-  color: inherit;
-  text-decoration: none;
-  transition: background-color var(--fast) var(--ease);
-}
-
-.driver-card:hover {
-  background: var(--sunken);
-}
-
-.driver-card:focus-visible {
-  outline-offset: -2px;
-}
-
-.driver-card-number {
-  /* 2 chiffres mesurés dans la police du numéro : noms alignés d'une ligne à l'autre */
-  width: 2ch;
-  color: var(--team, var(--ink-3));
-  font-size: var(--t-6);
-  font-weight: 600;
-  line-height: 1;
+/* Pilotes par écurie : grand numéro à la couleur de l'écurie (24 px : 3:1 suffit) */
+.pilotes-table .c-numero {
+  width: 56px;
   text-align: right;
 }
 
-.driver-card-body {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.driver-card-name {
-  font-size: var(--t-3);
+.pilotes-table tbody .c-numero {
+  color: var(--team, var(--ink-3));
+  font-size: var(--t-5);
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
-.driver-card-meta {
+.res-table .ligne-ecurie > * {
+  padding-top: var(--e-3);
+  border-bottom-color: var(--line-strong);
   color: var(--ink-2);
-  font-size: var(--t-2);
+  font-stretch: 100%;
 }
 
-.driver-card .icon {
-  color: var(--ink-3);
-}
-
-.driver-card:hover .icon {
+.res-table .ligne-ecurie > th {
+  padding-left: var(--e-3);
   color: var(--ink);
-}
-
-.driver-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
-  gap: var(--e-2);
-  margin: 0 0 var(--e-5);
-}
-
-.driver-stat {
-  padding: var(--e-4) 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-}
-
-.driver-stat dt {
-  color: var(--ink-3);
-  font-size: var(--t-2);
-}
-
-.driver-stat dd {
-  display: grid;
-  gap: 2px;
-  margin: var(--e-1) 0 0;
-}
-
-.ds-value {
-  font-size: var(--t-6);
   font-weight: 600;
-  line-height: 1.1;
 }
 
-.ds-value sup {
-  font-size: 0.45em;
-  vertical-align: super;
-}
-
-.ds-detail {
-  color: var(--ink-2);
-  font-size: var(--t-2);
-}
-
-.dt-gp a {
+/* Lien vers un Grand Prix dans un tableau : drapeau, nom */
+.gp-link {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--e-2);
   min-height: 44px;
   color: inherit;
   font-weight: 500;
   text-decoration: none;
 }
 
-.dt-gp a:hover span {
+.gp-link:hover span {
   text-decoration: underline;
 }
 
-.dt-gp .flag {
-  width: 20px;
-  height: 15px;
-  border-radius: 2px;
+.gp-link:focus-visible {
+  outline-offset: -2px;
 }
 
-.driver-table .dt-race {
-  font-weight: 500;
+.gp-link .flag {
+  flex: none;
 }
 
-.driver-table tr.is-win .dt-race {
+.saison-table tr.is-first > *,
+.saison-table tr.is-first .gp-link {
   font-weight: 600;
 }
 
-.driver-table .dt-absent {
-  color: var(--ink-3);
-  font-weight: 400;
+/* Championnat : écurie sous le nom, barre de points, écart, points du week-end */
+.champ-table tbody th,
+.champ-table tbody td {
+  height: 48px;
+}
+
+.champ-table .c-move {
+  width: 40px;
+}
+
+.champ-table .c-barre {
+  width: 112px;
+}
+
+.champ-table .c-total {
+  font-weight: 600;
+}
+
+.champ-table .c-ecart {
+  color: var(--ink-2);
+}
+
+.champ-table .c-gp {
+  padding-right: var(--e-3);
+  color: var(--ink-2);
+}
+
+/* Tableau large : il défile dans son cadre (tabindex et nom sur l'élément), 1re colonne fixe */
+.table-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.evo-points th:first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  background: var(--surface);
 }
 
 /* Faits marquants d'une course : quatre chiffres, chacun avec le pilote concerné */
@@ -2672,7 +2398,7 @@ h3 {
   display: grid;
   align-content: start;
   gap: var(--e-1);
-  padding: 14px var(--e-4);
+  padding: var(--e-3) var(--e-4);
 }
 
 .highlight dt {
@@ -2711,7 +2437,7 @@ h3 {
   display: inline-flex;
   vertical-align: bottom;
   align-items: center;
-  gap: 6px;
+  gap: var(--e-2);
   color: var(--ink);
 }
 
@@ -2766,7 +2492,7 @@ h3 {
   display: grid;
   gap: var(--e-3);
   margin-top: var(--e-1);
-  padding: var(--e-4) 20px;
+  padding: var(--e-4) var(--e-4);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -2822,7 +2548,7 @@ h3 {
 }
 
 .empty-state {
-  padding: 40px var(--e-5);
+  padding: var(--e-6) var(--e-5);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -2877,7 +2603,7 @@ h3 {
 }
 
 .prose section + section {
-  margin-top: 40px;
+  margin-top: var(--e-6);
   padding-top: var(--e-6);
   border-top: 1px solid var(--line);
 }
@@ -2896,7 +2622,7 @@ h3 {
 }
 
 .prose ul {
-  padding-left: 20px;
+  padding-left: var(--e-4);
 }
 
 .prose li + li {
@@ -2921,7 +2647,7 @@ h3 {
   gap: var(--e-6);
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: var(--e-6) var(--gutter) 40px;
+  padding: var(--e-6) var(--gutter) var(--e-6);
   color: var(--ink-3);
   font-size: var(--t-2);
   line-height: 1.6;
@@ -2968,28 +2694,18 @@ h3 {
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   :root {
     --gutter: 20px;
   }
 
   main {
     padding-top: var(--e-5);
-    padding-bottom: 64px;
+    padding-bottom: var(--e-7);
   }
 
-  .home-hero,
   .gp-layout,
   .live-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-hero {
-    gap: 40px;
-    padding-top: var(--e-2);
-  }
-
-  .page-head--split {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -3078,9 +2794,9 @@ h3 {
 }
 
 /* Tablette en paysage / petit écran : en-tête resserré, Crédits dans le pied de page */
-@media (min-width: 761px) and (max-width: 960px) {
+@media (min-width: 761px) and (max-width: 1024px) {
   .site-header-inner {
-    gap: 20px;
+    gap: var(--e-4);
   }
 
   .site-nav a {
@@ -3095,15 +2811,11 @@ h3 {
 
 @media (max-width: 640px) {
   /* Évolution : choix des pilotes sur une rangée qu'on fait défiler (pas 13 lignes) */
-  .evo {
-    padding: var(--e-4) var(--e-3) var(--e-3);
-  }
-
   .evo-options {
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    padding-bottom: 6px;
+    padding-bottom: var(--e-2);
   }
 
   .evo-option {
@@ -3133,7 +2845,7 @@ h3 {
     grid-template-columns: 36px 24px minmax(0, 1fr);
     gap: 2px var(--e-3);
     min-height: 0;
-    padding: 14px var(--e-4);
+    padding: var(--e-3) var(--e-4);
   }
 
   .calendar-row .flag {
@@ -3179,7 +2891,7 @@ h3 {
   }
 
   .metric {
-    padding: var(--e-4) 20px;
+    padding: var(--e-4) var(--e-4);
   }
 
   .metric + .metric {
@@ -3203,7 +2915,7 @@ h3 {
   }
 
   .schedule {
-    padding: 20px var(--e-4);
+    padding: var(--e-4) var(--e-4);
   }
 
   .schedule-head,
@@ -3213,7 +2925,7 @@ h3 {
   }
 
   .panel {
-    padding: 20px;
+    padding: var(--e-4);
   }
 
   .countdown-value {
@@ -3223,7 +2935,7 @@ h3 {
 
 @media (max-width: 640px) {
   .standings-panel {
-    padding: 20px var(--e-3) var(--e-3);
+    padding: var(--e-4) var(--e-3) var(--e-3);
   }
 
   .standings-head {
@@ -3268,31 +2980,6 @@ h3 {
   }
 }
 
-@media (max-width: 640px) {
-  .results-scroll {
-    padding: 0 var(--e-1) var(--e-2);
-  }
-
-  .results-table {
-    font-size: var(--t-2);
-  }
-
-  .results-table th,
-  .results-table td {
-    padding: 0 6px;
-  }
-
-  .results-table .rt-pos {
-    width: 36px;
-  }
-
-  /* Vue essentielle : le détail reste sur grand écran */
-  .results-table .rt-team,
-  .results-table .rt-name {
-    display: none;
-  }
-}
-
 @media (max-width: 1024px) {
   .championship-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -3308,17 +2995,12 @@ h3 {
     grid-column: 1 / -1;
   }
 
-  .championship-table .ch-bar,
-  .championship-table .ch-gap {
-    display: none;
-  }
-
   .site-nav a {
     font-size: var(--t-1);
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .highlights-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3331,41 +3013,6 @@ h3 {
 
   .hl-value {
     font-size: var(--t-4);
-  }
-}
-
-@media (max-width: 900px) {
-  .driver-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .driver-stat--main {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 640px) {
-  .driver-head {
-    column-gap: var(--e-4);
-  }
-
-  .ds-value {
-    font-size: var(--t-5);
-  }
-
-  /* Vue essentielle : manche, Grand Prix, course, points */
-  .driver-table .dt-quali,
-  .driver-table .dt-sprint {
-    display: none;
-  }
-
-  .driver-table .dt-gp span {
-    display: inline-block;
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: middle;
   }
 }
 
@@ -3598,7 +3245,7 @@ a.res-pilote:focus-visible {
 /* Ruban de pneus : un segment par train, axe des tours commun */
 .res-table .c-ruban {
   width: 42%;
-  padding: 0 20px 0 var(--e-4);
+  padding: 0 var(--e-4) 0 var(--e-4);
 }
 
 .ruban {
@@ -3703,7 +3350,7 @@ a.res-pilote:focus-visible {
 
 .res-table .res-detail td {
   height: auto;
-  padding: var(--e-3) var(--e-3) var(--e-4) 56px;
+  padding: var(--e-3) var(--e-3) var(--e-4) var(--e-7);
   background: var(--sunken);
   font-stretch: 100%;
   font-size: var(--t-2);
@@ -3873,13 +3520,13 @@ a.res-pilote:focus-visible {
   /* Le ruban passe sous la ligne : la cellule sort du flux, la ligne lui garde la place */
   .res-table--ruban tbody tr:not(.res-detail) > :not(.c-ruban) {
     height: 64px;
-    padding-bottom: 20px;
+    padding-bottom: var(--e-4);
   }
 
   .res-table--ruban thead th,
   .res-table--ruban thead td {
     height: 52px;
-    padding-bottom: 20px;
+    padding-bottom: var(--e-4);
   }
 
   .res-table--ruban tr > .c-ruban {
@@ -3914,8 +3561,52 @@ a.res-pilote:focus-visible {
   }
 }
 
-/* Chasse étroite : noms et chiffres des tableaux (DESIGN.md, section 4) */
-.championship-table tbody,
-.driver-table tbody {
-  font-stretch: var(--narrow);
+@media (max-width: 760px) {
+  /* Championnat : l'écart et la barre se lisent dans les points */
+  .champ-table .c-barre,
+  .champ-table .c-ecart {
+    display: none;
+  }
+
+  .pilotes-table .c-numero {
+    width: 44px;
+  }
+
+  /* Saison et bouton sur la même ligne */
+  .drivers-picker {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .drivers-picker button {
+    grid-column: auto;
+  }
+
+  .team-link {
+    min-height: 44px;
+  }
+
+  /* Saison d'un pilote ou d'une écurie : le nom du Grand Prix passe sur deux lignes */
+  .saison-table .gp-link {
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .saison-table .gp-link .flag {
+    display: none;
+  }
+
+  .saison-table abbr {
+    font-stretch: var(--narrow);
+  }
+
+  .bilan {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--e-3) var(--e-4);
+    margin-bottom: var(--e-5);
+  }
+
+  .bilan > :first-child {
+    grid-column: 1 / -1;
+  }
 }

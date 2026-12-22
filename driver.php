@@ -30,7 +30,7 @@ if (!is_int($number)) {
         }
     } catch (Throwable $e) {
         error_log('[F1Tracker] driver.php : ' . $e->getMessage());
-        $errorMessage = 'La fiche du pilote n’a pas pu être chargée depuis OpenF1. Réessayez dans quelques minutes.';
+        $errorMessage = 'La fiche du pilote n’a pas pu être chargée depuis OpenF1.';
     }
 }
 
@@ -43,15 +43,19 @@ if ($fiche) {
 // En-tête après le chargement des données : il peut signaler des données de secours
 require __DIR__ . '/includes/header.php';
 
-$statuts = ['dnf' => 'Abandon', 'dns' => 'Non partant', 'dsq' => 'Disqualifié'];
-/** Position d'une session : « 1 », « Abandon »… ou vide si pas de résultat. */
-$position = static fn(?array $r): string => $r === null ? '' : ($r['status'] !== 'classified' ? $statuts[$r['status']] : (string)($r['position'] ?? '—'));
+/** Position d'une session : « 1 », « Abandon », « Non classé »… ou vide s'il n'y a pas participé. */
+$position = static fn(?array $r): string => match (true) {
+    $r === null => '',
+    $r['status'] === 'dnf' && $r['position'] !== null => $r['position'] . ', abandon', // abandon classé
+    default => format_result_status($r) ?? (string)$r['position'],
+};
+$rang = static fn(int $p): string => $p . ($p === 1 ? 'er' : 'e');
 ?>
 
 <a class="back-link" href="drivers.php?year=<?= (int)$year ?>"><?= icon('chevron-left') ?>Pilotes <?= (int)$year ?></a>
 
 <?php if ($errorMessage): ?>
-  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <?= retry_notice_html($errorMessage, 'driver.php?year=' . (int)$year . '&number=' . (int)$number) ?>
 <?php elseif (!$fiche): ?>
   <div class="empty-state">
     <p>Aucun résultat pour ce pilote en <?= (int)$year ?>. Choisissez un pilote dans la <a href="drivers.php?year=<?= (int)$year ?>">liste des pilotes <?= (int)$year ?></a>.</p>
@@ -59,96 +63,74 @@ $position = static fn(?array $r): string => $r === null ? '' : ($r['status'] !==
 <?php else: ?>
   <?php $p = $fiche['driver']; $st = $fiche['stats']; ?>
 
-  <header class="page-head driver-head"<?= $p['team_colour'] ? ' data-team-colour="' . htmlspecialchars($p['team_colour'], ENT_QUOTES) . '"' : '' ?>>
+  <header class="driver-head"<?= $p['team_colour'] ? ' data-team-colour="' . htmlspecialchars($p['team_colour'], ENT_QUOTES) . '"' : '' ?>>
     <p class="driver-number" aria-hidden="true"><?= (int)$p['number'] ?></p>
     <div>
-      <h1 class="display display--l"><?= htmlspecialchars($p['name'], ENT_QUOTES) ?></h1>
-      <p class="lead driver-meta">
-        <span class="st-team-bar" aria-hidden="true"></span>
-        <?= htmlspecialchars($p['team'] ?: 'Écurie inconnue', ENT_QUOTES) ?>, n° <?= (int)$p['number'] ?>, saison <?= (int)$year ?>
+      <h1 class="display"><?= htmlspecialchars($p['name'], ENT_QUOTES) ?></h1>
+      <p class="gp-lieu">
+        <?php if ($p['team'] !== ''): ?>
+          <a class="team-link" href="team.php?year=<?= (int)$year ?>&amp;nom=<?= htmlspecialchars(rawurlencode($p['team']), ENT_QUOTES) ?>"><?= htmlspecialchars($p['team'], ENT_QUOTES) ?></a>
+        <?php else: ?>Écurie inconnue<?php endif; ?>
+        <span><span class="visually-hidden">N° <?= (int)$p['number'] ?>, </span>saison <?= (int)$year ?></span>
       </p>
     </div>
   </header>
 
   <!-- Bilan de la saison -->
-  <dl class="driver-stats">
-    <div class="driver-stat driver-stat--main">
+  <dl class="bilan">
+    <div>
       <dt>Championnat</dt>
-      <dd>
-        <?php if ($fiche['standing'] && $fiche['standing']['position']): ?>
-          <span class="ds-value"><?= (int)$fiche['standing']['position'] ?><sup><?= (int)$fiche['standing']['position'] === 1 ? 'er' : 'e' ?></sup></span>
-          <span class="ds-detail"><?= htmlspecialchars(format_points($fiche['standing']['points']) ?: '0', ENT_QUOTES) ?> points</span>
-        <?php else: ?>
-          <span class="ds-value">—</span><span class="ds-detail">Classement non publié</span>
-        <?php endif; ?>
-      </dd>
+      <dd><?= $fiche['standing'] && $fiche['standing']['position'] ? $rang((int)$fiche['standing']['position']) . ', ' . htmlspecialchars(format_points($fiche['standing']['points']) ?: '0', ENT_QUOTES) . ' points' : 'Non publié' ?></dd>
     </div>
-    <?php foreach (['wins' => 'Victoires', 'podiums' => 'Podiums', 'poles' => 'Pole positions', 'dnfs' => 'Abandons'] as $cle => $libelle): ?>
-      <div class="driver-stat">
-        <dt><?= $libelle ?></dt>
-        <dd>
-          <span class="ds-value"><?= (int)$st[$cle] ?></span>
-          <span class="ds-detail">sur <?= (int)$st['races'] ?> course<?= $st['races'] > 1 ? 's' : '' ?></span>
-        </dd>
-      </div>
+    <?php foreach (['races' => 'Courses', 'wins' => 'Victoires', 'podiums' => 'Podiums', 'poles' => 'Pole positions', 'dnfs' => 'Abandons'] as $cle => $libelle): ?>
+      <div><dt><?= $libelle ?></dt><dd><?= (int)$st[$cle] ?></dd></div>
     <?php endforeach; ?>
+    <?php if ($st['best'] && $st['best'] > 1): ?>
+      <div><dt>Meilleure course</dt><dd><?= $rang((int)$st['best']) ?></dd></div>
+    <?php endif; ?>
   </dl>
 
   <!-- Grand Prix par Grand Prix -->
-  <section class="championship-panel driver-rounds" aria-labelledby="titre-saison-pilote">
-    <div class="championship-head">
+  <section class="session-view" aria-labelledby="titre-saison-pilote">
+    <div class="session-head">
       <h2 id="titre-saison-pilote">Grand Prix par Grand Prix</h2>
-      <?php if ($st['best']): ?>
-        <p class="meta">Meilleur résultat : <?= (int)$st['best'] ?><?= $st['best'] === 1 ? 'er' : 'e' ?></p>
-      <?php endif; ?>
     </div>
-    <div class="results-scroll">
-      <table class="results-table driver-table">
-        <caption class="visually-hidden">Résultats de <?= htmlspecialchars($p['name'], ENT_QUOTES) ?> en <?= (int)$year ?></caption>
-        <thead>
-          <tr>
-            <th scope="col" class="rt-pos">Manche</th>
-            <th scope="col">Grand Prix</th>
-            <th scope="col" class="rt-num dt-quali">Qualif.</th>
-            <?php if ($fiche['has_sprints']): ?>
-              <th scope="col" class="rt-num dt-sprint">Sprint</th>
-            <?php endif; ?>
-            <th scope="col" class="rt-num">Course</th>
-            <th scope="col" class="rt-num">Pts</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php foreach ($fiche['rounds'] as $r): ?>
-            <?php
-              $flag = country_flag_path($r['country_code'] ?? null);
-              $classe = $r['absent'] ? ' class="is-out"' : (($r['race']['position'] ?? null) === 1 ? ' class="is-win"' : '');
-            ?>
-            <tr<?= $classe ?>>
-              <td class="rt-pos"><?= (int)$r['round'] ?></td>
-              <th scope="row" class="dt-gp">
-                <a href="grandprix.php?meeting_key=<?= (int)$r['meeting_key'] ?>">
-                  <?php if ($flag): ?><img class="flag" src="<?= htmlspecialchars($flag, ENT_QUOTES) ?>" alt="" width="20" height="15" loading="lazy"><?php endif; ?>
-                  <span><?= htmlspecialchars($r['meeting_name'], ENT_QUOTES) ?></span>
-                </a>
-              </th>
-              <?php if ($r['absent']): ?>
-                <td class="rt-num dt-quali"></td>
-                <?php if ($fiche['has_sprints']): ?><td class="rt-num dt-sprint"></td><?php endif; ?>
-                <td class="rt-num dt-absent">Absent</td>
-                <td class="rt-num rt-points"></td>
-              <?php else: ?>
-                <td class="rt-num dt-quali"><?= htmlspecialchars($position($r['qualifying']), ENT_QUOTES) ?></td>
-                <?php if ($fiche['has_sprints']): ?>
-                  <td class="rt-num dt-sprint"><?= htmlspecialchars($position($r['sprint']), ENT_QUOTES) ?></td>
-                <?php endif; ?>
-                <td class="rt-num dt-race"><?= htmlspecialchars($position($r['race']), ENT_QUOTES) ?></td>
-                <td class="rt-num rt-points"><?= htmlspecialchars(format_points($r['points'] ?: null), ENT_QUOTES) ?></td>
+    <table class="res-table saison-table">
+      <caption class="visually-hidden">Résultats de <?= htmlspecialchars($p['name'], ENT_QUOTES) ?> en <?= (int)$year ?></caption>
+      <thead>
+        <tr>
+          <th scope="col" class="c-pos"><abbr title="Manche">M.</abbr></th>
+          <th scope="col">Grand Prix</th>
+          <th scope="col" class="c-num"><abbr title="Qualifications">Qualif.</abbr></th>
+          <?php if ($fiche['has_sprints']): ?>
+            <th scope="col" class="c-num">Sprint</th>
+          <?php endif; ?>
+          <th scope="col" class="c-num">Course</th>
+          <th scope="col" class="c-num c-pts"><abbr title="Points">Pts</abbr></th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($fiche['rounds'] as $r): ?>
+          <tr<?= $r['absent'] ? ' class="is-out"' : (($r['race']['position'] ?? null) === 1 ? ' class="is-first"' : '') ?>>
+            <td class="c-pos"><?= (int)$r['round'] ?></td>
+            <th scope="row"><?= meeting_link_html($r) ?></th>
+            <?php if ($r['absent']): ?>
+              <td class="c-num"></td>
+              <?php if ($fiche['has_sprints']): ?><td class="c-num"></td><?php endif; ?>
+              <td class="c-num c-temps">Absent</td>
+              <td class="c-num c-pts"></td>
+            <?php else: ?>
+              <td class="c-num c-temps"><?= htmlspecialchars($position($r['qualifying']), ENT_QUOTES) ?></td>
+              <?php if ($fiche['has_sprints']): ?>
+                <td class="c-num c-temps"><?= htmlspecialchars($position($r['sprint']), ENT_QUOTES) ?></td>
               <?php endif; ?>
-            </tr>
-          <?php endforeach; ?>
-        </tbody>
-      </table>
-    </div>
+              <td class="c-num c-temps"><?= htmlspecialchars($position($r['race']), ENT_QUOTES) ?></td>
+              <td class="c-num c-pts"><?= htmlspecialchars(format_points($r['points'] ?: null), ENT_QUOTES) ?></td>
+            <?php endif; ?>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
   </section>
 
   <script src="<?= asset('script/team-colours.js') ?>"></script>

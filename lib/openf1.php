@@ -51,7 +51,13 @@ function openf1_get(string $pathAndQuery, ?int $ttl = null): array
     $pathAndQuery = ltrim($pathAndQuery, '/');
     return cache_remember(
         $pathAndQuery,
-        static fn(int $timeoutSeconds): array => openf1_fetch($pathAndQuery, $timeoutSeconds),
+        static function (int $timeoutSeconds) use ($pathAndQuery): array {
+            // Sans réponse au préchargement de cette page : pas de deuxième attente
+            if (isset($GLOBALS['openf1_muettes'][$pathAndQuery])) {
+                throw new RuntimeException("OpenF1 ne répond pas : {$pathAndQuery}");
+            }
+            return openf1_fetch($pathAndQuery, $timeoutSeconds);
+        },
         $ttl
     );
 }
@@ -123,10 +129,11 @@ function openf1_decode(string $url, string|false|null $raw, string $statusLine):
 
 /**
  * Met en cache plusieurs URL OpenF1 en parallèle (cache vide : une attente au lieu de
- * plusieurs à la suite). Seules les URL sans copie sont demandées. Un échec est ignoré :
- * openf1_get() refera l'appel et signalera l'erreur. Sans extension curl, ne fait rien.
+ * plusieurs à la suite). Seules les URL sans copie sont demandées. Après une erreur,
+ * openf1_get() refait l'appel ; après un délai dépassé, il échoue aussitôt (pas de deuxième
+ * attente). Sans extension curl, ne fait rien.
  *
- * @param array<string, int> $urls  chemin OpenF1 => durée de vie en secondes (4 au plus)
+ * @param array<string, ?int> $urls  chemin OpenF1 => durée de vie en secondes, null = durée par défaut (4 au plus)
  */
 function openf1_prefetch(array $urls): void
 {
@@ -163,7 +170,8 @@ function openf1_prefetch(array $urls): void
             $data = openf1_decode($chemin, curl_multi_getcontent($c), 'HTTP/1.1 ' . curl_getinfo($c, CURLINFO_RESPONSE_CODE));
             cache_write($chemin, $data, null, $urls[$chemin]);
         } catch (Throwable) {
-            // openf1_get() refera l'appel
+            // Aucune réponse (délai dépassé) : openf1_get() échoue aussitôt ; sinon il refait l'appel
+            if (curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 0) $GLOBALS['openf1_muettes'][$chemin] = true;
         }
         curl_multi_remove_handle($multi, $c);
     }
@@ -292,6 +300,7 @@ function f1_get_years(): array
  */
 function f1_get_meetings(int $year): array
 {
+    openf1_prefetch(["meetings?year={$year}" => null, "sessions?year={$year}" => null]);
     $meetings = openf1_get("meetings?year={$year}");
     $sessions = openf1_get("sessions?year={$year}");
 
@@ -340,6 +349,7 @@ function f1_get_meetings(int $year): array
         $result[] = [
             'meeting_key'   => (int)$mk,
             'meeting_name'  => $m['meeting_name'] ?? null,
+            'meeting_label' => meeting_name_fr($m['meeting_name'] ?? null), // affiché (français)
             'country_name'  => (string)($m['country_name'] ?? ''),
             'country_code'  => (string)($m['country_code'] ?? ''),
             'location'      => $m['location'] ?? null,
@@ -433,6 +443,7 @@ function f1_get_meeting(int $meetingKey): ?array
         $formatted[] = [
             'session_key'  => $s['session_key']  ?? null,
             'session_name' => $s['session_name'] ?? null,
+            'session_label' => session_name_fr($s['session_name'] ?? null), // affiché (français)
             'session_type' => $s['session_type'] ?? null,
             'date_start'   => $s['date_start']   ?? null,
             'date_end'     => $s['date_end']     ?? null,
@@ -771,10 +782,12 @@ function f1_get_session_picker(int $year, int $meetingKey): array
         'meetings' => array_map(static fn($m) => [
             'meeting_key'  => $m['meeting_key'],
             'meeting_name' => $m['meeting_name'],
+            'meeting_label' => $m['meeting_label'],
         ], $meetings),
         'sessions' => array_map(static fn($s) => [
             'session_key'  => $s['session_key'],
             'session_name' => $s['session_name'],
+            'session_label' => $s['session_label'],
             'paris_start'  => $s['paris_start'],
             'is_cancelled' => $s['is_cancelled'],
         ], f1_get_meeting($meetingKey)['sessions'] ?? []),
@@ -992,6 +1005,63 @@ function f1_get_race_strategy(int $meetingKey, int $sessionKey, array $sessions)
 }
 
 /**
+ * Dernière course terminée d'une saison (accueil) : les trois premiers et leurs pneus.
+ * $saison : f1_get_season_overview(). Renvoie [meeting, session_key, date_start, total (tours),
+ * rows (3 premières lignes de f1_get_meeting_results()), stints, strategy_error], ou null si
+ * aucune course n'est terminée ou publiée.
+ */
+function f1_get_last_race(array $saison): ?array
+{
+    $courus = array_filter($saison['meetings'], static fn($m) => $m['state'] === 'past' && $m['round'] !== null);
+    $m = $courus ? end($courus) : null;
+    if (!$m) {
+        return null;
+    }
+    $cle = (int)$m['meeting_key'];
+    $sessions = array_values(array_filter(
+        openf1_get('sessions?year=' . (int)$saison['year']),
+        static fn($s) => (int)($s['meeting_key'] ?? 0) === $cle
+    ));
+    sort_sessions_by_start($sessions);
+    $course = null;
+    foreach ($sessions as $s) {
+        if (($s['session_name'] ?? '') === 'Race') $course = $s;
+    }
+    if (!$course) {
+        return null;
+    }
+
+    $courseKey = (int)$course['session_key'];
+    $res = null;
+    foreach (f1_get_meeting_results($cle, $sessions, $courseKey) as $r) {
+        if ($r['session_key'] === $courseKey) $res = $r;
+    }
+    if (!$res || !$res['rows']) {
+        return null;
+    }
+
+    // Les pneus sont un complément : leur échec ne prive pas du podium
+    $relais = [];
+    $erreur = false;
+    try {
+        $relais = f1_get_race_strategy($cle, $courseKey, $sessions)['stints'];
+    } catch (Throwable $e) {
+        error_log('[F1Tracker] f1_get_last_race pneus : ' . $e->getMessage());
+        $erreur = true;
+    }
+    $podium = array_slice($res['rows'], 0, 3);
+    return [
+        'meeting'        => $m,
+        'session_key'    => $courseKey,
+        'date_start'     => (string)$course['date_start'],
+        'total'          => (int)max(array_map(static fn($r) => (int)$r['laps'], $res['rows'])),
+        'rows'           => $podium,
+        'stints'         => array_intersect_key($relais, array_flip(array_column($podium, 'driver_number'))),
+        'strategy_error' => $erreur,
+    ];
+}
+
+/**
  * Classement d'un championnat à partir des lignes OpenF1 (championship_drivers ou
  * championship_teams) d'un week-end. Un week-end avec sprint a deux sessions :
  * le départ vient de la première, l'état actuel de la dernière.
@@ -1047,7 +1117,8 @@ function championship_standings(array $lignes, string $cle): array
  * ($meetingKey, sinon le dernier couru). Renvoie :
  *   year, meetings (GP courus : meeting_key, meeting_name, round), meeting (GP affiché),
  *   rounds_total, complete (saison terminée et GP affiché = dernière manche),
- *   drivers[] (classement + acronym, name, team, team_colour), teams[] (+ team_colour).
+ *   drivers[] (classement + acronym, name, first_name, last_name, team, team_colour, second_car),
+ *   teams[] (+ team_colour).
  */
 function f1_get_championship(int $year, ?int $meetingKey = null): array
 {
@@ -1083,6 +1154,11 @@ function f1_get_championship(int $year, ?int $meetingKey = null): array
         $fin = $m['weekend_end'] ? strtotime($m['weekend_end']) : time();
         $ttl = $fin < time() - 6 * 3600 ? CACHE_TTL_FINISHED : 600;
 
+        openf1_prefetch(array_fill_keys([
+            'championship_drivers?meeting_key=' . (int)$m['meeting_key'],
+            'championship_teams?meeting_key=' . (int)$m['meeting_key'],
+            'drivers?meeting_key=' . (int)$m['meeting_key'],
+        ], $ttl));
         $pilotesBruts = openf1_get('championship_drivers?meeting_key=' . (int)$m['meeting_key'], $ttl);
         if ($pilotesBruts) {
             $equipesBrutes = openf1_get('championship_teams?meeting_key=' . (int)$m['meeting_key'], $ttl);
@@ -1111,11 +1187,16 @@ function f1_get_championship(int $year, ?int $meetingKey = null): array
     // Pilotes classés mais absents de ce week-end (remplacés, blessés…) : leur dernière
     // apparition dans la saison, jusqu'au Grand Prix affiché
     $premierGp = (int)$options[0]['meeting_key'];
+    $manquants = [];
     foreach (array_column($pilotesBruts, 'driver_number') as $n) {
         $n = (int)$n;
         if ($n <= 0 || isset($infos[$n])) continue;
-        $historique = openf1_get(sprintf('drivers?driver_number=%d&meeting_key>=%d&meeting_key<=%d',
-            $n, $premierGp, (int)$m['meeting_key']), $ttl);
+        $manquants[$n] = sprintf('drivers?driver_number=%d&meeting_key>=%d&meeting_key<=%d',
+            $n, $premierGp, (int)$m['meeting_key']);
+    }
+    openf1_prefetch(array_fill_keys(array_slice(array_values($manquants), 0, 4), $ttl));
+    foreach ($manquants as $n => $chemin) {
+        $historique = openf1_get($chemin, $ttl);
         usort($historique, static fn($a, $b) => (int)($a['session_key'] ?? 0) <=> (int)($b['session_key'] ?? 0));
         if ($historique) {
             $infos[$n] = $historique[count($historique) - 1];
@@ -1127,10 +1208,22 @@ function f1_get_championship(int $year, ?int $meetingKey = null): array
         return $c + [
             'acronym'     => (string)($d['name_acronym'] ?? $c['key']),
             'name'        => trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: (string)($d['full_name'] ?? ('Pilote ' . $c['key'])),
+            'first_name'  => (string)($d['first_name'] ?? ''),
+            'last_name'   => (string)($d['last_name'] ?? ''),
             'team'        => (string)($d['team_name'] ?? ''),
             'team_colour' => team_colour_hex($d['team_colour'] ?? null),
         ];
     }, championship_standings($pilotesBruts, 'driver_number'));
+
+    // Coéquipiers : barre évidée sauf pour le plus petit numéro de l'écurie (DESIGN.md, section 3)
+    $premier = [];
+    foreach ($pilotes as $p) {
+        $premier[$p['team']] = min($premier[$p['team']] ?? PHP_INT_MAX, $p['key']);
+    }
+    foreach ($pilotes as &$p) {
+        $p['second_car'] = $p['team'] !== '' && $p['key'] !== $premier[$p['team']];
+    }
+    unset($p);
 
     $equipes = array_map(static fn($c) => $c + [
         'team_colour' => $couleurEcurie[$c['key']] ?? null,
@@ -1267,9 +1360,11 @@ function team_season_compute(array $saisons): array
             if (!empty($r['absent'])) continue;
             $manches[$mk]['absent'] = false;
             $manches[$mk]['points'] = round($manches[$mk]['points'] + (float)$r['points'], 1);
-            $pos = ($r['race']['status'] ?? null) === 'classified' ? ($r['race']['position'] ?? null) : null;
+            // Un abandon classé (90 % de la distance) garde sa position ; un disqualifié n'en a pas
+            $pos = in_array($r['race']['status'] ?? null, ['classified', 'dnf'], true) ? ($r['race']['position'] ?? null) : null;
             if ($pos !== null && ($manches[$mk]['best'] === null || $pos < $manches[$mk]['best']['position'])) {
-                $manches[$mk]['best'] = ['position' => (int)$pos, 'acronym' => $s['driver']['acronym']];
+                $manches[$mk]['best'] = ['position' => (int)$pos, 'acronym' => $s['driver']['acronym'],
+                    'name' => ($s['driver']['last_name'] ?? '') ?: $s['driver']['acronym']];
             }
         }
     }
@@ -1366,6 +1461,8 @@ function f1_get_drivers_list(int $year): array
                 'key'         => $n,
                 'acronym'     => (string)($d['name_acronym'] ?? $n),
                 'name'        => trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: (string)($d['full_name'] ?? ('Pilote ' . $n)),
+                'first_name'  => (string)($d['first_name'] ?? ''),
+                'last_name'   => (string)($d['last_name'] ?? ''),
                 'team'        => (string)($d['team_name'] ?? ''),
                 'team_colour' => team_colour_hex($d['team_colour'] ?? null),
                 'position'    => null,
@@ -1394,7 +1491,7 @@ function f1_get_agenda(?int $year, ?int $meetingKey, bool $coursesSeules = false
         // Les sessions de f1_get_meeting() ne portent pas leur meeting_key
         $sessions = array_map(static fn($s) => $s + ['meeting_key' => $meetingKey], $detail['sessions']);
         $annee    = $detail['meeting']['weekend_start'] ? (int)substr($detail['meeting']['weekend_start'], 0, 4) : (int)date('Y');
-        $base     = $detail['meeting']['meeting_name'] . ' ' . $annee;
+        $base     = meeting_name_fr($detail['meeting']['meeting_name'] ?? null) . ' ' . $annee;
         $nom      = $base . ' – F1 Tracker';
     } else {
         $meetings = f1_get_meetings((int)$year);
@@ -1424,8 +1521,8 @@ function f1_get_agenda(?int $year, ?int $meetingKey, bool $coursesSeules = false
             'uid'         => 'session-' . (int)$s['session_key'] . '@f1-tracker',
             'start'       => (string)$s['date_start'],
             'end'         => (string)$s['date_end'],
-            'summary'     => trim((string)($s['session_name'] ?? 'Session') . ' – ' . (string)($m['meeting_name'] ?? 'Grand Prix')),
-            'location'    => trim(($m['circuit'] ?? '') . ', ' . ($m['country_name'] ?? ''), ', '),
+            'summary'     => (session_name_fr($s['session_name'] ?? null) ?: 'Session') . ' – ' . (meeting_name_fr($m['meeting_name'] ?? null) ?: 'Grand Prix'),
+            'location'    => trim(($m['circuit'] ?? '') . ', ' . country_name_fr($m['country_name'] ?? null), ', '),
             'description' => 'Heure locale du circuit : ' . format_day_long_fr($local) . ' à ' . $local->format('H:i') . '.'
                 . ($annule ? "\nSession annulée." : ''),
             'meeting_key' => (int)$m['meeting_key'],
@@ -1693,6 +1790,10 @@ function f1_get_driver_season(int $year, int $number): ?array
         $sessions[(int)$s['session_key']] = $s;
     }
 
+    openf1_prefetch(array_fill_keys([
+        sprintf('session_result?driver_number=%d&%s', $number, $plage),
+        sprintf('drivers?driver_number=%d&%s', $number, $plage),
+    ], $ttl));
     $resultats = array_values(array_filter(
         openf1_get(sprintf('session_result?driver_number=%d&%s', $number, $plage), $ttl),
         static fn($r) => isset($sessions[(int)($r['session_key'] ?? 0)])
@@ -1717,7 +1818,7 @@ function f1_get_driver_season(int $year, int $number): ?array
         if (!in_array($nomSession, ['Qualifying', 'Sprint', 'Race'], true)) continue;
         $parGp[(int)$s['meeting_key']][$nomSession] = [
             'position' => isset($r['position']) && is_numeric($r['position']) ? (int)$r['position'] : null,
-            'status'   => !empty($r['dsq']) ? 'dsq' : (!empty($r['dns']) ? 'dns' : (!empty($r['dnf']) ? 'dnf' : 'classified')),
+            'status'   => !empty($r['dsq']) ? 'dsq' : (!empty($r['dns']) ? 'dns' : (!empty($r['dnf']) ? 'dnf' : (isset($r['position']) ? 'classified' : 'unclassified'))),
             'points'   => isset($r['points']) ? (float)$r['points'] : 0.0,
         ];
     }
@@ -1765,6 +1866,7 @@ function f1_get_driver_season(int $year, int $number): ?array
             'number'      => $number,
             'acronym'     => (string)($d['name_acronym'] ?? $number),
             'name'        => trim(($d['first_name'] ?? '') . ' ' . ($d['last_name'] ?? '')) ?: ('Pilote ' . $number),
+            'last_name'   => (string)($d['last_name'] ?? ''),
             'team'        => (string)($d['team_name'] ?? ''),
             'team_colour' => team_colour_hex($d['team_colour'] ?? null),
         ],

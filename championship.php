@@ -38,7 +38,7 @@ try {
         : null;
 } catch (Throwable $e) {
     error_log('[F1Tracker] championship.php : ' . $e->getMessage());
-    $errorMessage = 'Le championnat n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
+    $errorMessage = 'Le championnat n’a pas pu être chargé depuis OpenF1.';
 }
 
 $pageTitle = 'Championnat ' . $year . ' – F1 Tracker';
@@ -80,21 +80,21 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
 };
 ?>
 
-<header class="page-head">
-  <h1 class="display display--l">Championnat <?= (int)$year ?></h1>
+<header class="gp-head">
+  <h1 class="display">Championnat <?= (int)$year ?></h1>
   <?php if ($meeting): ?>
-    <p class="lead">
+    <p class="gp-lieu">
       <?php if ($complete): ?>
-        Classements finaux, après la dernière manche (<?= htmlspecialchars($meeting['meeting_name'], ENT_QUOTES) ?>).
+        Classements finaux, après la dernière manche (<?= htmlspecialchars(meeting_name_fr($meeting['meeting_name']), ENT_QUOTES) ?>).
       <?php else: ?>
-        Classements après la manche <?= (int)$meeting['round'] ?> sur <?= (int)$championnat['rounds_total'] ?> (<?= htmlspecialchars($meeting['meeting_name'], ENT_QUOTES) ?>).
+        Classements après la manche <?= (int)$meeting['round'] ?> sur <?= (int)$championnat['rounds_total'] ?> (<?= htmlspecialchars(meeting_name_fr($meeting['meeting_name']), ENT_QUOTES) ?>).
       <?php endif; ?>
     </p>
   <?php endif; ?>
 </header>
 
 <?php if ($errorMessage): ?>
-  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <?= retry_notice_html($errorMessage, 'championship.php?year=' . (int)$year . (is_int($apres) ? '&apres=' . $apres : '')) ?>
 <?php endif; ?>
 
 <?php if ($years && !empty($championnat['meetings'])): ?>
@@ -114,7 +114,7 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
       <select name="apres">
         <?php foreach (array_reverse($championnat['meetings']) as $m): ?>
           <option value="<?= (int)$m['meeting_key'] ?>"<?= $meeting && $m['meeting_key'] === $meeting['meeting_key'] ? ' selected' : '' ?>>
-            <?= (int)$m['round'] ?>. <?= htmlspecialchars($m['meeting_name'], ENT_QUOTES) ?>
+            <?= (int)$m['round'] ?>. <?= htmlspecialchars(meeting_name_fr($m['meeting_name']), ENT_QUOTES) ?>
           </option>
         <?php endforeach; ?>
       </select>
@@ -131,118 +131,93 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
   <?php endif; ?>
 <?php else: ?>
 
-  <?php $tetePilotes = max(1.0, $pilotes[0]['points']); $teteEquipes = max(1.0, $equipes[0]['points'] ?? 1.0); ?>
+  <?php $tetePilotes = max(1.0, $pilotes[0]['points']); ?>
   <div class="championship-layout">
 
     <!-- Pilotes -->
-    <section class="championship-panel" aria-labelledby="titre-pilotes">
-      <div class="championship-head">
+    <section aria-labelledby="titre-pilotes">
+      <div class="session-head">
         <h2 id="titre-pilotes">Pilotes</h2>
         <?php if ($complete): ?>
-          <p class="championship-champion">Champion : <?= htmlspecialchars($pilotes[0]['name'], ENT_QUOTES) ?></p>
+          <p class="meta">Champion : <?= htmlspecialchars($pilotes[0]['name'], ENT_QUOTES) ?></p>
         <?php endif; ?>
       </div>
-      <div class="results-scroll">
-        <table class="results-table championship-table">
-          <caption class="visually-hidden">Championnat des pilotes <?= (int)$year ?></caption>
-          <thead>
-            <tr>
-              <th scope="col" class="rt-pos">Pos.</th>
-              <th scope="col" class="ch-move-col"><span class="visually-hidden">Évolution</span></th>
-              <th scope="col">Pilote</th>
-              <th scope="col" class="rt-team">Écurie</th>
-              <th scope="col" class="rt-num">Points</th>
-              <th scope="col" class="rt-num ch-gap">Écart</th>
-              <th scope="col" class="rt-num">Ce GP</th>
+      <table class="res-table champ-table">
+        <caption class="visually-hidden">Championnat des pilotes <?= (int)$year ?></caption>
+        <thead>
+          <tr>
+            <th scope="col" class="c-pos"><abbr title="Position">Pos.</abbr></th>
+            <th scope="col" class="c-move"><span aria-hidden="true">+/−</span><span class="visually-hidden">Places gagnées ou perdues</span></th>
+            <th scope="col">Pilote</th>
+            <th scope="col" class="c-barre"><span class="visually-hidden">Points par rapport au premier</span></th>
+            <th scope="col" class="c-num">Points</th>
+            <th scope="col" class="c-num c-ecart">Écart</th>
+            <th scope="col" class="c-num c-gp">Ce GP</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($pilotes as $p): ?>
+            <tr<?= $p['team_colour'] ? ' data-team-colour="' . htmlspecialchars($p['team_colour'], ENT_QUOTES) . '"' : '' ?><?= $p['position'] === 1 ? ' class="is-first"' : '' ?>>
+              <td class="c-pos"><?= $p['position'] ?? absent_html() ?></td>
+              <td class="c-move"><?= format_positions_gained_html($p['positions_gained']) ?></td>
+              <th scope="row"><?= driver_name_html($p, 'driver.php?year=' . (int)$year . '&number=' . (int)$p['key'], $p['team'] ?: 'Écurie inconnue') ?></th>
+              <td class="c-barre"><progress class="ch-bar" max="<?= htmlspecialchars((string)$tetePilotes, ENT_QUOTES) ?>" value="<?= htmlspecialchars((string)$p['points'], ENT_QUOTES) ?>" aria-hidden="true"></progress></td>
+              <td class="c-num c-total"><?= htmlspecialchars(format_points($p['points']) ?: '0', ENT_QUOTES) ?></td>
+              <td class="c-num c-ecart"><?= $p['gap_to_leader'] > 0 ? '−' . htmlspecialchars(format_points($p['gap_to_leader']), ENT_QUOTES) : '' ?></td>
+              <td class="c-num c-gp"><?= htmlspecialchars(format_points_gained($p['points_gained']), ENT_QUOTES) ?></td>
             </tr>
-          </thead>
-          <tbody>
-            <?php foreach ($pilotes as $p): ?>
-              <tr<?= $p['team_colour'] ? ' data-team-colour="' . htmlspecialchars($p['team_colour'], ENT_QUOTES) . '"' : '' ?><?= $p['position'] === 1 ? ' class="is-first"' : '' ?>>
-                <td class="rt-pos"><?= $p['position'] ?? '—' ?></td>
-                <td class="ch-move-col"><?= format_positions_gained_html($p['positions_gained']) ?></td>
-                <th scope="row" class="rt-driver">
-                  <a class="rt-driver-in driver-link" href="driver.php?year=<?= (int)$year ?>&amp;number=<?= (int)$p['key'] ?>">
-                    <span class="st-team-bar" aria-hidden="true"></span>
-                    <strong><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?></strong>
-                    <span class="rt-name"><?= htmlspecialchars($p['name'], ENT_QUOTES) ?></span>
-                  </a>
-                </th>
-                <td class="rt-team"><?= htmlspecialchars($p['team'] ?: '—', ENT_QUOTES) ?></td>
-                <td class="rt-num ch-points">
-                  <span class="ch-points-in">
-                    <progress class="ch-bar" max="<?= htmlspecialchars((string)$tetePilotes, ENT_QUOTES) ?>" value="<?= htmlspecialchars((string)$p['points'], ENT_QUOTES) ?>" aria-hidden="true"></progress>
-                    <span class="ch-points-val"><?= htmlspecialchars(format_points($p['points']) ?: '0', ENT_QUOTES) ?></span>
-                  </span>
-                </td>
-                <td class="rt-num ch-gap"><?= $p['gap_to_leader'] > 0 ? '−' . htmlspecialchars(format_points($p['gap_to_leader']), ENT_QUOTES) : '' ?></td>
-                <td class="rt-num ch-gained"><?= htmlspecialchars(format_points_gained($p['points_gained']), ENT_QUOTES) ?></td>
-              </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
     </section>
 
     <!-- Constructeurs -->
     <?php if ($equipes): ?>
-      <section class="championship-panel" aria-labelledby="titre-equipes">
-        <div class="championship-head">
+      <section aria-labelledby="titre-equipes">
+        <div class="session-head">
           <h2 id="titre-equipes">Constructeurs</h2>
           <?php if ($complete): ?>
-            <p class="championship-champion">Champion : <?= htmlspecialchars($equipes[0]['key'], ENT_QUOTES) ?></p>
+            <p class="meta">Champion : <?= htmlspecialchars($equipes[0]['key'], ENT_QUOTES) ?></p>
           <?php endif; ?>
         </div>
-        <div class="results-scroll">
-          <table class="results-table championship-table">
-            <caption class="visually-hidden">Championnat des constructeurs <?= (int)$year ?></caption>
-            <thead>
-              <tr>
-                <th scope="col" class="rt-pos">Pos.</th>
-                <th scope="col" class="ch-move-col"><span class="visually-hidden">Évolution</span></th>
-                <th scope="col">Écurie</th>
-                <th scope="col" class="rt-num">Points</th>
-                <th scope="col" class="rt-num">Ce GP</th>
+        <table class="res-table champ-table">
+          <caption class="visually-hidden">Championnat des constructeurs <?= (int)$year ?></caption>
+          <thead>
+            <tr>
+              <th scope="col" class="c-pos"><abbr title="Position">Pos.</abbr></th>
+              <th scope="col" class="c-move"><span aria-hidden="true">+/−</span><span class="visually-hidden">Places gagnées ou perdues</span></th>
+              <th scope="col">Écurie</th>
+              <th scope="col" class="c-num">Points</th>
+              <th scope="col" class="c-num c-gp">Ce GP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($equipes as $t): ?>
+              <tr<?= $t['team_colour'] ? ' data-team-colour="' . htmlspecialchars($t['team_colour'], ENT_QUOTES) . '"' : '' ?><?= $t['position'] === 1 ? ' class="is-first"' : '' ?>>
+                <td class="c-pos"><?= $t['position'] ?? absent_html() ?></td>
+                <td class="c-move"><?= format_positions_gained_html($t['positions_gained']) ?></td>
+                <th scope="row"><?= driver_name_html(['name' => (string)$t['key']], 'team.php?year=' . (int)$year . '&nom=' . rawurlencode((string)$t['key'])) ?></th>
+                <td class="c-num c-total"><?= htmlspecialchars(format_points($t['points']) ?: '0', ENT_QUOTES) ?></td>
+                <td class="c-num c-gp"><?= htmlspecialchars(format_points_gained($t['points_gained']), ENT_QUOTES) ?></td>
               </tr>
-            </thead>
-            <tbody>
-              <?php foreach ($equipes as $t): ?>
-                <tr<?= $t['team_colour'] ? ' data-team-colour="' . htmlspecialchars($t['team_colour'], ENT_QUOTES) . '"' : '' ?>>
-                  <td class="rt-pos"><?= $t['position'] ?? '—' ?></td>
-                  <td class="ch-move-col"><?= format_positions_gained_html($t['positions_gained']) ?></td>
-                  <th scope="row" class="rt-driver">
-                    <span class="rt-driver-in">
-                      <span class="st-team-bar" aria-hidden="true"></span>
-                      <strong class="ch-team-name"><?= htmlspecialchars((string)$t['key'], ENT_QUOTES) ?></strong>
-                    </span>
-                  </th>
-                  <td class="rt-num ch-points">
-                    <span class="ch-points-in">
-                      <progress class="ch-bar" max="<?= htmlspecialchars((string)$teteEquipes, ENT_QUOTES) ?>" value="<?= htmlspecialchars((string)$t['points'], ENT_QUOTES) ?>" aria-hidden="true"></progress>
-                      <span class="ch-points-val"><?= htmlspecialchars(format_points($t['points']) ?: '0', ENT_QUOTES) ?></span>
-                    </span>
-                  </td>
-                  <td class="rt-num ch-gained"><?= htmlspecialchars(format_points_gained($t['points_gained']), ENT_QUOTES) ?></td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
-        </div>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
       </section>
     <?php endif; ?>
   </div>
 
   <?php if ($meeting): ?>
-    <p class="championship-note meta">
-      « Ce GP » : points marqués pendant ce week-end, sprint compris.
-      <a href="grandprix.php?meeting_key=<?= (int)$meeting['meeting_key'] ?>">Voir les résultats de ce Grand Prix</a>
-    </p>
+    <div class="res-pied">
+      <p>« Ce GP » : points marqués pendant ce week-end, sprint compris.</p>
+      <a class="text-link" href="grandprix.php?meeting_key=<?= (int)$meeting['meeting_key'] ?>">Voir les résultats de ce Grand Prix</a>
+    </div>
   <?php endif; ?>
 
   <?php if (!empty($evolution['drivers']) && count($evolution['rounds']) >= 2): ?>
     <!-- Évolution des points : tous les pilotes en gris, les pilotes choisis en couleur -->
-    <section class="championship-panel evo" id="evolution" aria-labelledby="titre-evolution">
-      <div class="championship-head">
+    <section class="evo" id="evolution" aria-labelledby="titre-evolution">
+      <div class="session-head">
         <h2 id="titre-evolution">Évolution des points</h2>
         <p class="meta">Points cumulés après chaque manche, sprint compris (manches 1 à <?= (int)end($evolution['rounds'])['round'] ?>).</p>
       </div>
@@ -254,10 +229,10 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
           <legend>Pilotes mis en avant <span class="meta">(8 au plus)</span></legend>
           <div class="evo-options">
             <?php foreach ($evolution['drivers'] as $p): $n = (int)$p['key']; ?>
-              <label class="evo-option" title="<?= htmlspecialchars($p['name'], ENT_QUOTES) ?>">
+              <label class="evo-option">
                 <input type="checkbox" name="pilotes[]" value="<?= $n ?>"<?= isset($choixEvolution[$n]) ? ' checked' : '' ?>>
                 <span class="evo-swatch" aria-hidden="true"<?= isset($choixEvolution[$n]) ? ' data-slot="' . $choixEvolution[$n] . '"' : '' ?>></span>
-                <span><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?><span class="visually-hidden"> (<?= htmlspecialchars($p['name'], ENT_QUOTES) ?>)</span></span>
+                <span class="evo-nom"><strong><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?></strong> <?= htmlspecialchars($p['last_name'] ?: $p['name'], ENT_QUOTES) ?></span>
               </label>
             <?php endforeach; ?>
           </div>
@@ -280,28 +255,28 @@ $lienEvolution = static function (array|string $numeros) use ($year, $meeting): 
           <?= championship_chart_svg($evolution['rounds'], $evolution['drivers'], $choixEvolution, $modeTout) ?>
           <div class="evo-tooltip" hidden></div>
         </div>
-        <figcaption class="meta">Chaque ligne grise est un pilote ; survolez ou touchez le graphique pour lire les points d’une manche. Les données sont aussi dans le tableau ci-dessous.</figcaption>
+        <figcaption class="meta">Chaque ligne grise est un pilote. Survolez ou touchez le graphique pour lire les points d’une manche. Les mêmes points sont dans le tableau ci-dessous ; une case vide précède la première course d’un pilote.</figcaption>
       </figure>
 
       <details class="evo-table">
         <summary>Tableau des points manche par manche</summary>
-        <div class="results-scroll">
-          <table class="results-table">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Points manche par manche, tableau à faire défiler">
+          <table class="res-table evo-points">
             <caption class="visually-hidden">Points cumulés de chaque pilote après chaque manche, <?= (int)$year ?></caption>
             <thead>
               <tr>
                 <th scope="col">Pilote</th>
                 <?php foreach ($evolution['rounds'] as $m): ?>
-                  <th scope="col" class="rt-num"><abbr title="<?= htmlspecialchars($m['meeting_name'], ENT_QUOTES) ?>"><?= (int)$m['round'] ?></abbr></th>
+                  <th scope="col" class="c-num"><abbr title="<?= htmlspecialchars(meeting_name_fr($m['meeting_name']), ENT_QUOTES) ?>"><?= (int)$m['round'] ?></abbr></th>
                 <?php endforeach; ?>
               </tr>
             </thead>
             <tbody>
               <?php foreach ($evolution['drivers'] as $p): ?>
                 <tr>
-                  <th scope="row"><?= htmlspecialchars($p['acronym'], ENT_QUOTES) ?><span class="visually-hidden"> (<?= htmlspecialchars($p['name'], ENT_QUOTES) ?>)</span></th>
+                  <th scope="row"><?= htmlspecialchars($p['last_name'] ?: $p['name'], ENT_QUOTES) ?></th>
                   <?php foreach ($p['serie'] as $v): ?>
-                    <td class="rt-num"><?= $v === null ? '—' : htmlspecialchars(format_points((float)$v) ?: '0', ENT_QUOTES) ?></td>
+                    <td class="c-num"><?= $v === null ? '' : htmlspecialchars(format_points((float)$v) ?: '0', ENT_QUOTES) ?></td>
                   <?php endforeach; ?>
                 </tr>
               <?php endforeach; ?>
