@@ -43,6 +43,10 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | U8h | `team_news_query` | « Red Bull Racing » → `"Red Bull" F1`, « Haas F1 Team » → `"Haas" F1`, « Racing Bulls », « Ferrari » |
 | U8i | `news_parse_rss` | Tri par date, suffixe « - Média » retiré, lien `javascript:` écarté, doublon retiré, titre avec `<script>` gardé en texte (échappé à l'affichage), flux illisible → `[]` |
 | U8j | `format_relative_fr` | à l'instant, il y a 5 h, hier, il y a 4 jours, 2 déc., 20 nov. 2025 |
+| U8k | `stints_merge` | Un même train découpé par OpenF1 → un seul relais ; gommes inconnues jamais fusionnées ; chevauchement corrigé |
+| U8l | `stint_ribbon_svg`, `stints_text` | Segments en %, lettre absente sous 6 % de l'axe, croix d'abandon, équivalent texte |
+| U8m | `format_result_status` | Abandon et ses tours, abandon classé, disqualifié, non partant, « Non classé » sans cause |
+| U8n | Noms en français | Sessions, pays, Grands Prix ; texte d'OpenF1 si inconnu |
 | U8 | Couleur d'écurie | `3671C6` → `#3671c6`, valeur non hexadécimale → `null` |
 | U8b | Formatage des résultats | `86.381` → `1:26.381`, `5256.635` → `1:27:36.635`, `+1 LAP` → `+1 tour`, `+2 LAPS` → `+2 tours`, `0.5` pt → `0,5` |
 | U9 | État de piste | Safety car → jaune, drapeau rouge → rouge, aucun message → « Clair » |
@@ -78,8 +82,10 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | H3 | Grand Prix inconnu | 200 et message « Aucun Grand Prix ne correspond » |
 | H3b | Grand Prix annulé dans le calendrier | Ligne « Annulé », sans numéro, absent de la bande de saison |
 | H3c | Page d'un Grand Prix annulé | Avis « Ce Grand Prix est annulé », 5 sessions « Annulée » |
-| H3d | Page d'un GP passé | 5 sessions de résultats, la course ouverte, « Vainqueur : … » |
-| H3e | Résultats de la course et des qualifications | 25 points au vainqueur, abandon et « +1 tour » affichés, colonnes Q1/Q2/Q3 |
+| H3d | Page d'un GP passé | 5 onglets, la course par défaut, le vainqueur en tête |
+| H3e | Course et qualifications (`?session=`) | 25 points au vainqueur, « Abandon, 12 tours », « +1 tour », Q1/Q2/Q3, « Non classé » |
+| H3j | Grille et pneus d'une course | 19 rubans, train découpé fusionné, gomme inconnue, relais absents, croix d'abandon |
+| H3k | `?session=` | Inconnue → session par défaut ; à venir → date de la session, aucun tableau |
 | H3f | GP à venir ou annulé | Aucune section « Résultats » |
 | H3g | Championnat | 20 pilotes, 10 écuries, « après la manche 7 sur 8 », pas encore de champion |
 | H3h | Championnat après le dernier GP | Le pilote 2 prend la tête : ▲1 et ▼1, +25 points |
@@ -148,7 +154,7 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E10 | 1re tabulation | Lien « Aller au contenu » visible |
 | E13 | Focus non masqué (WCAG 2.4.11) | À 375 px, 60 tabulations sur 5 pages (championnat, fiche pilote, calendrier, résultats, live) : aucun élément focalisé ne chevauche la barre d'onglets ni la barre d'actions collante du live |
 | E14 | axe-core | 0 défaut sur les 11 pages, en clair à 1440 px et en sombre à 375 px, blocs `<details>` ouverts |
-| E22 | Pilotes en mobile | Barre d'onglets : Accueil, Calendrier, Pilotes, Championnat, Live timing (5, sans Crédits) ; onglet → liste → clic sur le 1er pilote → sa fiche (titre = son nom) |
+| E22 | Pilotes en mobile | Barre d'onglets : Accueil, Calendrier, Pilotes, Championnat (4, sans Crédits) ; onglet → liste → clic sur le 1er pilote → sa fiche (titre = son nom) |
 | E23 | En-tête sur tablette | 660, 768, 900 et 1024 px : pas de débordement, aucun libellé sur deux lignes (échouait à 660 et 768 px avant la barre d'onglets jusqu'à 760 px) |
 | E24 | Évolution, navigateur | 5 par défaut ; ajout puis retrait : les autres gardent leur couleur ; 9e refusé avec message ; adresse `pilotes=` à 8 ; 8 acronymes visibles ; survol de la manche 7 : infobulle triée (8 lignes), 8 points, ligne verticale visible ; flèches : manche 5 (échouait avant `toggleAttribute`) |
 | E25 | « Tout », navigateur | Clic sur « Tout » : acronymes partiels, aucune couleur, adresse `pilotes=tout` ; survol de la ligne du 1er : 1 ligne en avant (P02), son acronyme visible, mis en avant dans l'infobulle ; ↓ : pilote suivant ; cocher un pilote : retour à la sélection |
@@ -161,7 +167,8 @@ Derrière un proxy sortant, PHP utilise la variable standard `https_proxy`. Si c
 | E20 | Faits marquants, panne | 1er appel en 503 → emplacements gris masqués, « Réessayer » visible ; après clic → les 4 valeurs |
 | E21 | Toucher | `touch-action: manipulation` (liens, boutons), surbrillance = 12 % de `--ink` |
 | E12 | Faits marquants | Chargés en asynchrone : 4 valeurs affichées (`1:19.500`, `335 km/h`, `2,1 s`, `12`), plus d'emplacement gris, pilotes colorés |
-| E11 | Résultats d'un GP passé | La course est ouverte, une autre session s'ouvre au clic, barres d'écuries à au moins 3:1 en clair et en sombre |
+| E11 | Page session | Onglets, rechargement et retour gardent la session ; détail d'un pilote au clavier ; barres d'écuries à au moins 3:1, une sur deux évidée |
+| E27 | Page session, mise en page | 1440, 768 et 390 px : 1re ligne à 480 px au plus, en-têtes collants, tableau jamais plus large que la page |
 
 ### Apache (`apache.sh`)
 

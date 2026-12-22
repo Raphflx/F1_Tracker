@@ -7,9 +7,9 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 | - Lit meeting_key depuis l’URL
 | - Charge les infos du meeting + les sessions via OpenF1
-| - Affiche : résultats des sessions terminées (essais, qualifications,
-|   sprint, course), infos circuit + plan + programme du week-end
-|   groupé par jour (heure locale du circuit et heure de France)
+| - Une session à la fois (?session=, onglets) : résultats, ruban de pneus et
+|   grille d'une course, puis plan du circuit et programme du week-end
+|   (heure locale du circuit et heure de France)
 */
 
 require_once __DIR__ . '/lib/openf1.php';
@@ -33,7 +33,7 @@ if (!$meetingKey) {
 // 2) Chargement OpenF1
 // ----------------------
 $errorMessage = null;
-$meeting = null;
+$meeting  = null;
 $sessions = [];
 
 try {
@@ -45,30 +45,77 @@ try {
     }
 } catch (Throwable $e) {
     error_log('[F1Tracker] grandprix.php : ' . $e->getMessage());
-    $errorMessage = 'Le Grand Prix n’a pas pu être chargé depuis OpenF1. Réessayez dans quelques minutes.';
+    $errorMessage = 'Le Grand Prix n’a pas pu être chargé depuis OpenF1.';
 }
 
-// Résultats des sessions terminées (n'empêchent pas l'affichage du reste de la page)
-$results = [];
-$resultsError = false;
-if ($meeting) {
+// État de chaque session (terminée, en cours, prochaine, à venir, annulée)
+$now        = time();
+$nextMarked = false;
+$etats      = [];
+foreach ($sessions as $s) {
+    $cle = (int)$s['session_key'];
+    $fin = !empty($s['date_end']) ? strtotime((string)$s['date_end']) : null;
+    if (!empty($s['is_cancelled'])) {
+        $etats[$cle] = 'cancelled'; // jamais « prochaine session »
+    } elseif ($fin !== null && $fin < $now) {
+        $etats[$cle] = 'past';
+    } elseif (!$nextMarked) {
+        $etats[$cle] = strtotime((string)$s['date_start']) <= $now ? 'live' : 'next';
+        $nextMarked  = true;
+    } else {
+        $etats[$cle] = 'upcoming';
+    }
+}
+
+// Session affichée : ?session= si elle fait partie du week-end, sinon la dernière terminée,
+// sinon la prochaine
+$sessionKey = filter_input(INPUT_GET, 'session', FILTER_VALIDATE_INT);
+if (!$sessionKey || !isset($etats[$sessionKey])) {
+    $terminees  = array_keys($etats, 'past', true);
+    $sessionKey = $terminees ? end($terminees) : (array_keys(array_filter($etats, static fn($e) => $e === 'next' || $e === 'live'))[0] ?? null);
+}
+$session = null;
+foreach ($sessions as $s) {
+    if ((int)$s['session_key'] === $sessionKey) $session = $s;
+}
+$etat = $session ? $etats[$sessionKey] : null;
+
+// Résultats, puis grille et pneus d'une course (un échec n'empêche pas le reste de la page)
+$res = null;
+$resultsError = $strategyError = false;
+$strategie = ['grid' => [], 'stints' => []];
+if ($etat === 'past') {
     try {
-        $results = f1_get_meeting_results($meetingKey, $sessions);
+        foreach (f1_get_meeting_results($meetingKey, $sessions, $session['session_type'] === 'Race' ? $sessionKey : null) as $r) {
+            if ($r['session_key'] === $sessionKey) $res = $r;
+        }
     } catch (Throwable $e) {
-        error_log('[F1Tracker] grandprix.php (résultats) : ' . $e->getMessage());
+        error_log('[F1Tracker] grandprix.php résultats : ' . $e->getMessage());
         $resultsError = true;
+    }
+    if ($res && $res['kind'] === 'race') {
+        try {
+            $strategie = f1_get_race_strategy($meetingKey, $sessionKey, $sessions);
+        } catch (Throwable $e) {
+            error_log('[F1Tracker] grandprix.php grille et pneus : ' . $e->getMessage());
+            $strategyError = true;
+        }
     }
 }
 
 // ----------------------
 // 3) Préparation affichage
 // ----------------------
-$pageTitle = ($meeting['meeting_name'] ?? 'Grand Prix') . ' – F1 Tracker';
+$h = static fn(?string $texte): string => htmlspecialchars((string)$texte, ENT_QUOTES);
+
+$nomGp      = meeting_name_fr($meeting['meeting_name'] ?? null) ?: 'Grand Prix';
+$nomSession = session_name_fr($session['session_name'] ?? null);
+$pageTitle  = ($nomSession !== '' ? $nomSession . ', ' : '') . $nomGp . ' – F1 Tracker';
 require __DIR__ . '/includes/header.php';
 
-$circuit  = (string)($meeting['circuit'] ?? '') ?: 'Circuit inconnu';
-
+$circuit      = country_name_fr($meeting['circuit'] ?? null) ?: 'Circuit inconnu';
 $circuitImage = $meeting ? circuit_image_path((string)($meeting['circuit_slug'] ?? slugify($circuit))) : null;
+$drapeau      = country_flag_path($meeting['country_code'] ?? null);
 
 // Plage week-end (heure locale circuit) + saison pour le lien retour
 $weekendText = '';
@@ -79,60 +126,51 @@ if (!empty($meeting['weekend_start']) && !empty($meeting['weekend_end'])) {
     $seasonYear   = (int)$weekendStart->format('Y');
 }
 
-// Sessions groupées par jour local du circuit, avec leur état (passée / prochaine)
-$now        = time();
-$nextMarked = false;
-$days       = [];
-foreach ($sessions as $session) {
-    $localStart = new DateTime($session['local_start']);
-    $frStart    = new DateTime($session['paris_start']);
-    $endTs      = !empty($session['date_end']) ? strtotime((string)$session['date_end']) : null;
-    $startTs    = $frStart->getTimestamp();
-
-    if (!empty($session['is_cancelled'])) {
-        $state = 'cancelled'; // jamais « prochaine session »
-    } elseif ($endTs !== null && $endTs < $now) {
-        $state = 'past';
-    } elseif (!$nextMarked) {
-        $state      = $startTs <= $now ? 'live' : 'next';
-        $nextMarked = true;
-    } else {
-        $state = 'upcoming';
-    }
+// Programme : sessions groupées par jour local du circuit
+$days   = [];
+$aVenir = false; // au moins une session à venir : l'ajout à l'agenda a un sens
+foreach ($sessions as $s) {
+    $localStart = new DateTime($s['local_start']);
+    $frStart    = new DateTime($s['paris_start']);
+    $etatS      = $etats[(int)$s['session_key']];
+    $aVenir     = $aVenir || in_array($etatS, ['next', 'live', 'upcoming'], true);
 
     $dayKey = $localStart->format('Y-m-d');
     $days[$dayKey]['label'] ??= format_day_long_fr($localStart);
     $days[$dayKey]['sessions'][] = [
-        'name'      => (string)($session['session_name'] ?? 'Session'),
-        'type'      => (string)($session['session_type'] ?? ''),
-        'local'     => $localStart->format('H:i'),
-        'fr'        => $frStart->format('H:i'),
+        'name'    => session_name_fr($s['session_name']) ?: 'Session',
+        'local'   => $localStart->format('H:i'),
+        'fr'      => $frStart->format('H:i'),
         // Jour en France affiché seulement s'il diffère du jour local (ex. Las Vegas, Australie)
-        'fr_day'    => $frStart->format('Y-m-d') !== $dayKey ? format_day_short_fr($frStart) : null,
-        'state'     => $state,
-        'is_race'   => ($session['session_type'] ?? '') === 'Race',
+        'fr_day'  => $frStart->format('Y-m-d') !== $dayKey ? format_day_short_fr($frStart) : null,
+        'state'   => $etatS,
+        'is_race' => ($s['session_type'] ?? '') === 'Race',
     ];
 }
 
-// Au moins une session à venir : l'ajout à l'agenda a un sens
-$aVenir = false;
-foreach ($days as $day) {
-    foreach ($day['sessions'] as $sDay) {
-        if (in_array($sDay['state'], ['next', 'live', 'upcoming'], true)) $aVenir = true;
-    }
-}
-
-$typeLabels  = ['Practice' => 'Essais libres', 'Qualifying' => 'Qualifications', 'Race' => 'Course'];
 $stateLabels = ['live' => 'En cours', 'next' => 'Prochaine session', 'cancelled' => 'Annulée'];
 
 $backHref  = $seasonYear ? 'calendar.php?year=' . $seasonYear : 'calendar_year.php';
 $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
+$urlSession = static fn(int $cle): string => 'grandprix.php?meeting_key=' . (int)$meetingKey . '&amp;session=' . $cle;
+$urlIci     = $sessionKey ? $urlSession($sessionKey) : 'grandprix.php?meeting_key=' . (int)$meetingKey;
+$absent     = '<span class="is-absent"><span aria-hidden="true">—</span><span class="visually-hidden">Donnée absente</span></span>';
+
+// Date de la session, à l'heure de Paris : « dimanche 11 oct., 14:00 »
+$quand = '';
+if ($session) {
+    $debutParis = new DateTime($session['paris_start']);
+    $quand = format_day_long_fr($debutParis) . ', ' . $debutParis->format('H:i') . ', heure de Paris';
+}
 ?>
 
-<a class="back-link" href="<?= htmlspecialchars($backHref, ENT_QUOTES) ?>"><?= icon('chevron-left') ?><?= htmlspecialchars($backLabel, ENT_QUOTES) ?></a>
+<a class="back-link" href="<?= $h($backHref) ?>"><?= icon('chevron-left') ?><?= $h($backLabel) ?></a>
 
 <?php if ($errorMessage): ?>
-  <p class="notice" role="alert"><?= htmlspecialchars($errorMessage, ENT_QUOTES) ?></p>
+  <div class="notice notice--action" role="alert">
+    <p><?= $h($errorMessage) ?></p>
+    <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
+  </div>
 <?php endif; ?>
 
 <?php if (!$meeting): ?>
@@ -144,144 +182,257 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
 
 <?php else: ?>
 
-  <header class="page-head">
-    <h1 class="display display--l"><?= htmlspecialchars((string)($meeting['meeting_name'] ?? 'Grand Prix'), ENT_QUOTES) ?></h1>
-    <dl class="gp-facts">
-      <div><dt>Circuit</dt><dd><?= htmlspecialchars($circuit, ENT_QUOTES) ?></dd></div>
-      <?php if ($weekendText): ?>
-        <div><dt>Week-end</dt><dd><?= htmlspecialchars($weekendText, ENT_QUOTES) ?></dd></div>
+  <header class="gp-head">
+    <h1 class="display"><?= $h($nomGp) ?></h1>
+    <p class="gp-lieu">
+      <?php if ($drapeau): ?>
+        <img class="flag" src="<?= $h($drapeau) ?>" alt="<?= $h(country_name_fr($meeting['country_name'] ?? null)) ?>" width="28" height="21">
       <?php endif; ?>
-    </dl>
+      <span><?= $h($circuit) ?><?= $weekendText !== '' ? ', ' . $h($weekendText) : '' ?></span>
+    </p>
   </header>
 
   <?php if (!empty($meeting['is_cancelled'])): ?>
     <p class="notice" role="status">Ce Grand Prix est annulé. Le programme est conservé pour mémoire.</p>
-  <?php endif; ?>
 
-<?php if ($results): ?>
-    <?php
-      // Session ouverte par défaut : la dernière terminée (la course quand le week-end est fini)
-      $ouverte = $results[count($results) - 1]['session_key'];
-      $gagnant = ['race' => 'Vainqueur', 'qualifying' => 'Pole', 'practice' => 'Meilleur temps'];
-      $statuts = ['dnf' => 'Abandon', 'dns' => 'Non partant', 'dsq' => 'Disqualifié'];
-    ?>
-    <!-- Résultats : une session par bloc dépliable, la plus récente ouverte -->
-    <section class="results" aria-labelledby="titre-resultats">
-      <div class="results-head">
-        <h2 id="titre-resultats" class="results-title">Résultats</h2>
-        <?php if ($seasonYear && array_filter($results, static fn($r) => $r['kind'] === 'race')): ?>
-          <a class="text-link" href="championship.php?year=<?= (int)$seasonYear ?>&amp;apres=<?= (int)$meetingKey ?>">Championnat après ce Grand Prix</a>
-        <?php endif; ?>
+  <?php elseif ($session): ?>
+    <!-- Onglets : une adresse par session (partage, retour et rechargement rendent la même) -->
+    <nav class="session-tabs" aria-label="Sessions du week-end">
+      <ul>
+        <?php foreach ($sessions as $s): ?>
+          <?php
+            $cle    = (int)$s['session_key'];
+            $long   = session_name_fr($s['session_name']) ?: 'Session';
+            $court  = session_name_fr($s['session_name'], true) ?: 'Session';
+            $classe = match ($etats[$cle]) { 'past' => '', 'cancelled' => ' class="is-cancelled"', default => ' class="is-upcoming"' };
+            $suite  = match ($etats[$cle]) { 'past' => '', 'cancelled' => ', annulée', 'live' => ', en cours', default => ', à venir' };
+          ?>
+          <li>
+            <a href="<?= $urlSession($cle) ?>"<?= $classe ?><?= $cle === $sessionKey ? ' aria-current="page"' : '' ?>>
+              <span class="tab-long"><?= $h($long) ?></span><span class="tab-court" aria-hidden="true"><?= $h($court) ?></span><?php if ($suite !== ''): ?><span class="visually-hidden"><?= $suite ?></span><?php endif; ?>
+            </a>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    </nav>
+
+    <section class="session-view" aria-labelledby="titre-session">
+      <?php
+        $rows     = $res['rows'] ?? [];
+        $kind     = $res['kind'] ?? null;
+        $total    = $kind === 'race' ? (int)max(array_map(static fn($r) => (int)$r['laps'], $rows)) : 0;
+        $ruban    = $kind === 'race' && $total > 0 && $strategie['stints'];
+        $grille   = $strategie['grid'];
+        $liens    = $seasonYear && $seasonYear >= 2023; // fiches pilotes disponibles depuis 2023
+        $faits    = array_filter([$quand, $total > 0 ? $total . ' tours' : '']);
+      ?>
+      <div class="session-head">
+        <h2 id="titre-session"><?= $h($nomSession ?: 'Session') ?></h2>
+        <p class="meta"><?= $h(implode(', ', $faits)) ?></p>
       </div>
 
-      <?php foreach ($results as $res): ?>
-        <?php $kind = $res['kind']; ?>
-        <details class="result-session"<?= $res['session_key'] === $ouverte ? ' open' : '' ?>>
-          <summary>
-            <span class="rs-name"><?= htmlspecialchars($res['session_name'], ENT_QUOTES) ?></span>
-            <?php if ($res['winner']): ?>
-              <span class="rs-winner"><?= $gagnant[$kind] ?> : <?= htmlspecialchars($res['winner'], ENT_QUOTES) ?></span>
-            <?php endif; ?>
-            <?= icon('chevron-right') ?>
-          </summary>
+      <?php if ($resultsError): ?>
+        <div class="notice notice--action" role="alert">
+          <p>Les résultats n’ont pas pu être chargés depuis OpenF1.</p>
+          <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
+        </div>
 
-          <?php if ($kind === 'race' && $res['session_name'] === 'Race'): ?>
-            <!-- Faits marquants : chargés en asynchrone par script/highlights.js (données lourdes côté OpenF1) -->
-            <section class="highlights" aria-labelledby="titre-faits-<?= (int)$res['session_key'] ?>"
-                     data-highlights data-session-key="<?= (int)$res['session_key'] ?>">
-              <h3 id="titre-faits-<?= (int)$res['session_key'] ?>" class="visually-hidden">Faits marquants de la course</h3>
-              <dl class="highlights-grid" aria-busy="true">
-                <?php foreach (['fastest_lap' => 'Meilleur tour', 'top_speed' => 'Vitesse de pointe', 'fastest_stop' => 'Arrêt le plus rapide', 'overtakes' => 'Dépassements'] as $cle => $libelle): ?>
-                  <div class="highlight" data-fait="<?= $cle ?>">
-                    <dt><?= $libelle ?></dt>
-                    <dd class="hl-value"><span class="skeleton skeleton--line"></span></dd>
-                    <dd class="hl-detail"><span class="skeleton skeleton--line"></span></dd>
-                  </div>
-                <?php endforeach; ?>
-              </dl>
-              <!-- Échec du chargement (script/highlights.js) : message annoncé + « Réessayer » -->
-              <div class="highlights-error">
-                <p class="meta" role="status" data-highlights-message></p>
-                <button type="button" class="btn btn--secondary btn--small" data-highlights-reessayer hidden>Réessayer</button>
-              </div>
-              <noscript><p class="meta">Les faits marquants s’affichent avec JavaScript activé.</p></noscript>
-            </section>
-          <?php endif; ?>
+      <?php elseif ($etat === 'cancelled'): ?>
+        <p class="empty-state">Cette session a été annulée. Les autres sessions du week-end restent accessibles ci-dessus.</p>
 
-          <div class="results-scroll">
-            <table class="results-table results-table--<?= $kind ?>">
-              <caption class="visually-hidden">Résultats, <?= htmlspecialchars($res['session_name'], ENT_QUOTES) ?></caption>
-              <thead>
-                <tr>
-                  <th scope="col" class="rt-pos">Pos.</th>
-                  <th scope="col">Pilote</th>
-                  <th scope="col" class="rt-team">Écurie</th>
-                  <?php if ($kind === 'race'): ?>
-                    <th scope="col" class="rt-num rt-laps">Tours</th>
-                    <th scope="col" class="rt-num">Temps / écart</th>
-                    <th scope="col" class="rt-num">Pts</th>
-                  <?php elseif ($kind === 'qualifying'): ?>
-                    <th scope="col" class="rt-num rt-q">Q1</th>
-                    <th scope="col" class="rt-num rt-q">Q2</th>
-                    <th scope="col" class="rt-num rt-q">Q3</th>
-                    <th scope="col" class="rt-num rt-best">Meilleur</th>
-                  <?php else: ?>
-                    <th scope="col" class="rt-num">Meilleur tour</th>
-                    <th scope="col" class="rt-num rt-gap">Écart</th>
-                    <th scope="col" class="rt-num rt-laps">Tours</th>
-                  <?php endif; ?>
-                </tr>
-              </thead>
-              <tbody>
-                <?php foreach ($res['rows'] as $r): ?>
-                  <?php
-                    $classe = $r['status'] !== 'classified' ? ' class="is-out"' : ($r['position'] === 1 ? ' class="is-first"' : '');
-                    if ($r['status'] !== 'classified') {
-                        $tempsTexte = $statuts[$r['status']];
-                    } elseif ($r['position'] === 1) {
-                        $tempsTexte = $kind === 'race' ? format_race_duration($r['duration']) : format_lap_time($r['duration']);
-                    } else {
-                        $tempsTexte = format_gap($r['gap_to_leader']);
-                    }
-                  ?>
-                  <tr<?= $classe ?><?= $r['team_colour'] ? ' data-team-colour="' . htmlspecialchars($r['team_colour'], ENT_QUOTES) . '"' : '' ?>>
-                    <td class="rt-pos"><?= $r['position'] !== null ? (int)$r['position'] : '—' ?></td>
-                    <th scope="row" class="rt-driver">
-                      <?php if ($seasonYear && $seasonYear >= 2023): ?>
-                        <a class="rt-driver-in driver-link" href="driver.php?year=<?= (int)$seasonYear ?>&amp;number=<?= (int)$r['driver_number'] ?>">
-                      <?php else: ?>
-                        <span class="rt-driver-in">
-                      <?php endif; ?>
-                        <span class="st-team-bar" aria-hidden="true"></span>
-                        <strong><?= htmlspecialchars($r['acronym'], ENT_QUOTES) ?></strong>
-                        <span class="rt-name"><?= htmlspecialchars($r['name'], ENT_QUOTES) ?></span>
-                      <?= $seasonYear && $seasonYear >= 2023 ? '</a>' : '</span>' ?>
-                    </th>
-                    <td class="rt-team"><?= htmlspecialchars($r['team'] ?: '—', ENT_QUOTES) ?></td>
-                    <?php if ($kind === 'race'): ?>
-                      <td class="rt-num rt-laps"><?= $r['laps'] ?? '—' ?></td>
-                      <td class="rt-num"><?= htmlspecialchars($tempsTexte, ENT_QUOTES) ?></td>
-                      <td class="rt-num rt-points"><?= htmlspecialchars(format_points($r['points'] ?: null), ENT_QUOTES) ?></td>
-                    <?php elseif ($kind === 'qualifying'): ?>
-                      <?php foreach ($r['q'] as $qi): ?>
-                        <td class="rt-num rt-q"><?= htmlspecialchars($qi !== null ? format_lap_time($qi) : '', ENT_QUOTES) ?></td>
-                      <?php endforeach; ?>
-                      <td class="rt-num rt-best"><?= htmlspecialchars($r['status'] !== 'classified' ? $statuts[$r['status']] : format_lap_time($r['duration']), ENT_QUOTES) ?></td>
-                    <?php else: ?>
-                      <td class="rt-num"><?= htmlspecialchars($r['status'] !== 'classified' ? $statuts[$r['status']] : format_lap_time($r['duration']), ENT_QUOTES) ?></td>
-                      <td class="rt-num rt-gap"><?= htmlspecialchars($r['position'] === 1 || $r['status'] !== 'classified' ? '' : format_gap($r['gap_to_leader']), ENT_QUOTES) ?></td>
-                      <td class="rt-num rt-laps"><?= $r['laps'] ?? '—' ?></td>
-                    <?php endif; ?>
-                  </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
+      <?php elseif ($etat !== 'past'): ?>
+        <?php
+          $debut = format_day_long_fr($debutParis) . ' à ' . $debutParis->format('H:i') . ' (heure de Paris)';
+          $sujet = match ($session['session_type']) {
+              'Qualifying' => 'Les ' . mb_strtolower($nomSession) . ' ont lieu ',
+              'Race'       => $session['session_name'] === 'Sprint' ? 'Le sprint a lieu ' : 'La course a lieu ',
+              default      => str_starts_with((string)$session['session_name'], 'Practice') ? 'Les ' . mb_strtolower($nomSession) . ' ont lieu ' : 'Cette session a lieu ',
+          };
+        ?>
+        <p class="empty-state">
+          <?= $etat === 'live' ? 'Session en cours. Les résultats s’affichent ici une fois publiés par OpenF1.' : $h($sujet . $debut) . '. Les résultats s’afficheront ici.' ?>
+        </p>
+
+      <?php elseif (!$res): ?>
+        <div class="notice notice--action" role="status">
+          <p>OpenF1 n’a pas encore publié les résultats de cette session.</p>
+          <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
+        </div>
+
+      <?php else: ?>
+        <?php if ($strategyError): ?>
+          <div class="notice notice--action" role="status">
+            <p>La grille de départ et les pneus n’ont pas pu être chargés depuis OpenF1.</p>
+            <a class="btn btn--secondary btn--small" href="<?= $urlIci ?>">Réessayer</a>
           </div>
-        </details>
-      <?php endforeach; ?>
+        <?php endif; ?>
+
+        <table class="res-table res-table--<?= $kind ?><?= $ruban ? ' res-table--ruban' : '' ?>">
+          <caption class="visually-hidden">Résultats, <?= $h($nomSession) ?>, <?= $h($nomGp) ?></caption>
+          <thead>
+            <tr>
+              <th scope="col" class="c-pos"><abbr title="Position">Pos.</abbr></th>
+              <?php if ($grille): ?>
+                <th scope="col" class="c-grille"><span class="tab-long">Grille</span><span class="tab-court" aria-hidden="true">+/−</span></th>
+              <?php endif; ?>
+              <th scope="col">Pilote</th>
+              <th scope="col" class="c-equipe">Écurie</th>
+              <?php if ($kind === 'race'): ?>
+                <th scope="col" class="c-num">Écart</th>
+                <?php if ($ruban): ?>
+                  <th scope="col" class="c-ruban"><span class="visually-hidden">Pneus, du tour 1 au tour <?= $total ?></span><?= ribbon_axis_svg($total) ?></th>
+                <?php endif; ?>
+                <th scope="col" class="c-num c-pts"><abbr title="Points">Pts</abbr></th>
+                <td class="c-plus"></td>
+              <?php elseif ($kind === 'qualifying'): ?>
+                <th scope="col" class="c-num">Q1</th>
+                <th scope="col" class="c-num">Q2</th>
+                <th scope="col" class="c-num c-pts">Q3</th>
+              <?php else: ?>
+                <th scope="col" class="c-num">Meilleur tour</th>
+                <th scope="col" class="c-num">Écart</th>
+                <th scope="col" class="c-num c-pts">Tours</th>
+              <?php endif; ?>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($rows as $r): ?>
+              <?php
+                $n       = $r['driver_number'];
+                $statut  = format_result_status($r);
+                $classe  = $statut !== null ? ' class="is-out"' : ($r['position'] === 1 ? ' class="is-first"' : '');
+                $couleur = $r['team_colour'] ? ' data-team-colour="' . $h($r['team_colour']) . '"' : '';
+                $depart  = $grille[$n] ?? null;
+                // OpenF1 donne parfois un relais d'un tour à un pilote qui n'a pas pris le départ
+                $relais  = $r['status'] === 'dns' ? [] : ($strategie['stints'][$n] ?? []);
+                $balise  = $liens ? 'a' : 'span';
+              ?>
+              <tr<?= $classe ?><?= $couleur ?>>
+                <td class="c-pos"><?= $r['position'] ?? '' ?></td>
+                <?php if ($grille): ?>
+                  <td class="c-grille"><span class="c-grille-in">
+                    <span class="c-num c-grille-n"><?= $depart ?? $absent ?></span>
+                    <?= $depart !== null && $r['position'] !== null ? format_positions_gained_html($depart - $r['position']) : '' ?>
+                  </span></td>
+                <?php endif; ?>
+                <th scope="row">
+                  <<?= $balise ?> class="res-pilote"<?= $liens ? ' href="driver.php?year=' . (int)$seasonYear . '&amp;number=' . $n . '"' : '' ?>>
+                    <span class="team-bar<?= $r['second_car'] ? ' team-bar--2' : '' ?>" aria-hidden="true"></span>
+                    <span class="res-nom"><?php if ($r['first_name'] !== '' && $r['last_name'] !== $r['name']): ?><span class="res-prenom"><?= $h($r['first_name']) ?> </span><?php endif; ?><?= $h($r['last_name']) ?><?php if ($kind === 'qualifying' && $statut !== null && array_filter($r['q'])): ?><small><?= $h($statut) ?></small><?php endif; ?></span>
+                  </<?= $balise ?>>
+                </th>
+                <td class="c-equipe"><?= $r['team'] !== '' ? $h($r['team']) : $absent ?></td>
+
+                <?php if ($kind === 'race'): ?>
+                  <td class="c-num c-temps"><?= $h($statut ?? ($r['position'] === 1 ? format_race_duration($r['duration']) : format_gap($r['gap_to_leader']))) ?></td>
+                  <?php if ($ruban): ?>
+                    <td class="c-ruban">
+                      <?php if ($relais): ?>
+                        <?= stint_ribbon_svg($relais, $total, $r['status'] === 'dnf' ? $r['laps'] : null) ?>
+                        <span class="visually-hidden"><?= $h(stints_text($relais)) ?></span>
+                      <?php elseif ($r['status'] !== 'dns'): ?>
+                        <span class="meta">Pneus non fournis par OpenF1</span>
+                      <?php endif; ?>
+                    </td>
+                  <?php endif; ?>
+                  <td class="c-num c-pts"><?= $h(format_points($r['points'] ?: null)) ?></td>
+                  <td class="c-plus">
+                    <button type="button" class="res-plus" data-detail aria-expanded="false" aria-controls="detail-<?= $n ?>" aria-label="Détail de <?= $h($r['name']) ?>" hidden><?= icon('chevron-right') ?></button>
+                  </td>
+                <?php elseif ($kind === 'qualifying'): ?>
+                  <?php if ($statut !== null && !array_filter($r['q'])): ?>
+                    <td class="c-num c-pts c-temps" colspan="3"><?= $h($statut) ?></td>
+                  <?php else: ?>
+                    <?php foreach ($r['q'] as $i => $temps): ?>
+                      <td class="c-num<?= $i === 2 ? ' c-pts' : '' ?>"><?= $temps !== null ? $h(format_lap_time($temps)) : '' ?></td>
+                    <?php endforeach; ?>
+                  <?php endif; ?>
+                <?php else: ?>
+                  <td class="c-num c-temps"><?= $statut !== null ? $h($statut) : ($r['duration'] !== null ? $h(format_lap_time($r['duration'])) : $absent) ?></td>
+                  <td class="c-num"><?= $r['position'] === 1 || $statut !== null ? '' : ($r['gap_to_leader'] !== null ? $h(format_gap($r['gap_to_leader'])) : $absent) ?></td>
+                  <td class="c-num c-tours c-pts"><?= $r['laps'] ?? $absent ?></td>
+                <?php endif; ?>
+              </tr>
+              <?php if ($kind === 'race'): ?>
+                <!-- Détail à la demande (script/results.js) -->
+                <tr class="res-detail" id="detail-<?= $n ?>" hidden>
+                  <td colspan="8">
+                    <dl>
+                      <div><dt>Écurie</dt><dd><?= $r['team'] !== '' ? $h($r['team']) : $absent ?></dd></div>
+                      <div><dt>Départ</dt><dd><?= $depart !== null ? $depart . ($depart === 1 ? 're' : 'e') . ' place' : $absent ?></dd></div>
+                      <div><dt>Tours parcourus</dt><dd><?= $r['laps'] ?? $absent ?></dd></div>
+                      <?php if ($relais): ?>
+                        <div>
+                          <dt>Trains de pneus</dt>
+                          <dd>
+                            <ul class="res-trains">
+                              <?php foreach ($relais as $t): ?>
+                                <li><?= tyre_badge_html($t['compound']) ?>
+                                  <span><?= $t['lap_start'] === $t['lap_end'] ? 'Tour ' . $t['lap_start'] : 'Tours ' . $t['lap_start'] . ' à ' . $t['lap_end'] ?><?= $t['age'] === null ? '' : ($t['age'] === 0 ? ', neufs' : ', déjà utilisés ' . $t['age'] . ($t['age'] > 1 ? ' tours' : ' tour')) ?></span></li>
+                              <?php endforeach; ?>
+                            </ul>
+                          </dd>
+                        </div>
+                      <?php endif; ?>
+                    </dl>
+                  </td>
+                </tr>
+              <?php endif; ?>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+
+        <?php if ($kind === 'race'): ?>
+          <div class="res-pied">
+            <?php if ($ruban): ?>
+              <?php
+                $vues    = array_unique(array_merge(...array_map(static fn($l) => array_column($l, 'compound'), array_values($strategie['stints']))));
+                $gommes  = array_filter(array_keys(PNEUS), static fn($g) => in_array($g, $vues, true));
+                $legende = ['soft' => 'Tendre', 'medium' => 'Medium', 'hard' => 'Dur', 'intermediate' => 'Intermédiaire', 'wet' => 'Pluie'];
+              ?>
+              <ul class="res-legende" aria-label="Légende des pneus">
+                <?php foreach ($gommes as $g): ?>
+                  <li><span class="tyre tyre--<?= $g ?>" aria-hidden="true"><?= PNEUS[$g][0] ?></span><?= $legende[$g] ?></li>
+                <?php endforeach; ?>
+                <?php if (in_array(null, $vues, true)): ?>
+                  <li><span class="tyre" aria-hidden="true">?</span>Pneu inconnu</li>
+                <?php endif; ?>
+                <?php if (array_filter($rows, static fn($r) => $r['status'] === 'dnf')): ?>
+                  <li><svg class="ruban-croix" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M3 3l8 8M11 3l-8 8"/></svg>Abandon</li>
+                <?php endif; ?>
+              </ul>
+            <?php elseif (!$strategyError): ?>
+              <p>Pneus non fournis par OpenF1 pour cette session.</p>
+            <?php endif; ?>
+            <?php if ($liens): ?>
+              <a class="text-link" href="championship.php?year=<?= (int)$seasonYear ?>&amp;apres=<?= (int)$meetingKey ?>">Championnat après ce Grand Prix</a>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($kind === 'race' && $res['session_name'] === 'Race'): ?>
+          <!-- Faits marquants : chargés en asynchrone par script/highlights.js (données lourdes côté OpenF1) -->
+          <section class="highlights" aria-labelledby="titre-faits" data-highlights data-session-key="<?= (int)$sessionKey ?>">
+            <h3 id="titre-faits">Faits marquants</h3>
+            <dl class="highlights-grid" aria-busy="true">
+              <?php foreach (['fastest_lap' => 'Meilleur tour', 'top_speed' => 'Vitesse de pointe', 'fastest_stop' => 'Arrêt le plus rapide', 'overtakes' => 'Dépassements'] as $cle => $libelle): ?>
+                <div class="highlight" data-fait="<?= $cle ?>">
+                  <dt><?= $libelle ?></dt>
+                  <dd class="hl-value"><span class="skeleton skeleton--line"></span></dd>
+                  <dd class="hl-detail"><span class="skeleton skeleton--line"></span></dd>
+                </div>
+              <?php endforeach; ?>
+            </dl>
+            <!-- Échec du chargement (script/highlights.js) : message annoncé + « Réessayer » -->
+            <div class="highlights-error">
+              <p class="meta" role="status" data-highlights-message></p>
+              <button type="button" class="btn btn--secondary btn--small" data-highlights-reessayer hidden>Réessayer</button>
+            </div>
+            <noscript><p class="meta">Les faits marquants s’affichent avec JavaScript activé.</p></noscript>
+          </section>
+        <?php endif; ?>
+      <?php endif; ?>
     </section>
-  <?php elseif ($resultsError): ?>
-    <p class="notice" role="status">Les résultats n’ont pas pu être chargés depuis OpenF1. Réessayez dans quelques minutes.</p>
   <?php endif; ?>
 
   <div class="gp-layout">
@@ -295,7 +446,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
             src="<?= htmlspecialchars($circuitImage, ENT_QUOTES) ?>"
             alt="Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?>"
             class="circuit-img"
-            width="1080" height="608" fetchpriority="high"
+            width="1080" height="608"<?= $res ? ' loading="lazy"' : ' fetchpriority="high"' ?>
           >
         </button>
         <figcaption>Plan du circuit <?= htmlspecialchars($circuit, ENT_QUOTES) ?></figcaption>
@@ -333,7 +484,7 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
               <?php foreach ($day['sessions'] as $s): ?>
                 <?php
                   $classes = 'schedule-row is-' . $s['state'] . ($s['is_race'] ? ' is-race' : '');
-                  $sub = $stateLabels[$s['state']] ?? ($typeLabels[$s['type']] ?? $s['type']);
+                  $sub = $stateLabels[$s['state']] ?? '';
                 ?>
                 <li class="<?= htmlspecialchars($classes, ENT_QUOTES) ?>">
                   <span class="schedule-name">
@@ -362,8 +513,9 @@ $backLabel = $seasonYear ? 'Calendrier ' . $seasonYear : 'Calendrier';
 
 <?php endif; ?>
 
-<?php if ($results): ?>
+<?php if ($res): ?>
 <script src="<?= asset('script/team-colours.js') ?>"></script>
+<script src="<?= asset('script/results.js') ?>"></script>
 <script src="<?= asset('script/highlights.js') ?>"></script>
 <?php endif; ?>
 

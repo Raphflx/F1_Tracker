@@ -35,7 +35,7 @@ function verifier(id, libelle, attendu, obtenu) {
 }
 
 const PAGES = [`driver.php?year=${ANNEE}&number=12`, 'drivers.php', `team.php?year=${ANNEE}&nom=%C3%89curie+1`, 'championship.php', 'championship.php?pilotes=tout', 'index.php', 'calendar_year.php', `calendar.php?year=${ANNEE}`, `grandprix.php?meeting_key=${ANNEE * 100 + 9}`,
-  `grandprix.php?meeting_key=${ANNEE * 100 + 8}`,
+  `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, `grandprix.php?meeting_key=${ANNEE * 100 + 8}&session=${ANNEE * 1000 + 83}`,
   'livetiming.php', 'livetiming.php?demo=live', 'livetiming.php?demo=finished', 'credits.php'];
 const SOMBRE = 'rgb(15, 20, 23)';
 const CLAIR = 'rgb(236, 239, 241)';
@@ -120,7 +120,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
         await ctx.close();
       }
     }
-    verifier('E2', 'Aucune erreur JS (14 pages × 2 thèmes × 2 largeurs)', [], erreurs);
+    verifier('E2', 'Aucune erreur JS (15 pages × 2 thèmes × 2 largeurs)', [], erreurs);
     verifier('E3', 'Aucun débordement horizontal à 375 px', [], debordements);
     verifier('E4', 'Cibles tactiles ≥ 44 × 44 px à 375 px (hors liens dans une phrase)', [], petitesCibles);
     }
@@ -255,7 +255,7 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
         }
         await ctx.close();
       }
-      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (14 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
+      verifier('E14', 'axe-core : aucun défaut d\'accessibilité (15 pages, clair 1440 px et sombre 375 px, blocs dépliés)', [], defauts);
     }
 
     // --- E22 Pilotes : barre d'onglets mobile (4, sans live timing), clic sur un pilote → sa fiche ---
@@ -539,29 +539,63 @@ const partie = (id) => (SEULS ? SEULS.includes(id) : bloc++ % PARTIES === PARTIE
       await ctx.close();
     }
 
-    // --- E11 Résultats d'un GP passé : couleurs d'écuries, ouverture d'une session ---
+    // --- E11 Page session : onglet → autre adresse, retour, rechargement ; détail ; couleurs ---
     if (partie('E11')) {
       const resultats = [];
       for (const colorScheme of ['light', 'dark']) {
         const p = await navigateur.newPage({ colorScheme });
         await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}`, { waitUntil: 'networkidle' });
-        const avant = await p.locator('.result-session[open]').count();
-        await p.click('.result-session:first-of-type summary');
-        const apres = await p.locator('.result-session[open]').count();
-        // Barre d'écurie colorée et au moins 3:1 sur la surface du tableau
-        const contrasteMin = await p.evaluate(() => {
+        const h2 = () => p.textContent('#titre-session');
+        const vues = [await h2()];
+        await p.click('.session-tabs a:has-text("Qualifications")');
+        vues.push(await h2());
+        await p.reload();
+        vues.push(await h2());
+        await p.goBack({ waitUntil: 'networkidle' });
+        vues.push(await h2());
+        // Détail du premier pilote au clavier
+        const bouton = p.locator('.res-plus').first();
+        await bouton.focus();
+        await p.keyboard.press('Enter');
+        const detail = [await bouton.getAttribute('aria-expanded'), await p.locator('.res-detail:visible').count()];
+        // Barre d'écurie au moins 3:1 sur la surface ; une sur deux évidée (coéquipiers)
+        const [contrasteMin, evidees] = await p.evaluate(() => {
           const lum = (c) => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-          const fond = lum(getComputedStyle(document.querySelector('.result-session')).backgroundColor);
-          return Math.min(...[...document.querySelectorAll('.result-session[open] .st-team-bar')].map((b) => {
-            const l = lum(getComputedStyle(b).backgroundColor);
+          const fond = lum(getComputedStyle(document.querySelector('.res-table')).backgroundColor);
+          return [Math.min(...[...document.querySelectorAll('.team-bar')].map((b) => {
+            const l = lum(getComputedStyle(b).borderTopColor);
             return (Math.max(l, fond) + 0.05) / (Math.min(l, fond) + 0.05);
-          }));
+          })), document.querySelectorAll('.team-bar--2').length];
         });
-        resultats.push([avant, apres, contrasteMin >= 3]);
+        resultats.push([vues, detail, contrasteMin >= 3, evidees]);
         await p.close();
       }
-      verifier('E11', 'Résultats : course ouverte, une 2e session s\'ouvre au clic, couleurs d\'écuries ≥ 3:1 (clair, sombre)',
-        [[1, 2, true], [1, 2, true]], resultats);
+      const attendu = [['Course', 'Qualifications', 'Qualifications', 'Course'], ['true', 1], true, 10];
+      verifier('E11', 'Page session : onglets, rechargement et retour gardent la session ; détail au clavier ; couleurs ≥ 3:1',
+        [attendu, attendu], resultats);
+    }
+
+    // --- E27 Page session : 1re ligne à 480 px au plus, en-têtes collants, tableau dans l'écran ---
+    if (partie('E27')) {
+      const defauts = [];
+      for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) {
+        const p = await navigateur.newPage({ viewport: { width, height } });
+        for (const s of [84, 83, 80]) {
+          await p.goto(BASE + `grandprix.php?meeting_key=${ANNEE * 100 + 8}&session=${ANNEE * 1000 + s}`, { waitUntil: 'networkidle' });
+          const r = await p.evaluate(() => {
+            const lignes = document.querySelectorAll('.res-table tbody tr:not([hidden])');
+            const haut = lignes[0].getBoundingClientRect().top;
+            const table = document.querySelector('.res-table').getBoundingClientRect();
+            const cadre = document.querySelector('.session-view').getBoundingClientRect();
+            lignes[14].scrollIntoView();
+            return { haut: Math.round(haut), deborde: Math.round(table.right - cadre.right),
+              entete: Math.round(document.querySelector('.res-table thead').getBoundingClientRect().top) };
+          });
+          if (r.haut > 480 || r.deborde > 0 || r.entete !== 0) defauts.push([width, s, r]);
+        }
+        await p.close();
+      }
+      verifier('E27', 'Page session (1440, 768, 390 px ; course, qualif., essais) : 1re ligne ≤ 480 px, en-têtes collants, rien de coupé', [], defauts);
     }
 
     // --- E12 Faits marquants : chargés en asynchrone, emplacements gris remplacés ------

@@ -71,12 +71,17 @@ verifier H3c "GP annulé : avis sur sa page et sessions « Annulée »" "1 5" \
 
 PASSE=$((ANNEE * 100 + 8))
 gp=$(page "grandprix.php?meeting_key=$PASSE")
-verifier H3d "GP passé : 5 sessions de résultats, course ouverte, vainqueur nommé" "5 1 1" \
-  "$(echo "$gp" | grep -c 'class="result-session"') $(echo "$gp" | grep -c 'class="result-session" open') $(echo "$gp" | grep -c 'Vainqueur : Pilote Numéro 2<')"
-verifier H3e "GP passé : course (25 pts, 1 abandon, +1 tour) et qualifications Q1/Q2/Q3" "1 1 3 1" \
-  "$(echo "$gp" | grep -c 'rt-points">25</td>') $(echo "$gp" | grep -c '>Abandon</td>') $(echo "$gp" | grep -c '>+1 tour</td>') $(echo "$gp" | grep -c '>Q3</th>' | sed 's/[2-9]/1/')"
-verifier H3f "GP à venir ou annulé : aucune section Résultats" "0 0" \
-  "$(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c 'titre-resultats') $(page "grandprix.php?meeting_key=$ANNULE" | grep -c 'titre-resultats')"
+gpq=$(page "grandprix.php?meeting_key=$PASSE&session=$((PASSE * 10 + 3))")
+verifier H3d "GP passé : 5 onglets, course affichée par défaut, vainqueur en tête" "5 1 1" \
+  "$(echo "$gp" | grep -c 'href="grandprix.php?meeting_key=.*&amp;session=') $(echo "$gp" | grep -A1 'aria-current="page">$' | grep -c '>Course<') $(echo "$gp" | grep -A12 'class="is-first"' | grep -c '>Numéro 2</span>')"
+verifier H3e "GP passé : course (25 pts, « Abandon, 12 tours », +1 tour ×3) et qualifications Q1/Q2/Q3, « Non classé »" "1 1 3 1 1" \
+  "$(echo "$gp" | grep -c 'c-pts">25</td>') $(echo "$gp" | grep -c '>Abandon, 12.*tours</td>') $(echo "$gp" | grep -c '>+1 tour</td>') $(echo "$gpq" | grep -c '>Q3</th>') $(echo "$gpq" | grep -c '>Non classé</td>')"
+verifier H3j "Course : grille (P02 gagne 1 place), 19 rubans, train découpé fusionné, gomme inconnue, relais absents, croix" "1 19 1 1 1 1" \
+  "$(echo "$gp" | grep -A12 'class="is-first"' | grep -c 'Gagne 1 place') $(echo "$gp" | grep -o '<svg class="ruban" ' | wc -l | tr -d ' ') $(echo "$gp" | grep -c 'Tendres tours 1 à 20, durs tours 21 à 57') $(echo "$gp" | grep -c 'Pneus inconnus tours 1 à 30, durs') $(echo "$gp" | grep -c 'Pneus non fournis par OpenF1') $(echo "$gp" | grep -c 'ruban-croix" x=')"
+verifier H3k "?session= inconnue ou d'un autre GP : session par défaut ; à venir : date ; aucun tableau" "1 1 0" \
+  "$(page "grandprix.php?meeting_key=$PASSE&session=1" | grep -A1 'aria-current="page">$' | grep -c '>Course<') $(page "grandprix.php?meeting_key=$DERNIER_GP&session=$((DERNIER_GP * 10 + 4))" | grep -c 'La course a lieu ') $(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c '<table')"
+verifier H3f "GP à venir ou annulé : aucun tableau de résultats" "0 0" \
+  "$(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c 'class="res-table') $(page "grandprix.php?meeting_key=$ANNULE" | grep -c 'class="res-table')"
 
 ch=$(page "championship.php")
 verifier H3g "Championnat : 20 pilotes, 10 écuries, après la manche 7 sur 8, pas encore de champion" "20 10 1 0" \
@@ -95,7 +100,7 @@ verifier H24 "Faits marquants : meilleur tour P03 79.5 s, vitesse P05 335, arrê
 verifier H25 "Faits marquants : sans session → 400 ; essais, course à venir ou annulée → 404" "400 404 404 404" \
   "$(code api/race_highlights.php) $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 80))") $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 94))") $(code "api/race_highlights.php?session_key=$((ANNEE * 1000 + 24))")"
 verifier H26 "Faits marquants : bloc sur la course d'un GP passé (1, avec 4 tuiles), aucun sur un GP à venir" "1 4 0" \
-  "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'data-highlights ') $(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'class=\"highlight\" data-fait') $(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c 'data-highlights ')"
+  "$(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'data-highlights data-session-key') $(page "grandprix.php?meeting_key=$((ANNEE * 100 + 8))" | grep -c 'class=\"highlight\" data-fait') $(page "grandprix.php?meeting_key=$DERNIER_GP" | grep -c 'data-highlights data-session-key')"
 
 # --- Fiche pilote -----------------------------------------------------------
 # P02 (n° 12) : gagne les courses à partir du 6e GP (3 victoires), 2e avant ; jamais en pole
